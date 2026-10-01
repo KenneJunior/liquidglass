@@ -20,7 +20,7 @@
     Release message. Supplying this skips the interactive prompt.
 
 .PARAMETER Otp
-    One-time password forwarded to npm publish when required.
+    One-time password forwarded to npm publish when required. If omitted and npm returns an OTP challenge, the script prompts interactively and retries once.
 
 .PARAMETER Tag
     npm dist-tag used for publishing. For prereleases, defaults to PreId
@@ -171,6 +171,43 @@ function Get-SafeMessage ([string]$Text) {
   # Arguments are passed as an array, so shell quoting is not needed here.
   # Only collapse line breaks so the generated Git commit stays one line.
   return ($Text -replace '[\r\n]+', ' ').Trim()
+}
+
+function Read-Otp {
+  while ($true) {
+    $value = Read-Host '   Enter the 6-digit npm OTP from your authenticator'
+    if ($value -match '^\d{6}$') {
+      return $value
+    }
+    Write-Warn 'OTP must be exactly 6 digits. Try again.'
+  }
+}
+
+function Invoke-NpmPublish {
+  param([Parameter(Mandatory)][string[]]$Arguments)
+
+  # Capture npm output so we can detect an OTP challenge while still
+  # echoing every line to the console exactly once.
+  $outputFile = Join-Path ([System.IO.Path]::GetTempPath()) ('npm-publish-' + [guid]::NewGuid().ToString('N') + '.log')
+
+  try {
+    & npm @Arguments 2>&1 | Tee-Object -FilePath $outputFile
+    $exitCode = $LASTEXITCODE
+    $output = if (Test-Path -LiteralPath $outputFile) {
+      @(Get-Content -LiteralPath $outputFile -ErrorAction SilentlyContinue)
+    } else {
+      @()
+    }
+
+    return [pscustomobject]@{
+      Success   = ($exitCode -eq 0)
+      ExitCode  = $exitCode
+      Output    = $output
+      OtpNeeded = (($output -join [Environment]::NewLine) -match '(?i)EOTP|one-time password|two-factor|2FA')
+    }
+  } finally {
+    Remove-Item -LiteralPath $outputFile -Force -ErrorAction SilentlyContinue
+  }
 }
 
 function Invoke-Timed {
@@ -498,14 +535,44 @@ try {
   if ($DryRun) { $publishArgs += '--dry-run' }
 
   Write-Step "Publishing to $registry ..."
-  $published = Invoke-Timed -Command { npm @publishArgs } `
-    -FailMessage 'Failed to publish to npm.' -SuccessMessage $(if ($DryRun) { 'Publish preview completed' } else { 'Published' }) -FailIsFatal:$false
 
-  if (-not $published) {
+  $published = $false
+  $otpPrompted = $false
+
+  while (-not $published) {
+    $publishResult = Invoke-NpmPublish -Arguments $publishArgs
+    $published = $publishResult.Success
+
+    if ($published) {
+      if ($DryRun) {
+        Write-Success 'Publish preview completed.'
+      } else {
+        Write-Success 'Published successfully.'
+      }
+      break
+    }
+
+    if (-not $DryRun -and -not $Otp -and -not $otpPrompted -and $publishResult.OtpNeeded) {
+      $otpPrompted = $true
+      Write-Warn 'npm requires a one-time password (2FA) for this publish.'
+      if ($Yes) {
+        Write-Fail 'Non-interactive mode cannot enter an OTP.'
+        Write-Info "Retry this existing release with: npm publish --otp=<6-digit-code>"
+        exit 1
+      }
+
+      $Otp = Read-Otp
+      $publishArgs += @('--otp', $Otp)
+      Write-Step 'Retrying npm publish with the supplied OTP...'
+      continue
+    }
+
+    Write-Fail "Failed to publish to npm. (exit $($publishResult.ExitCode))"
     if (-not $DryRun) {
-      Write-Warn "Local commit & tag for v$newVersion were created but the npm publish failed."
-      Write-Info 'Retry:    npm publish'
-      Write-Info "Rollback: git reset --hard HEAD~1; git tag -d v$newVersion"
+      Write-Warn "Local commit & tag for v$newVersion were created, but npm did NOT publish the package."
+      Write-Info "Retry this exact version: npm publish --otp=<6-digit-code>"
+      Write-Info "After publish succeeds: git push origin $branch --follow-tags"
+      Write-Info "Rollback only if you intentionally want to discard the local release: git reset --hard HEAD~1; git tag -d v$newVersion"
     }
     exit 1
   }
@@ -523,7 +590,7 @@ try {
       -FailMessage 'Failed to push to remote.' -SuccessMessage 'Pushed' -FailIsFatal:$false
 
     if (-not $pushed) {
-      Write-Warn "Package v$newVersion published successfully, but the git push failed."
+      Write-Warn "Package v$newVersion is published, but the Git push failed."
       Write-Info 'Push manually: git push origin <branch> --follow-tags'
       exit 1
     }
