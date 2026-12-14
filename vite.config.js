@@ -1,7 +1,14 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+    server: {
+        host: '0.0.0.0',
+        port: 3000,
+        allowedHosts: true,
+    },
     preview: {
-        allowedHosts: ['https://7wvjz9mm-4000.usw3.devtunnels.ms/'],
+        host: '0.0.0.0',
+        port: 3000,
+        allowedHosts: true,
     },
 });

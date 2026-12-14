@@ -8,10 +8,11 @@
 import type {
   SliderOptions,
   FilterCacheResult,
-  LiquidGlassOptions,
+  ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
 import { buildGlassFilterAsync } from "./filters.ts";
-import {Spring} from "../core/Spring.ts";
+import { MathUtils } from "../core/Mathutils.ts";
+import { Spring } from "../core/Spring.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTS
@@ -19,8 +20,9 @@ import {Spring} from "../core/Spring.ts";
 
 /** Spring that drives the thumb scale squish on press. k=2000 d=80 matches demo.html */
 const SP_SCALE = [2000, 80] as const;
-const SP_BRIGHTNESS = [2000, 80] as const;
-const SP_REFR = [100, 10] as const;
+const SP_BRIGHTNESS = [1400, 70] as const;
+const SP_REFR = [140, 12] as const;
+const SP_STRETCH = [700, 32] as const;
 
 /** Digit roll animation — 240ms spring ease matches the library's motion language */
 const DRUM_DUR = 240;
@@ -74,21 +76,27 @@ export class LiquidGlassSlider {
   // ── State ─────────────────────────────────────────────────────────────────
   private value: number;
   private isPressed = false;
+  private isHovered = false;
   private isDestroyed = false; // guards async _buildFilter callback
+  private lastPointerX = 0;
+  private lastPointerTs = 0;
 
   // ── Springs ───────────────────────────────────────────────────────────────
   private spScale: Spring;
   private spBrightness: Spring;
   private spRefr: Spring;
+  private spStretch: Spring;
 
   // ── DOM refs ──────────────────────────────────────────────────────────────
   private track!: HTMLElement;
   private fill!: HTMLElement;
   private thumb!: HTMLElement;
+  private thumbClone!: HTMLElement;
   private thumbInner!: HTMLElement;
   private cloneInner!: HTMLElement;
   private labelEl: HTMLElement | null = null;
   private digitsEl: HTMLElement | null = null;
+  private readonly onResizeBound: () => void;
 
   // ── Filter ────────────────────────────────────────────────────────────────
   private filter?: FilterCacheResult;
@@ -146,11 +154,15 @@ export class LiquidGlassSlider {
     };
     this.value = this.cfg.value;
 
-    // Springs start at their resting values so there is no entry animation
+    // Springs start at translucent glass resting values so refraction is visible immediately
     const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
     this.spScale = new Spring(restScale, ...SP_SCALE);
-    this.spBrightness = new Spring(1, ...SP_BRIGHTNESS);
-    this.spRefr = new Spring(0.4, ...SP_REFR);
+    this.spBrightness = new Spring(0.22, ...SP_BRIGHTNESS);
+    this.spRefr = new Spring(0.65, ...SP_REFR);
+    this.spStretch = new Spring(0, ...SP_STRETCH);
+    this.onResizeBound = () => {
+      if (!this.isDestroyed) this._updatePosition();
+    };
 
     this._buildDOM();
     this._buildFilter(); // async — upgrades visually once resolved
@@ -233,11 +245,11 @@ export class LiquidGlassSlider {
             transform-origin:center center;
             cursor:grab;
             touch-action:none; user-select:none;
-            background-color:rgba(255,255,255,1);
+            background-color:rgba(255,255,255,0.22);
             box-shadow:
-              0 4px 16px rgba(0,0,0,0.30),
+              0 6px 20px rgba(0,0,0,0.34),
               0 1px 3px  rgba(0,0,0,0.20),
-              inset 0 1px 0 rgba(255,255,255,0.60);
+              inset 0 1px 1px rgba(255,255,255,0.65);
             overflow:hidden;
             will-change:transform,background-color,left;
             z-index:10;
@@ -246,7 +258,7 @@ export class LiquidGlassSlider {
             <div class="lg-slider-thumb-clone" style="
               position:absolute; inset:0; box-sizing:border-box;
               overflow:hidden; border-radius:inherit;
-              z-index:1; opacity:0; will-change:opacity;
+              z-index:1; opacity:0.78; will-change:opacity;
               ${LiquidGlassSlider.useBackdrop ? "display:none;" : ""}
             ">
               <div class="lg-slider-thumb-clone-inner" style="
@@ -258,6 +270,7 @@ export class LiquidGlassSlider {
             <div class="lg-slider-thumb-inner" style="
               position:absolute; inset:0; box-sizing:border-box;
               border-radius:inherit; z-index:3; pointer-events:none;
+              box-shadow:inset 0 1px 1px rgba(255,255,255,0.45), inset 0 -1px 1px rgba(0,0,0,0.12);
             "></div>
 
             <svg style="position:absolute;width:0;height:0;overflow:hidden;"
@@ -270,6 +283,7 @@ export class LiquidGlassSlider {
     this.track = this.container.querySelector(".lg-slider-track")!;
     this.fill = this.container.querySelector(".lg-slider-fill")!;
     this.thumb = this.container.querySelector(".lg-slider-thumb")!;
+    this.thumbClone = this.container.querySelector(".lg-slider-thumb-clone")!;
     this.thumbInner = this.container.querySelector(".lg-slider-thumb-inner")!;
     this.cloneInner = this.container.querySelector(
       ".lg-slider-thumb-clone-inner"
@@ -372,20 +386,20 @@ export class LiquidGlassSlider {
       specularAlpha,
     } = this.cfg;
 
-    const opts = {
+    const opts: ResolvedSurfaceFilterOptions = {
+      shape: "pill",
+      domeCurvature: 2.5,
       glassThickness,
       bezelWidth,
       refractiveIndex,
       refractionScale,
       specularAlpha,
-      backdrop: { blur: 0, saturation: 7, brightness: 1.0 },
+      backdrop: { blur: 0.4, saturation: 4.5, brightness: 1.02 },
       maxTilt: 0,
       reducedMotion: false,
-      aberration: 0,
+      aberration: 0.35,
       magneticPull: 0,
-    } as Required<
-      Omit<LiquidGlassOptions, "enableOrb" | "orbColor" | "enableMobileSupport">
-    >;
+    };
 
     // Fake element so buildGlassFilterAsync reads the thumb's exact dimensions
     const fakeEl = Object.assign(document.createElement("div"), {
@@ -428,9 +442,12 @@ export class LiquidGlassSlider {
       (this.thumbInner.style as any).webkitBackdropFilter = ref;
     } else {
       this.cloneInner.style.filter = `url(#${this.filterId})`;
-      this.cloneInner.style.background = getComputedStyle(
-        this.container.parentElement ?? document.body
-      ).background;
+      this.cloneInner.style.background = MathUtils.resolveBackdropBackground(
+        this.container
+      );
+      this.thumbInner.style.backdropFilter = "blur(8px) saturate(160%)";
+      (this.thumbInner.style as any).webkitBackdropFilter =
+        "blur(8px) saturate(160%)";
     }
 
     this._kick();
@@ -696,33 +713,46 @@ export class LiquidGlassSlider {
 
   private _loop(): void {
     const dt = Math.min(0.032, 1 / 60);
+    // Decay stretch smoothly back toward 0 when drag velocity drops
+    if (!this.isPressed || performance.now() - this.lastPointerTs > 36) {
+      this.spStretch.setTarget(0);
+    }
+
     const sc = this.spScale.update(dt);
     const bo = this.spBrightness.update(dt);
     const sr = this.spRefr.update(dt);
+    const stretch = this.spStretch.update(dt);
 
-    // Scale + brightness applied directly on the thumb element
-    this.thumb.style.transform = `scale(${sc})`;
+    const sx = sc * (1 + stretch);
+    const sy = sc * (1 - stretch * 0.45);
+
+    // Scale + squash/stretch + brightness applied directly on the thumb element
+    this.thumb.style.transform = `scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
     this.thumb.style.backgroundColor = `rgba(255,255,255,${bo.toFixed(3)})`;
 
-    // Clone opacity is the inverse of the thumb's white fill:
-    // 0 brightness → fully glass → clone fully visible
-    const cloneEl = this.thumb.querySelector<HTMLElement>(
-      ".lg-slider-thumb-clone"
-    );
-    if (cloneEl) cloneEl.style.opacity = (1 - bo).toFixed(3);
+    // Clone opacity is the inverse of the thumb's white fill
+    this.thumbClone.style.opacity = (1 - bo).toFixed(3);
 
-    // Dynamic refraction scale — glass bends more when pressed
+    // Dynamic refraction scale + subtle per-channel prism dispersion
     if (this.filter) {
-      const scale = (this.maxDisp * this.cfg.refractionScale * sr).toFixed(3);
-      this.filter.mapElR?.setAttribute("scale", scale);
-      this.filter.mapElG?.setAttribute("scale", scale);
-      this.filter.mapElB?.setAttribute("scale", scale);
+      const maxSafe = this.filter.maxSafeScale;
+      const softClamp = (raw: number) => maxSafe * Math.tanh(raw / maxSafe);
+      const baseScale = softClamp(
+        this.maxDisp * this.cfg.refractionScale * sr
+      );
+      this.filter.mapElR?.setAttribute("scale", (baseScale * 0.94).toFixed(3));
+      this.filter.mapElG?.setAttribute("scale", baseScale.toFixed(3));
+      this.filter.mapElB?.setAttribute(
+        "scale",
+        softClamp(baseScale * 1.06).toFixed(3)
+      );
     }
 
     const settled =
       this.spScale.isSettled() &&
       this.spBrightness.isSettled() &&
-      this.spRefr.isSettled();
+      this.spRefr.isSettled() &&
+      this.spStretch.isSettled();
 
     this.rafId =
       settled || this.isDestroyed
@@ -739,20 +769,36 @@ export class LiquidGlassSlider {
     const restScale = thumbHeight / thumbWidth;
     const pressScale = this.cfg.pressScale;
 
+    const applyRestTargets = () => {
+      this.spScale.setTarget(restScale);
+      this.spBrightness.setTarget(this.isHovered ? 0.14 : 0.22);
+      this.spRefr.setTarget(this.isHovered ? 0.82 : 0.65);
+      this.spStretch.setTarget(0);
+    };
+
     // ── Down ─────────────────────────────────────────────────────────────
-    const onDown = (_clientX: number) => {
+    const onDown = (clientX: number) => {
       if (this.isDestroyed) return;
       this.isPressed = true;
+      this.lastPointerX = clientX;
+      this.lastPointerTs = performance.now();
       this.thumb.style.cursor = "grabbing";
       this.spScale.setTarget(pressScale);
-      this.spBrightness.setTarget(0.08);
-      this.spRefr.setTarget(0.9);
+      this.spBrightness.setTarget(0.06);
+      this.spRefr.setTarget(1.1);
       this._kick();
     };
 
     // ── Move ─────────────────────────────────────────────────────────────
     const onMove = (clientX: number) => {
       if (!this.isPressed || this.isDestroyed) return;
+      const now = performance.now();
+      const dtMs = Math.max(4, now - this.lastPointerTs);
+      const vx = Math.abs(clientX - this.lastPointerX) / dtMs; // px/ms
+      this.lastPointerX = clientX;
+      this.lastPointerTs = now;
+      this.spStretch.setTarget(Math.min(0.16, vx * 0.08));
+
       const scaledW = thumbWidth * restScale;
       const trackRect = this.track.getBoundingClientRect();
       const x0 = trackRect.left + scaledW / 2;
@@ -760,6 +806,7 @@ export class LiquidGlassSlider {
       const clamped = Math.max(x0, Math.min(x0 + usableW, clientX));
       this.value = ((clamped - x0) / usableW) * 100;
       this._updatePosition();
+      this._kick();
     };
 
     // ── Up ───────────────────────────────────────────────────────────────
@@ -767,12 +814,28 @@ export class LiquidGlassSlider {
       if (!this.isPressed || this.isDestroyed) return;
       this.isPressed = false;
       this.thumb.style.cursor = "grab";
-      this.spScale.setTarget(restScale);
-      this.spBrightness.setTarget(1);
-      this.spRefr.setTarget(0.4);
+      applyRestTargets();
       this.cfg.onCommit(this.value);
       this._kick();
     };
+
+    // Hover optics
+    this.thumb.addEventListener("pointerenter", () => {
+      if (this.isDestroyed) return;
+      this.isHovered = true;
+      if (!this.isPressed) {
+        applyRestTargets();
+        this._kick();
+      }
+    });
+    this.thumb.addEventListener("pointerleave", () => {
+      if (this.isDestroyed) return;
+      this.isHovered = false;
+      if (!this.isPressed) {
+        applyRestTargets();
+        this._kick();
+      }
+    });
 
     // Pointer events — capture on thumb, global move/up
     this.thumb.addEventListener("pointerdown", (e) => {
@@ -784,9 +847,7 @@ export class LiquidGlassSlider {
     this.thumb.addEventListener("pointerup", () => onUp());
     this.thumb.addEventListener("pointercancel", () => onUp());
 
-    window.addEventListener("resize", () => {
-      if (!this.isDestroyed) this._updatePosition();
-    });
+    window.addEventListener("resize", this.onResizeBound);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -808,6 +869,7 @@ export class LiquidGlassSlider {
   /** Tear down: cancel rAF, remove SVG filter, clear DOM. */
   destroy(): void {
     this.isDestroyed = true;
+    window.removeEventListener("resize", this.onResizeBound);
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
