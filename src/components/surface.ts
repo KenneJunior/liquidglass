@@ -59,11 +59,11 @@ export class LiquidGlassSurface {
   private _lastFilterW?: number;
   private _lastFilterH?: number;
   private _lastSig = "";
+  private _lastAppliedBaseScale?: number;
   private _isRebuilding = false;
   private _pendingRebuild = false;
-  private _rebuildTimer: ReturnType<typeof setTimeout> | null = null;
+  private _rebuildQueued = false;
   private _rebuildRaf: number | null = null;
-  private _lastRebuildStartedAt = 0;
   private _isDestroyed = false;
   private _buildSeq = 0;
 
@@ -313,6 +313,9 @@ export class LiquidGlassSurface {
   }
 
   private _ensureElementSetup(): void {
+    if (!this.el.hasAttribute("data-lg-surface")) {
+      this.el.setAttribute("data-lg-surface", "");
+    }
     if (getComputedStyle(this.el).position === "static") {
       this.el.style.position = "relative";
     }
@@ -385,6 +388,9 @@ export class LiquidGlassSurface {
       borderRadius: "inherit",
       pointerEvents: "none",
       zIndex: "2",
+      transition: this.opts.reducedMotion
+        ? "none"
+        : "border-radius 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease",
       background:
         "radial-gradient(circle at var(--lg-spot-x, 50%) var(--lg-spot-y, -20%), rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.06) 24%, transparent 72%), linear-gradient(var(--lg-rim-angle, 135deg), rgba(255,255,255,0.18) 0%, transparent 42%, rgba(255,255,255,0.07) 100%)",
       boxShadow:
@@ -404,7 +410,7 @@ export class LiquidGlassSurface {
           rec.attributeName === "style" ||
           rec.attributeName === "data-lg-mask")
       ) {
-        this._handleGeometryChange();
+        this._handleGeometryChange(false);
         return;
       }
     }
@@ -416,7 +422,7 @@ export class LiquidGlassSurface {
    */
   private _setupObservers() {
     this._resizeObserver = new ResizeObserver(() => {
-      this._handleGeometryChange();
+      this._handleGeometryChange(true);
     });
     try {
       this._resizeObserver.observe(this.el, { box: "border-box" });
@@ -435,9 +441,10 @@ export class LiquidGlassSurface {
 
   /**
    * Synchronously keep the SVG filter box & displacement scale aligned with live
-   * element dimensions, then schedule an optical map rebake if shape/optics changed.
+   * element dimensions, then immediately re-compute SVG displacement maps and
+   * refraction matrices without blocking or lagging.
    */
-  private _handleGeometryChange() {
+  private _handleGeometryChange(fromResizeObserver = false) {
     if (this._isDestroyed) return;
     this._withInternalStyle(() => this.configureElement());
     this.syncCssVariables();
@@ -457,33 +464,31 @@ export class LiquidGlassSurface {
     const sig = this._computeSignature(W, H, R);
     if (sig === this._lastSig) return;
     this._lastSig = sig;
-    this._scheduleRebuild();
+    this._scheduleRebuild(fromResizeObserver);
   }
 
-  private _scheduleRebuild() {
+  private _scheduleRebuild(immediate = false) {
     if (this._isDestroyed) return;
-    const now = performance.now();
 
-    if (!this._isRebuilding && now - this._lastRebuildStartedAt > 60) {
-      if (this._rebuildTimer) {
-        clearTimeout(this._rebuildTimer);
-        this._rebuildTimer = null;
-      }
-      if (!this._rebuildRaf) {
-        this._rebuildRaf = requestAnimationFrame(() => {
-          this._rebuildRaf = null;
-          void this._rebuild();
-        });
-      }
+    if (this._isRebuilding) {
+      this._pendingRebuild = true;
       return;
     }
 
-    this._pendingRebuild = true;
-    if (this._rebuildTimer) clearTimeout(this._rebuildTimer);
-    this._rebuildTimer = setTimeout(() => {
-      this._rebuildTimer = null;
+    if (immediate) {
       void this._rebuild();
-    }, 48);
+      return;
+    }
+
+    if (!this._rebuildQueued) {
+      this._rebuildQueued = true;
+      queueMicrotask(() => {
+        this._rebuildQueued = false;
+        if (!this._isDestroyed) {
+          void this._rebuild();
+        }
+      });
+    }
   }
 
   /**
@@ -495,18 +500,14 @@ export class LiquidGlassSurface {
 
   /**
    * Rebuild the filter when element shape/size or options change.
-   * Keeps the existing filter live during baking and swaps on next paint frame
-   * so there is never a blank or broken frame.
+   * Keeps the existing filter live during baking, bridges displacement scale
+   * smoothly, and swaps on next paint frame so there is never a blank or broken frame.
    */
   async _rebuild() {
     if (this._isDestroyed) return;
     if (this._rebuildRaf) {
       cancelAnimationFrame(this._rebuildRaf);
       this._rebuildRaf = null;
-    }
-    if (this._rebuildTimer) {
-      clearTimeout(this._rebuildTimer);
-      this._rebuildTimer = null;
     }
     if (this._isRebuilding) {
       this._pendingRebuild = true;
@@ -515,7 +516,6 @@ export class LiquidGlassSurface {
 
     this._isRebuilding = true;
     this._pendingRebuild = false;
-    this._lastRebuildStartedAt = performance.now();
 
     try {
       this._withInternalStyle(() => this.configureElement());
@@ -551,6 +551,7 @@ export class LiquidGlassSurface {
       }
 
       const prevFilter = this._filter;
+      const prevScale = this._lastAppliedBaseScale;
       this._filter = nextFilter;
 
       this._withInternalStyle(() => {
@@ -559,7 +560,32 @@ export class LiquidGlassSurface {
         this.el.style.backdropFilter = bf;
         this.el.style.setProperty("-webkit-backdrop-filter", bf);
       });
-      this._applyFilterScales(this.sp.refrScale.getValue());
+
+      const nextNominalScale =
+        nextFilter.maxSafeScale *
+        Math.tanh(
+          (nextFilter.maxDisp * this.opts.refractionScale) /
+            nextFilter.maxSafeScale
+        );
+
+      if (
+        prevFilter &&
+        prevScale !== undefined &&
+        nextNominalScale > 0.01 &&
+        Math.abs(prevScale - nextNominalScale) > 0.5 &&
+        !this.opts.reducedMotion
+      ) {
+        const bridgedRatio = MathUtils.clamp(
+          prevScale / nextNominalScale,
+          0.25,
+          2.5
+        );
+        this.sp.refrScale.setValue(bridgedRatio);
+        this._applyFilterScales(bridgedRatio);
+        this._kick();
+      } else {
+        this._applyFilterScales(this.sp.refrScale.getValue());
+      }
 
       if (prevFilter && prevFilter !== nextFilter) {
         requestAnimationFrame(() => {
@@ -571,15 +597,14 @@ export class LiquidGlassSurface {
       if (!this._isDestroyed) {
         const live = this._getElementBox();
         const liveSig = this._computeSignature(live.W, live.H, live.R);
-        if (
-          (this._pendingRebuild || liveSig !== this._lastSig) &&
-          !this._rebuildTimer
-        ) {
+        if (this._pendingRebuild || liveSig !== this._lastSig) {
           this._pendingRebuild = false;
-          this._rebuildTimer = setTimeout(() => {
-            this._rebuildTimer = null;
-            void this._rebuild();
-          }, 16);
+          if (!this._rebuildRaf) {
+            this._rebuildRaf = requestAnimationFrame(() => {
+              this._rebuildRaf = null;
+              void this._rebuild();
+            });
+          }
         }
       }
     }
@@ -744,6 +769,7 @@ export class LiquidGlassSurface {
     const baseScale = softClamp(
       this._filter.maxDisp * this.opts.refractionScale * rs
     );
+    this._lastAppliedBaseScale = baseScale;
     const dispSpread = Math.min(0.24, this.opts.aberration * 0.12);
 
     this._filter.mapElR?.setAttribute(
@@ -772,10 +798,6 @@ export class LiquidGlassSurface {
     if (this._rebuildRaf) {
       cancelAnimationFrame(this._rebuildRaf);
       this._rebuildRaf = null;
-    }
-    if (this._rebuildTimer) {
-      clearTimeout(this._rebuildTimer);
-      this._rebuildTimer = null;
     }
     this._resizeObserver?.disconnect();
     this._mutationObserver?.disconnect();
@@ -826,16 +848,13 @@ export class LiquidGlassSurface {
       cancelAnimationFrame(this._rebuildRaf);
       this._rebuildRaf = null;
     }
-    if (this._rebuildTimer) {
-      clearTimeout(this._rebuildTimer);
-      this._rebuildTimer = null;
-    }
     this._resizeObserver?.disconnect();
     this._mutationObserver?.disconnect();
     this._filter?.svg.remove();
     this._filter = undefined;
     this._inner?.remove();
     this._inner = undefined;
+    this.el.removeAttribute("data-lg-surface");
     this._withInternalStyle(() => {
       this.el.style.backdropFilter = "";
       this.el.style.removeProperty("-webkit-backdrop-filter");

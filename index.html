@@ -339,7 +339,14 @@
             user-select: none;
             will-change: transform;
             overflow: hidden;
-            transition: border-color 0.3s ease, background-color 0.3s ease;
+            transition:
+                width 0.38s var(--ease-spring),
+                height 0.38s var(--ease-spring),
+                padding 0.38s var(--ease-spring),
+                margin 0.38s var(--ease-spring),
+                border-radius 0.38s var(--ease-spring),
+                border-color 0.3s ease,
+                background-color 0.3s ease;
             max-width: 100%;
         }
 
@@ -574,6 +581,26 @@
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
         }
 
+        .ctrl {
+            padding: 6px 8px;
+            margin: -6px -8px;
+            border-radius: 8px;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .ctrl:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .ctrl.is-active {
+            background: rgba(129, 140, 248, 0.06);
+            box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.18);
+        }
+
+        .ctrl.is-active .ctrl-label {
+            color: #FFF;
+        }
+
         .ctrl-val {
             font: 500 12px/1 var(--mono);
             color: var(--accent);
@@ -585,18 +612,120 @@
             border: 1px solid var(--border);
         }
 
-        /* Range Track & Fluid Thumbs */
+        /* Compact Numeric Stepper */
+        .ctrl-stepper {
+            display: inline-flex;
+            align-items: center;
+            flex-shrink: 0;
+            background: rgba(0, 0, 0, 0.28);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow: hidden;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.18s var(--ease-spring);
+        }
+
+        .ctrl-stepper:hover {
+            border-color: var(--border-hi);
+        }
+
+        .ctrl-stepper:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.18);
+        }
+
+        .ctrl-stepper.bump {
+            transform: scale(1.035);
+            border-color: rgba(129, 140, 248, 0.55);
+        }
+
+        .step-btn {
+            width: 22px;
+            height: 24px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font: 600 13px/1 var(--mono);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.15s ease, color 0.15s ease, transform 0.14s var(--ease-spring);
+        }
+
+        .step-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.08);
+            color: #FFF;
+        }
+
+        .step-btn:active:not(:disabled),
+        .step-btn.pressing {
+            background: rgba(129, 140, 248, 0.24);
+            color: #FFF;
+            transform: scale(0.84);
+        }
+
+        .step-btn:disabled {
+            opacity: 0.28;
+            cursor: not-allowed;
+        }
+
+        .ctrl-num {
+            width: 50px;
+            height: 24px;
+            border: none;
+            border-left: 1px solid rgba(255, 255, 255, 0.06);
+            border-right: 1px solid rgba(255, 255, 255, 0.06);
+            background: transparent;
+            color: var(--accent);
+            font: 500 11px/1 var(--mono);
+            font-variant-numeric: tabular-nums;
+            text-align: center;
+            outline: none;
+            padding: 0 3px;
+            -moz-appearance: textfield;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .ctrl-num::-webkit-inner-spin-button,
+        .ctrl-num::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .ctrl-num:focus {
+            color: #FFF;
+            background: rgba(129, 140, 248, 0.1);
+        }
+
+        /* Range Track & Tactile Fluid Thumbs */
         .ctrl input[type=range] {
             -webkit-appearance: none;
             appearance: none;
             width: 100%;
-            height: 4px;
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 4px;
+            height: 6px;
+            background: linear-gradient(
+                90deg,
+                var(--accent) 0%,
+                rgba(129, 140, 248, 0.85) var(--pct, 0%),
+                rgba(0, 0, 0, 0.36) var(--pct, 0%),
+                rgba(0, 0, 0, 0.36) 100%
+            );
+            border-radius: 999px;
             outline: none;
             cursor: pointer;
-            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
-            border: 1px solid rgba(255, 255, 255, 0.03);
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            transition: height 0.18s var(--ease-spring), filter 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .ctrl:hover input[type=range] {
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .ctrl.is-active input[type=range] {
+            height: 7px;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 12px rgba(129, 140, 248, 0.25);
         }
 
         .ctrl input[type=range]::-webkit-slider-thumb {
@@ -605,17 +734,42 @@
             height: 16px;
             border-radius: 50%;
             background: #FFF;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), inset 0 -1px 2px rgba(0, 0, 0, 0.1);
-            transition: transform 0.15s var(--ease-spring);
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(129, 140, 248, 0);
+            transition: transform 0.2s var(--ease-spring), box-shadow 0.2s var(--ease-spring), background-color 0.15s ease;
         }
 
         .ctrl input[type=range]::-webkit-slider-thumb:hover {
-            transform: scale(1.15);
+            transform: scale(1.18);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), 0 0 0 5px rgba(129, 140, 248, 0.2);
         }
 
         .ctrl input[type=range]:active::-webkit-slider-thumb {
             cursor: grabbing;
-            transform: scale(0.95);
+            transform: scale(1.06);
+            background: #EEF2FF;
+            box-shadow: 0 2px 12px rgba(129, 140, 248, 0.55), 0 0 0 8px rgba(129, 140, 248, 0.26);
+        }
+
+        .ctrl input[type=range]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #FFF;
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(129, 140, 248, 0);
+            transition: transform 0.2s var(--ease-spring), box-shadow 0.2s var(--ease-spring);
+        }
+
+        .ctrl input[type=range]::-moz-range-thumb:hover {
+            transform: scale(1.18);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), 0 0 0 5px rgba(129, 140, 248, 0.2);
+        }
+
+        .ctrl input[type=range]:active::-moz-range-thumb {
+            cursor: grabbing;
+            transform: scale(1.06);
+            box-shadow: 0 2px 12px rgba(129, 140, 248, 0.55), 0 0 0 8px rgba(129, 140, 248, 0.26);
         }
 
         .ctrl input[type=color] {
@@ -1715,6 +1869,238 @@
 
         const presetSelect = document.getElementById('surface-preset');
 
+        // ═══════════════════════════════════════════════════════════════
+        // TACTILE SLIDERS & NUMERIC STEPPERS
+        // ═══════════════════════════════════════════════════════════════
+
+        function getCtrlPrecision(range, ctrl) {
+            const rawStep = ctrl?.dataset.origStep || range.getAttribute('step') || '1';
+            const stepStr = rawStep === 'any' ? '1' : rawStep;
+            if (ctrl && !ctrl.dataset.origStep) ctrl.dataset.origStep = stepStr;
+            const decimals = stepStr.includes('.') ? stepStr.split('.')[1].length : 0;
+            const step = parseFloat(stepStr) || 1;
+            const min = parseFloat(range.min);
+            const max = parseFloat(range.max);
+            return {
+                step,
+                stepStr,
+                decimals,
+                min: Number.isFinite(min) ? min : 0,
+                max: Number.isFinite(max) ? max : 100,
+            };
+        }
+
+        function syncCtrlUI(ctrl, rawVal, bump = false) {
+            const range = ctrl?.querySelector('input[type=range]');
+            if (!range) return;
+            const { min, max, step, decimals } = getCtrlPrecision(range, ctrl);
+            const num = typeof rawVal === 'number' ? rawVal : parseFloat(rawVal);
+            const clamped = Math.min(max, Math.max(min, Number.isFinite(num) ? num : min));
+            const onGrid = Math.abs(clamped - Math.round(clamped / step) * step) < 1e-6;
+            const formatted = onGrid ? clamped.toFixed(decimals) : String(parseFloat(clamped.toFixed(4)));
+            const pct = max > min ? ((clamped - min) / (max - min)) * 100 : 0;
+
+            range.value = String(clamped);
+            range.style.setProperty('--pct', `${pct.toFixed(2)}%`);
+
+            const numInput = ctrl.querySelector('.ctrl-num');
+            if (numInput && document.activeElement !== numInput) {
+                numInput.value = formatted;
+            }
+
+            const decBtn = ctrl.querySelector('.step-dec');
+            const incBtn = ctrl.querySelector('.step-inc');
+            if (decBtn) decBtn.disabled = clamped <= min + 1e-9;
+            if (incBtn) incBtn.disabled = clamped >= max - 1e-9;
+
+            if (bump) {
+                const stepper = ctrl.querySelector('.ctrl-stepper');
+                if (stepper) {
+                    stepper.classList.remove('bump');
+                    void stepper.offsetWidth;
+                    stepper.classList.add('bump');
+                    clearTimeout(stepper._bumpTimer);
+                    stepper._bumpTimer = setTimeout(() => stepper.classList.remove('bump'), 170);
+                }
+            }
+        }
+
+        function enhanceControlSliders() {
+            document.querySelectorAll('#panel .ctrl').forEach(ctrl => {
+                const range = ctrl.querySelector('input[type=range]');
+                const valBadge = ctrl.querySelector('.ctrl-val');
+                if (!range || !valBadge) return;
+
+                const { min, max, step, stepStr, decimals } = getCtrlPrecision(range, ctrl);
+                const labelEl = ctrl.querySelector('.ctrl-label');
+                const labelText = (labelEl?.childNodes[0]?.textContent || 'Parameter').trim();
+
+                const stepper = document.createElement('div');
+                stepper.className = 'ctrl-stepper';
+
+                const decBtn = document.createElement('button');
+                decBtn.type = 'button';
+                decBtn.className = 'step-btn step-dec';
+                decBtn.textContent = '−';
+                decBtn.setAttribute('aria-label', `Decrease ${labelText}`);
+
+                const numInput = document.createElement('input');
+                numInput.type = 'number';
+                numInput.className = 'ctrl-num';
+                numInput.min = String(min);
+                numInput.max = String(max);
+                numInput.step = stepStr;
+                numInput.value = parseFloat(range.value).toFixed(decimals);
+                numInput.setAttribute('aria-label', `${labelText} value`);
+
+                const incBtn = document.createElement('button');
+                incBtn.type = 'button';
+                incBtn.className = 'step-btn step-inc';
+                incBtn.textContent = '+';
+                incBtn.setAttribute('aria-label', `Increase ${labelText}`);
+
+                stepper.append(decBtn, numInput, incBtn);
+                valBadge.replaceWith(stepper);
+
+                syncCtrlUI(ctrl, parseFloat(range.value), false);
+
+                // Tactile active states while dragging or focusing
+                const activate = () => ctrl.classList.add('is-active');
+                const deactivate = () => {
+                    if (document.activeElement !== numInput) {
+                        ctrl.classList.remove('is-active');
+                    }
+                };
+
+                range.addEventListener('pointerdown', () => {
+                    range.step = stepStr;
+                    activate();
+                });
+                range.addEventListener('focus', activate);
+                range.addEventListener('blur', deactivate);
+                window.addEventListener('pointerup', deactivate);
+                window.addEventListener('pointercancel', deactivate);
+
+                range.addEventListener('input', () => {
+                    syncCtrlUI(ctrl, parseFloat(range.value), false);
+                });
+
+                // Stepper button logic with hold-to-repeat acceleration
+                const applyStep = (dir, mult = 1) => {
+                    const current = parseFloat(range.value) || 0;
+                    const factor = Math.pow(10, Math.max(decimals, 2));
+                    const next = Math.min(
+                        max,
+                        Math.max(min, Math.round((current + dir * step * mult) * factor) / factor)
+                    );
+                    if (Math.abs(next - current) < 1e-9) return;
+                    range.step = 'any';
+                    range.value = String(next);
+                    syncCtrlUI(ctrl, next, true);
+                    range.dispatchEvent(new Event('input', { bubbles: true }));
+                };
+
+                const bindStepButton = (btn, dir) => {
+                    let holdTimeout = null;
+                    let holdInterval = null;
+                    let ticks = 0;
+
+                    const stopHold = () => {
+                        clearTimeout(holdTimeout);
+                        clearInterval(holdInterval);
+                        holdTimeout = null;
+                        holdInterval = null;
+                        ticks = 0;
+                        btn.classList.remove('pressing');
+                        deactivate();
+                    };
+
+                    btn.addEventListener('pointerdown', (e) => {
+                        if (btn.disabled || e.button !== 0) return;
+                        e.preventDefault();
+                        const mult = e.shiftKey ? 5 : 1;
+                        activate();
+                        btn.classList.add('pressing');
+                        applyStep(dir, mult);
+
+                        holdTimeout = setTimeout(() => {
+                            holdInterval = setInterval(() => {
+                                ticks++;
+                                applyStep(dir, ticks > 10 ? mult * 2 : mult);
+                            }, 65);
+                        }, 340);
+                    });
+
+                    btn.addEventListener('pointerup', stopHold);
+                    btn.addEventListener('pointerleave', stopHold);
+                    btn.addEventListener('pointercancel', stopHold);
+                };
+
+                bindStepButton(decBtn, -1);
+                bindStepButton(incBtn, 1);
+
+                // Direct numeric input editing
+                numInput.addEventListener('focus', () => {
+                    activate();
+                    numInput.select();
+                });
+
+                numInput.addEventListener('input', () => {
+                    const v = parseFloat(numInput.value);
+                    if (!Number.isFinite(v)) return;
+                    if (v >= min && v <= max) {
+                        range.step = 'any';
+                        range.value = String(v);
+                        const pct = max > min ? ((v - min) / (max - min)) * 100 : 0;
+                        range.style.setProperty('--pct', `${pct.toFixed(2)}%`);
+                        decBtn.disabled = v <= min + 1e-9;
+                        incBtn.disabled = v >= max - 1e-9;
+                        range.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                });
+
+                const commitNumInput = () => {
+                    const parsed = parseFloat(numInput.value);
+                    const target = Number.isFinite(parsed)
+                        ? Math.min(max, Math.max(min, parsed))
+                        : parseFloat(range.value);
+                    const prev = parseFloat(range.value);
+                    range.step = 'any';
+                    range.value = String(target);
+                    const onGrid = Math.abs(target - Math.round(target / step) * step) < 1e-6;
+                    numInput.value = onGrid ? target.toFixed(decimals) : String(parseFloat(target.toFixed(4)));
+                    syncCtrlUI(ctrl, target, Math.abs(target - prev) > 1e-9);
+                    if (Math.abs(target - prev) > 1e-9) {
+                        range.dispatchEvent(new Event('input', { bubbles: true }));
+                    }
+                    ctrl.classList.remove('is-active');
+                };
+
+                numInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        numInput.blur();
+                    }
+                });
+                numInput.addEventListener('blur', commitNumInput);
+
+                // Double-click label to reset parameter to default
+                if (labelEl && ctrl.dataset.default !== undefined) {
+                    labelEl.title = 'Double-click to reset to default';
+                    labelEl.style.cursor = 'pointer';
+                    labelEl.addEventListener('dblclick', () => {
+                        const def = parseFloat(ctrl.dataset.default);
+                        if (!Number.isFinite(def)) return;
+                        range.value = String(def);
+                        syncCtrlUI(ctrl, def, true);
+                        range.dispatchEvent(new Event('input', { bubbles: true }));
+                    });
+                }
+            });
+        }
+
+        enhanceControlSliders();
+
         function applyOpticalPreset(key) {
             const preset = OPTICAL_PRESETS[key];
             if (!preset) return;
@@ -1723,10 +2109,7 @@
                 setVar(cssVar, val);
                 const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
                 if (ctrl) {
-                    const input = ctrl.querySelector('input[type=range]');
-                    const display = ctrl.querySelector('.ctrl-val');
-                    input.value = val;
-                    display.textContent = parseFloat(val).toFixed(input.step.includes('.') ? 2 : 0);
+                    syncCtrlUI(ctrl, parseFloat(val), true);
                 }
             });
 
@@ -1745,10 +2128,8 @@
         document.querySelectorAll('#panel-surface .ctrl[data-css]').forEach(ctrl => {
             const cssVar = ctrl.dataset.css;
             const input = ctrl.querySelector('input[type=range]');
-            const display = ctrl.querySelector('.ctrl-val');
 
             input.addEventListener('input', () => {
-                display.textContent = parseFloat(input.value).toFixed(input.step.includes('.') ? 2 : 0);
                 setVar(cssVar, input.value);
                 presetSelect.value = 'custom';
                 debounce('surface', initSurfaces, 400);
@@ -1757,13 +2138,11 @@
 
         // Ripple controls (not CSS vars)
         const rippleSizeCtrl = document.getElementById('ripple-size-ctrl');
-        rippleSizeCtrl.querySelector('input').addEventListener('input', function () {
-            rippleSizeCtrl.querySelector('.ctrl-val').textContent = parseFloat(this.value).toFixed(1);
+        rippleSizeCtrl.querySelector('input[type=range]').addEventListener('input', function () {
             rippleOpts.sizeMultiplier = parseFloat(this.value);
         });
         const rippleDurCtrl = document.getElementById('ripple-dur-ctrl');
-        rippleDurCtrl.querySelector('input').addEventListener('input', function () {
-            rippleDurCtrl.querySelector('.ctrl-val').textContent = this.value;
+        rippleDurCtrl.querySelector('input[type=range]').addEventListener('input', function () {
             rippleOpts.durationMs = parseInt(this.value);
         });
         document.getElementById('ripple-color').addEventListener('input', function () {
@@ -1787,12 +2166,10 @@
             ['--lg-blur', '--lg-saturation', '--lg-brightness'].forEach(cssVar => {
                 const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
                 if (!ctrl) return;
-                const input = ctrl.querySelector('input[type=range]');
                 const def = ctrl.dataset.default;
                 if (!def) return;
-                input.value = def;
                 setVar(cssVar, def);
-                ctrl.querySelector('.ctrl-val').textContent = parseFloat(def).toFixed(input.step.includes('.') ? 2 : 0);
+                syncCtrlUI(ctrl, parseFloat(def), true);
             });
             presetSelect.value = 'custom';
             debounce('surface', initSurfaces, 200);
@@ -1803,11 +2180,8 @@
             const ctrl = document.getElementById(id);
             if (!ctrl) return;
             const input = ctrl.querySelector('input[type=range]');
-            const disp = ctrl.querySelector('.ctrl-val');
             input.addEventListener('input', () => {
-                const v = parseFloat(input.value);
-                disp.textContent = v.toFixed(input.step.includes('.') ? 2 : 0);
-                sliderOpts[key] = v;
+                sliderOpts[key] = parseFloat(input.value);
                 debounce('slider', initSlider, 350);
             });
         }
@@ -1852,11 +2226,8 @@
             const ctrl = document.getElementById(id);
             if (!ctrl) return;
             const input = ctrl.querySelector('input[type=range]');
-            const disp = ctrl.querySelector('.ctrl-val');
             input.addEventListener('input', () => {
-                const v = parseFloat(input.value);
-                disp.textContent = v.toFixed(input.step.includes('.') ? 2 : 0);
-                switchOpts[key] = v;
+                switchOpts[key] = parseFloat(input.value);
                 debounce('switch', initSwitch, 350);
             });
         }

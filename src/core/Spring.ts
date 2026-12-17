@@ -50,6 +50,10 @@ export class Spring {
         return this.value;
     }
 
+    public setValue(v: number): void {
+        this.value = v;
+    }
+
     /**
      * Update the spring for a time step
      * @param dt Delta time in seconds (typically 0.016 for 60fps)

@@ -165,6 +165,32 @@ export class LiquidGlass {
         /* slightly overscale so the ripple feels bigger */
         to { transform: scale(1.2); opacity: 0; }
       }
+      :where([data-lg-surface]) {
+        transition:
+          width 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          height 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          min-width 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          min-height 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          max-width 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          max-height 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          padding 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          margin 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          border-radius 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          inset 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          border-color 0.28s ease,
+          background-color 0.28s ease;
+      }
+      :where([data-lg-surface]) > .liquid-glass-inner {
+        transition:
+          border-radius 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+          opacity 0.25s ease;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        :where([data-lg-surface]),
+        :where([data-lg-surface]) > .liquid-glass-inner {
+          transition-duration: 0.01ms !important;
+        }
+      }
     `;
     document.head.appendChild(style);
   }
