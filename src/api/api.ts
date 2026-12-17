@@ -13,9 +13,14 @@
 import type {
   CardOptions,
   CircleOptions,
+  DockOptions,
+  InputOptions,
+  KnobOptions,
   LiquidGlassOptions,
+  MenuOptions,
   PillOptions,
   RippleOptions,
+  SegmentedOptions,
   ShatterOptions,
   SliderOptions,
   SwitchOptions,
@@ -26,6 +31,11 @@ import { LiquidGlassPill } from "../components/pill.ts";
 import { LiquidGlassCard } from "../components/card.ts";
 import { LiquidGlassSlider } from "../components/slider.ts";
 import { LiquidGlassSwitch } from "../components/switch.ts";
+import { LiquidGlassSegmented } from "../components/segmented.ts";
+import { LiquidGlassDock } from "../components/dock.ts";
+import { LiquidGlassMenu } from "../components/menu.ts";
+import { LiquidGlassInput } from "../components/input.ts";
+import { LiquidGlassKnob } from "../components/knob.ts";
 import { sharedFilterBuilder } from "../components/filters.ts";
 import { ShatterEngine } from "../effects/ShaterEngine.ts";
 import { MathUtils } from "../core/Mathutils.ts";
@@ -185,6 +195,10 @@ export class LiquidGlass {
           border-radius 0.38s cubic-bezier(0.16, 1, 0.3, 1),
           opacity 0.25s ease;
       }
+      :where([data-lg-surface]):focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.78);
+        outline-offset: 4px;
+      }
       @media (prefers-reduced-motion: reduce) {
         :where([data-lg-surface]),
         :where([data-lg-surface]) > .liquid-glass-inner {
@@ -337,6 +351,20 @@ export class LiquidGlass {
       this.orb.remove();
       this.orb = null;
     }
+  }
+
+  /**
+   * Refresh dynamic CSS variable and optical parameters across active surfaces
+   * in place without destroying or re-baking unchanged displacement maps.
+   */
+  static refreshLive(selector?: string): void {
+    if (selector) {
+      document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+        this.instances.get(el)?.refreshLiveVars();
+      });
+      return;
+    }
+    this.instances.forEach((surface) => surface.refreshLiveVars());
   }
 
   /**
@@ -534,6 +562,66 @@ export class LiquidGlass {
             ? document.querySelector<HTMLElement>(container)!
             : container;
     return new LiquidGlassSwitch(el, options);
+  }
+
+  /** Create a LiquidGlassSegmented sliding tab bar inside `container`. */
+  static createSegmented(
+      container: string | HTMLElement,
+      options: SegmentedOptions
+  ): LiquidGlassSegmented {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassSegmented(el, options);
+  }
+
+  /** Create a LiquidGlassDock magnifying glass dock inside `container`. */
+  static createDock(
+      container: string | HTMLElement,
+      options: DockOptions
+  ): LiquidGlassDock {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassDock(el, options);
+  }
+
+  /** Create a LiquidGlassMenu morphing glass menu inside `container`. */
+  static createMenu(
+      container: string | HTMLElement,
+      options: MenuOptions
+  ): LiquidGlassMenu {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassMenu(el, options);
+  }
+
+  /** Create a LiquidGlassInput refractive search pill inside `container`. */
+  static createInput(
+      container: string | HTMLElement,
+      options: InputOptions = {}
+  ): LiquidGlassInput {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassInput(el, options);
+  }
+
+  /** Create a LiquidGlassKnob circular dome rotary dial inside `container`. */
+  static createKnob(
+      container: string | HTMLElement,
+      options: KnobOptions = {}
+  ): LiquidGlassKnob {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassKnob(el, options);
   }
 
   /**

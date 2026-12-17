@@ -2,9 +2,9 @@
  * Per-element glass surface class
  *
  * Manages all aspects of a glass effects on one DOM element:
- * - Animation state (spring-based physics)
- * - SVG filter attachment and updates
- * - Resize observation and recomputation
+ * - Animation state (spring-based physics including press depth)
+ * - SVG filter attachment and zero-flicker live updates
+ * - Resize & attribute observation and recomputation
  * - 3D tilt transforms based on pointer position
  * - Inner shine layer rendering
  */
@@ -19,18 +19,6 @@ import { buildGlassFilterAsync } from "./filters.ts";
 import { MathUtils } from "../core/Mathutils.ts";
 import { Spring } from "../core/Spring.ts";
 
-/**
- * A single glass surface instance
- *
- * Manages all aspects of a glass effects on one DOM element:
- * - Animation state (spring-based physics)
- * - SVG filter attachment and updates
- * - Resize observation and recomputation
- * - 3D tilt transforms based on pointer position
- * - Inner shine layer rendering
- *
- * Each instance is cached in LiquidGlass.instances for lifecycle management.
- */
 export class LiquidGlassSurface {
   protected readonly el: HTMLElement;
   protected jsOptions: LiquidGlassOptions;
@@ -50,6 +38,7 @@ export class LiquidGlassSurface {
     refrScale: Spring;
     transX: Spring;
     transY: Spring;
+    scale: Spring;
   };
   protected _inner?: HTMLDivElement;
   private _filter?: FilterCacheResult;
@@ -65,13 +54,18 @@ export class LiquidGlassSurface {
   private _rebuildQueued = false;
   private _rebuildRaf: number | null = null;
   private _isDestroyed = false;
+  private static readonly _supportsSvgBackdrop: boolean =
+    typeof window !== "undefined" &&
+    !!(window as unknown as { chrome?: unknown }).chrome;
+
+  private _isPressed = false;
+  private _pressTimer: number | null = null;
   private _buildSeq = 0;
 
-  /**
-   * Create and initialize a glass surface on an element
-   * @param el DOM element to apply effects to
-   * @param jsOptions Configuration options (will be merged with CSS variables)
-   */
+  private readonly _onPointerDownBound: (e: PointerEvent) => void;
+  private readonly _onPointerUpBound: () => void;
+  private readonly _onKeyDownBound: (e: KeyboardEvent) => void;
+
   constructor(
     el: HTMLElement,
     jsOptions: LiquidGlassOptions = {
@@ -91,7 +85,6 @@ export class LiquidGlassSurface {
     this._withInternalStyle(() => this.configureElement());
     this.syncCssVariables();
 
-    // Scale animation speeds based on reduced-motion preference
     const motionScale = this.opts.reducedMotion ? 50 : 1;
     this.sp = {
       tiltX: new Spring(0, 280 / motionScale, 22),
@@ -106,6 +99,36 @@ export class LiquidGlassSurface {
       shadowBlur: new Spring(12, 380 / motionScale, 26),
       shadowA: new Spring(0.12, 200 / motionScale, 18),
       refrScale: new Spring(1, 380 / motionScale, 26),
+      scale: new Spring(1, 520 / motionScale, 28),
+    };
+
+    this._onPointerDownBound = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      this.press();
+    };
+    this._onPointerUpBound = () => {
+      if (this._isPressed) this.release();
+    };
+    this._onKeyDownBound = (e: KeyboardEvent) => {
+      if (this._isDestroyed) return;
+      if (e.key === "Enter" || e.key === " ") {
+        if (e.key === " ") e.preventDefault();
+        this.press();
+        if (this._pressTimer !== null) {
+          window.clearTimeout(this._pressTimer);
+        }
+        this._pressTimer = window.setTimeout(() => {
+          this._pressTimer = null;
+          this.release();
+        }, 130);
+        if (
+          e.key === " " &&
+          this.el.tagName !== "BUTTON" &&
+          this.el.tagName !== "A"
+        ) {
+          this.el.click();
+        }
+      }
     };
 
     const initialBox = this._getElementBox();
@@ -114,63 +137,42 @@ export class LiquidGlassSurface {
     this._lastSig = this._computeSignature(initialBox.W, initialBox.H, initialBox.R);
 
     this._setupObservers();
+    this._bindInteractionEvents();
     this._initAsync();
   }
 
-  /**
-   * Protected hook: optical geometry preset for this surface.
-   */
   protected getShapeType(): GlassShape {
     return this.jsOptions.shape ?? "auto";
   }
 
-  /**
-   * Protected hook: default dome curvature exponent when not overridden by JS/CSS.
-   * Returning undefined lets GlassFilterBuilder choose the optimal curvature for the resolved shape.
-   */
   protected getDefaultDomeCurvature(): number | undefined {
     return undefined;
   }
 
-  /**
-   * Protected hook: default continuous squircle exponent for Card geometry.
-   */
   protected getDefaultCornerSmoothing(): number {
     return 2.6;
   }
 
-  /**
-   * Protected hook: optional element geometry normalization before reading dimensions/radius.
-   */
   protected configureElement(): void {}
 
-  /**
-   * Protected hook: refine normalized (-1..1) pointer coordinates per shape geometry.
-   */
   protected normalizeAim(nx: number, ny: number): [number, number] {
     return [nx, ny];
   }
 
-  /**
-   * Protected hook: format the 3D transform string while keeping transformStyle flat.
-   */
   protected computeTransform(
     tx: number,
     ty: number,
     rx: number,
-    ry: number
+    ry: number,
+    scale = 1
   ): string {
     return `perspective(900px) translate3d(${tx.toFixed(2)}px, ${ty.toFixed(
       2
-    )}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    )}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(
+      2
+    )}deg) scale(${scale.toFixed(4)})`;
   }
 
-  /**
-   * Sync configuration from CSS variables and options
-   *
-   * Reads CSS custom properties (--lg-*) first, falling back to JS options,
-   * then to built-in defaults. Allows runtime customization via CSS.
-   */
   syncCssVariables() {
     const rawCurvature = getComputedStyle(this.el)
       .getPropertyValue("--lg-dome-curvature")
@@ -254,7 +256,33 @@ export class LiquidGlassSurface {
   }
 
   /**
-   * Update JS options on an existing surface and rebuild its SVG filter.
+   * Apply dynamic optical parameters (blur, saturation, brightness, specularAlpha,
+   * refractionScale, aberration) directly to the active SVG filter and sheen layer
+   * in place, avoiding expensive displacement-map re-baking.
+   */
+  refreshLiveVars(): void {
+    if (this._isDestroyed) return;
+    this.syncCssVariables();
+    this._applyLiveFilterParams();
+
+    if (!LiquidGlassSurface._supportsSvgBackdrop) return;
+
+    const wantsChromatic = this.opts.aberration > 0.001;
+    const topologyChanged =
+      this._filter !== undefined && this._filter.isChromatic !== wantsChromatic;
+
+    const { W, H, R } = this._getElementBox();
+    const sig = this._computeSignature(W, H, R);
+    if (sig !== this._lastSig || topologyChanged) {
+      this._lastSig = sig;
+      this._scheduleRebuild(false);
+    }
+  }
+
+  /**
+   * Update JS options on an existing surface.
+   * Dynamic optics & interaction parameters apply in-place with zero flicker;
+   * refractive/shape geometry changes trigger an async filter rebuild.
    */
   updateOptions(options: LiquidGlassOptions): void {
     if (this._isDestroyed) return;
@@ -266,7 +294,59 @@ export class LiquidGlassSurface {
         ...options.backdrop,
       },
     };
-    this.rebuild();
+    this.refreshLiveVars();
+  }
+
+  private _applyBackdropCss(): void {
+    this._withInternalStyle(() => {
+      if (LiquidGlassSurface._supportsSvgBackdrop && this._filter) {
+        const bf = `url(#${this._filter.id})`;
+        this.el.style.backdropFilter = bf;
+        this.el.style.setProperty("-webkit-backdrop-filter", bf);
+      } else {
+        const blur = Math.max(0, this.opts.backdrop.blur ?? 6);
+        const sat = Math.max(0, this.opts.backdrop.saturation ?? 1.35);
+        const bri = Math.max(0, this.opts.backdrop.brightness ?? 1.0);
+        const cssFilter = `blur(${blur.toFixed(1)}px) saturate(${(
+          sat * 100
+        ).toFixed(0)}%) brightness(${(bri * 100).toFixed(0)}%)`;
+        this.el.style.backdropFilter = cssFilter;
+        this.el.style.setProperty("-webkit-backdrop-filter", cssFilter);
+      }
+    });
+  }
+
+  private _applyLiveFilterParams(): void {
+    if (this._inner) {
+      const innerOpacity = MathUtils.clamp(
+        0.38 + this.opts.specularAlpha * 0.62,
+        0.2,
+        1
+      );
+      this._inner.style.opacity = innerOpacity.toFixed(3);
+    }
+    if (!LiquidGlassSurface._supportsSvgBackdrop) {
+      this._applyBackdropCss();
+      return;
+    }
+    if (!this._filter) return;
+
+    const svg = this._filter.svg;
+    const blurEl = svg.querySelector("feGaussianBlur");
+    blurEl?.setAttribute("stdDeviation", String(this.opts.backdrop.blur));
+
+    const satEl = svg.querySelector('feColorMatrix[type="saturate"]');
+    satEl?.setAttribute("values", String(this.opts.backdrop.saturation));
+
+    const brightFuncs = svg.querySelectorAll(
+      'feComponentTransfer[result="brightened"] > feFuncR, feComponentTransfer[result="brightened"] > feFuncG, feComponentTransfer[result="brightened"] > feFuncB'
+    );
+    brightFuncs.forEach((fn) =>
+      fn.setAttribute("slope", String(this.opts.backdrop.brightness))
+    );
+
+    this._filter.setSpecularAlpha(this.opts.specularAlpha);
+    this._applyFilterScales(this.sp.refrScale.getValue());
   }
 
   private _getElementBox(): { W: number; H: number; R: number } {
@@ -277,23 +357,20 @@ export class LiquidGlassSurface {
     return { W, H, R };
   }
 
+  /**
+   * Signature of parameters that require re-baking the 2D displacement/specular maps.
+   * Purely dynamic parameters (refractionScale, aberration, specularAlpha, blur,
+   * saturation, brightness, maxTilt, magneticPull) are excluded so they update live in place.
+   */
   private _computeSignature(W: number, H: number, R: number): string {
     const maskUrl = this.el.getAttribute("data-lg-mask") || "";
     return `${W}_${H}_${R}_${this.opts.shape ?? "auto"}_${
       this.opts.domeCurvature ?? ""
     }_${this.opts.cornerSmoothing ?? ""}_${this.opts.refractiveIndex}_${
       this.opts.glassThickness
-    }_${this.opts.bezelWidth}_${this.opts.refractionScale}_${
-      this.opts.specularAlpha
-    }_${this.opts.aberration}_${this.opts.backdrop.blur}_${
-      this.opts.backdrop.saturation
-    }_${this.opts.backdrop.brightness}_${maskUrl}`;
+    }_${this.opts.bezelWidth}_${maskUrl}`;
   }
 
-  /**
-   * Run internal inline-style mutations without triggering our own MutationObserver.
-   * Any external mutations already queued before this block are flushed first.
-   */
   protected _withInternalStyle(fn: () => void): void {
     if (this._internalStyleDepth === 0 && this._mutationObserver) {
       const pending = this._mutationObserver.takeRecords();
@@ -327,14 +404,21 @@ export class LiquidGlassSurface {
     this.el.style.willChange = "transform";
   }
 
-  /**
-   * Async initialization: build filter and layer
-   * Called after constructor to allow async filter building
-   */
   async _initAsync() {
     const seq = ++this._buildSeq;
     const { W, H, R } = this._getElementBox();
     this._lastSig = this._computeSignature(W, H, R);
+
+    if (!LiquidGlassSurface._supportsSvgBackdrop) {
+      this._lastFilterW = W;
+      this._lastFilterH = H;
+      this._withInternalStyle(() => {
+        this._ensureElementSetup();
+      });
+      this._applyBackdropCss();
+      this._applyLiveFilterParams();
+      return;
+    }
 
     const filter = await buildGlassFilterAsync(this.el, this.opts);
     if (this._isDestroyed || seq !== this._buildSeq) {
@@ -357,11 +441,9 @@ export class LiquidGlassSurface {
 
     this._withInternalStyle(() => {
       this._ensureElementSetup();
-      const bf = `url(#${filter.id})`;
-      this.el.style.backdropFilter = bf;
-      this.el.style.setProperty("-webkit-backdrop-filter", bf);
     });
-    this._applyFilterScales(this.sp.refrScale.getValue());
+    this._applyBackdropCss();
+    this._applyLiveFilterParams();
 
     if (prevFilter && prevFilter !== filter) {
       requestAnimationFrame(() => {
@@ -370,9 +452,6 @@ export class LiquidGlassSurface {
     }
   }
 
-  /**
-   * Build the inner shine layer (dynamic Fresnel sheen + specular spotlight)
-   */
   private _buildInner() {
     const existing = this.el.querySelector<HTMLDivElement>(".liquid-glass-inner");
     if (existing) {
@@ -392,13 +471,31 @@ export class LiquidGlassSurface {
         ? "none"
         : "border-radius 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease",
       background:
-        "radial-gradient(circle at var(--lg-spot-x, 50%) var(--lg-spot-y, -20%), rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.06) 24%, transparent 72%), linear-gradient(var(--lg-rim-angle, 135deg), rgba(255,255,255,0.18) 0%, transparent 42%, rgba(255,255,255,0.07) 100%)",
+        "radial-gradient(circle at var(--lg-spot-x, 50%) var(--lg-spot-y, -20%), rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.07) 26%, transparent 72%), linear-gradient(var(--lg-rim-angle, 135deg), rgba(255,255,255,0.18) 0%, transparent 42%, rgba(255,255,255,0.07) 100%)",
       boxShadow:
         "inset 0 1px 1px rgba(255,255,255,0.45), inset 0 -1px 1px rgba(0,0,0,0.14)",
       mixBlendMode: "screen",
     });
     this.el.appendChild(d);
     this._inner = d;
+  }
+
+  private _bindInteractionEvents(): void {
+    this.el.addEventListener("pointerdown", this._onPointerDownBound);
+    window.addEventListener("pointerup", this._onPointerUpBound);
+    window.addEventListener("pointercancel", this._onPointerUpBound);
+    this.el.addEventListener("keydown", this._onKeyDownBound);
+  }
+
+  private _unbindInteractionEvents(): void {
+    this.el.removeEventListener("pointerdown", this._onPointerDownBound);
+    window.removeEventListener("pointerup", this._onPointerUpBound);
+    window.removeEventListener("pointercancel", this._onPointerUpBound);
+    this.el.removeEventListener("keydown", this._onKeyDownBound);
+    if (this._pressTimer !== null) {
+      window.clearTimeout(this._pressTimer);
+      this._pressTimer = null;
+    }
   }
 
   private _handleMutationRecords(records: MutationRecord[]) {
@@ -416,10 +513,6 @@ export class LiquidGlassSurface {
     }
   }
 
-  /**
-   * Observe both border-box size changes and class/style/mask attribute changes
-   * (e.g. border-radius or shape transitions without bounding-box size changes).
-   */
   private _setupObservers() {
     this._resizeObserver = new ResizeObserver(() => {
       this._handleGeometryChange(true);
@@ -439,11 +532,6 @@ export class LiquidGlassSurface {
     });
   }
 
-  /**
-   * Synchronously keep the SVG filter box & displacement scale aligned with live
-   * element dimensions, then immediately re-compute SVG displacement maps and
-   * refraction matrices without blocking or lagging.
-   */
   private _handleGeometryChange(fromResizeObserver = false) {
     if (this._isDestroyed) return;
     this._withInternalStyle(() => this.configureElement());
@@ -491,18 +579,10 @@ export class LiquidGlassSurface {
     }
   }
 
-  /**
-   * Public rebuild alias — regenerates displacement and specular maps
-   */
   async rebuild() {
     return this._rebuild();
   }
 
-  /**
-   * Rebuild the filter when element shape/size or options change.
-   * Keeps the existing filter live during baking, bridges displacement scale
-   * smoothly, and swaps on next paint frame so there is never a blank or broken frame.
-   */
   async _rebuild() {
     if (this._isDestroyed) return;
     if (this._rebuildRaf) {
@@ -533,6 +613,11 @@ export class LiquidGlassSurface {
         this._applyFilterScales(this.sp.refrScale.getValue());
       }
 
+      if (!LiquidGlassSurface._supportsSvgBackdrop) {
+        this._applyBackdropCss();
+        return;
+      }
+
       const seq = ++this._buildSeq;
       const nextFilter = await buildGlassFilterAsync(this.el, this.opts);
       if (this._isDestroyed || seq !== this._buildSeq) {
@@ -560,6 +645,8 @@ export class LiquidGlassSurface {
         this.el.style.backdropFilter = bf;
         this.el.style.setProperty("-webkit-backdrop-filter", bf);
       });
+
+      this._applyLiveFilterParams();
 
       const nextNominalScale =
         nextFilter.maxSafeScale *
@@ -611,40 +698,78 @@ export class LiquidGlassSurface {
   }
 
   /**
-   * Aim the glass effects toward a point
-   *
-   * Sets spring targets for 3D tilt, shadow, and refraction intensity.
-   * Normalized coordinates: (-1, -1) = top-left, (1, 1) = bottom-right
-   *
-   * @param nx Normalized X position (-1 to 1)
-   * @param ny Normalized Y position (-1 to 1)
+   * Tactile press-down depth response (scale squish + refraction pulse)
    */
+  press(): void {
+    if (this._isDestroyed) return;
+    this._isPressed = true;
+
+    if (this.opts.reducedMotion) {
+      this._withInternalStyle(() => {
+        this.el.style.transform = this.computeTransform(0, 0, 0, 0, 0.97);
+      });
+      return;
+    }
+
+    this.sp.scale.setTarget(0.968);
+    this.sp.shadowY.setTarget(2);
+    this.sp.shadowBlur.setTarget(8);
+    this.sp.shadowA.setTarget(0.24);
+    this.sp.refrScale.setValue(1.32);
+    this.sp.refrScale.setTarget(1.12);
+    this._kick();
+  }
+
+  /**
+   * Release press-down compression back to hover/rest state
+   */
+  release(): void {
+    if (this._isDestroyed) return;
+    this._isPressed = false;
+
+    if (this.opts.reducedMotion) {
+      this._withInternalStyle(() => {
+        this.el.style.transform = this.computeTransform(0, 0, 0, 0, 1);
+      });
+      return;
+    }
+
+    this.sp.scale.setTarget(1);
+    this.sp.shadowY.setTarget(4);
+    this.sp.shadowBlur.setTarget(12);
+    this.sp.shadowA.setTarget(0.12);
+    this.sp.refrScale.setTarget(1);
+    this._kick();
+  }
+
   aim(nx: number, ny: number) {
     if (this._isDestroyed) return;
     this.syncCssVariables();
     const [ax, ay] = this.normalizeAim(nx, ny);
 
-    // Reduced motion mode: apply changes instantly
     if (this.opts.reducedMotion) {
       this._withInternalStyle(() => {
         this.el.style.transform = this.computeTransform(
           ax * this.opts.magneticPull,
           ay * this.opts.magneticPull,
           ay * -this.opts.maxTilt,
-          ax * this.opts.maxTilt
+          ax * this.opts.maxTilt,
+          this._isPressed ? 0.97 : 1
         );
         const sy = 12 + Math.abs(ay) * 14,
           sb = 18 + Math.abs(ay) * 22,
           sa = 0.18 + Math.abs(ay) * 0.14;
         this.el.style.boxShadow = `0 ${sy}px ${sb}px rgba(0,0,0,${sa})`;
       });
-      if (this._filter?.mapElG) {
-        this._applyFilterScales(1 + Math.sqrt(ax * ax + ay * ay) * 0.22);
+      if (this._filter) {
+        this._filter.setSpecularLight(ax * 60, ay * 60);
+        if (this._filter.mapElG) {
+          this._applyFilterScales(1 + Math.sqrt(ax * ax + ay * ay) * 0.22, ax, ay);
+        }
       }
       return;
     }
 
-    // Set spring targets for smooth animation
     this.sp.tiltX.setTarget(ay * -this.opts.maxTilt);
     this.sp.tiltY.setTarget(ax * this.opts.maxTilt);
     this.sp.transX.setTarget(ax * this.opts.magneticPull);
@@ -653,26 +778,33 @@ export class LiquidGlassSurface {
     this.sp.contentY.setTarget(-ay * 5);
     this.sp.lightX.setTarget(50 + ax * 60);
     this.sp.lightY.setTarget(50 + ay * 60);
-    this.sp.shadowY.setTarget(12 + Math.abs(ay) * 14);
-    this.sp.shadowBlur.setTarget(18 + Math.abs(ay) * 22);
-    this.sp.shadowA.setTarget(0.18 + Math.abs(ay) * 0.14);
-    this.sp.refrScale.setTarget(1 + Math.sqrt(ax * ax + ay * ay) * 0.22);
+    if (!this._isPressed) {
+      this.sp.shadowY.setTarget(12 + Math.abs(ay) * 14);
+      this.sp.shadowBlur.setTarget(18 + Math.abs(ay) * 22);
+      this.sp.shadowA.setTarget(0.18 + Math.abs(ay) * 0.14);
+      this.sp.refrScale.setTarget(1 + Math.sqrt(ax * ax + ay * ay) * 0.22);
+    }
     this._kick();
   }
 
-  /**
-   * Reset the glass effects to rest position
-   * Animate back to neutral tilt, default shadow, and normal refraction
-   */
   rest() {
     if (this._isDestroyed) return;
     if (this.opts.reducedMotion) {
       this._withInternalStyle(() => {
-        this.el.style.transform = this.computeTransform(0, 0, 0, 0);
+        this.el.style.transform = this.computeTransform(
+          0,
+          0,
+          0,
+          0,
+          this._isPressed ? 0.97 : 1
+        );
         this.el.style.boxShadow = `0 4px 12px rgba(0,0,0,0.12)`;
       });
-      if (this._filter?.mapElG) {
-        this._applyFilterScales(1);
+      if (this._filter) {
+        this._filter.setSpecularLight(0, -1);
+        if (this._filter.mapElG) {
+          this._applyFilterScales(1, 0, 0);
+        }
       }
       return;
     }
@@ -685,28 +817,26 @@ export class LiquidGlassSurface {
     this.sp.lightY.setTarget(-20);
     this.sp.contentX.setTarget(0);
     this.sp.contentY.setTarget(0);
-    this.sp.shadowY.setTarget(4);
-    this.sp.shadowBlur.setTarget(12);
-    this.sp.shadowA.setTarget(0.12);
-    this.sp.refrScale.setTarget(1);
+    if (!this._isPressed) {
+      this.sp.shadowY.setTarget(4);
+      this.sp.shadowBlur.setTarget(12);
+      this.sp.shadowA.setTarget(0.12);
+      this.sp.refrScale.setTarget(1);
+    }
     this._kick();
   }
 
-  /**
-   * Start animation loop if not already running
-   * Uses requestAnimationFrame for smooth 60fps updates
-   */
   private _kick() {
-    if (!this._af && this._filter && !this._isDestroyed) {
+    if (
+      !this._af &&
+      (this._filter || !LiquidGlassSurface._supportsSvgBackdrop) &&
+      !this._isDestroyed
+    ) {
       this.lastTime = performance.now();
       this._af = requestAnimationFrame((ts) => this._loop(ts));
     }
   }
 
-  /**
-   * Animation frame loop: update all springs and apply to DOM
-   * Implements the main update-and-render cycle
-   */
   private _loop(ts?: number) {
     if (this._isDestroyed) {
       this._af = null;
@@ -716,13 +846,13 @@ export class LiquidGlassSurface {
     const dt = Math.min((now - this.lastTime) / 1000, 0.032);
     this.lastTime = now;
 
-    // Update all spring animations
     const rx = this.sp.tiltX.update(dt),
       ry = this.sp.tiltY.update(dt);
     const sy = this.sp.shadowY.update(dt),
       sb = this.sp.shadowBlur.update(dt),
       sa = this.sp.shadowA.update(dt);
     const rs = this.sp.refrScale.update(dt);
+    const sc = this.sp.scale.update(dt);
 
     const tx = this.sp.transX.update(dt);
     const ty = this.sp.transY.update(dt);
@@ -730,25 +860,30 @@ export class LiquidGlassSurface {
     const lx = this.sp.lightX.update(dt);
     const ly = this.sp.lightY.update(dt);
 
-    // Keep spring settled state clean without detaching the inner layer from el
     this.sp.contentX.update(dt);
     this.sp.contentY.update(dt);
 
     this._withInternalStyle(() => {
-      this.el.style.transform = this.computeTransform(tx, ty, rx, ry);
+      this.el.style.transform = this.computeTransform(tx, ty, rx, ry, sc);
       this.el.style.boxShadow = `0 ${sy.toFixed(2)}px ${sb.toFixed(
         2
       )}px rgba(0,0,0,${sa.toFixed(3)})`;
     });
 
+    const dirX = lx - 50;
+    const dirY = ly - 50;
+
     if (this._inner) {
       this._inner.style.setProperty("--lg-spot-x", `${lx}%`);
       this._inner.style.setProperty("--lg-spot-y", `${ly}%`);
-      const rimDeg = (Math.atan2(ly - 50, lx - 50) * 180) / Math.PI + 90;
+      const rimDeg = (Math.atan2(dirY, dirX) * 180) / Math.PI + 90;
       this._inner.style.setProperty("--lg-rim-angle", `${rimDeg.toFixed(1)}deg`);
     }
-    if (this._filter?.mapElG) {
-      this._applyFilterScales(rs);
+    if (this._filter) {
+      this._filter.setSpecularLight(dirX, dirY);
+      if (this._filter.mapElG) {
+        this._applyFilterScales(rs, dirX / 60, dirY / 60);
+      }
     }
     if (!Object.values(this.sp).every((s) => s.isSettled())) {
       this._af = requestAnimationFrame((ts) => this._loop(ts));
@@ -757,11 +892,7 @@ export class LiquidGlassSurface {
     }
   }
 
-  /**
-   * Apply per-channel prism dispersion scales softly bounded to the element's geometry
-   * so refracted rays never overshoot out of the backdrop filter box.
-   */
-  private _applyFilterScales(rs: number): void {
+  private _applyFilterScales(rs: number, aimX = 0, aimY = 0): void {
     if (!this._filter?.mapElG) return;
     const maxSafe = this._filter.maxSafeScale;
     const softClamp = (raw: number) => maxSafe * Math.tanh(raw / maxSafe);
@@ -770,24 +901,35 @@ export class LiquidGlassSurface {
       this._filter.maxDisp * this.opts.refractionScale * rs
     );
     this._lastAppliedBaseScale = baseScale;
+
+    if (!this._filter.isChromatic) {
+      this._filter.mapElG.setAttribute("scale", baseScale.toString());
+      return;
+    }
+
     const dispSpread = Math.min(0.24, this.opts.aberration * 0.12);
 
     this._filter.mapElR?.setAttribute(
       "scale",
       (baseScale * (1 - dispSpread)).toString()
     );
-    this._filter.mapElG?.setAttribute("scale", baseScale.toString());
+    this._filter.mapElG.setAttribute("scale", baseScale.toString());
     this._filter.mapElB?.setAttribute(
       "scale",
       softClamp(baseScale * (1 + dispSpread)).toString()
     );
+
+    if (this._filter.offsetR || this._filter.offsetB) {
+      const shift = Math.min(0.9, this.opts.aberration * 4.5);
+      const dx = aimX * shift;
+      const dy = aimY * shift;
+      this._filter.offsetR?.setAttribute("dx", (-dx).toFixed(2));
+      this._filter.offsetR?.setAttribute("dy", (-dy).toFixed(2));
+      this._filter.offsetB?.setAttribute("dx", dx.toFixed(2));
+      this._filter.offsetB?.setAttribute("dy", dy.toFixed(2));
+    }
   }
 
-  /**
-   * Detach observers and animation loop without stripping the active backdrop filter
-   * or inner sheen layer, returning the current filter so a replacement shape instance
-   * can keep the glass rendered continuously until its new filter is ready.
-   */
   releaseForReplacement(): FilterCacheResult | undefined {
     this._isDestroyed = true;
     this._buildSeq++;
@@ -799,6 +941,7 @@ export class LiquidGlassSurface {
       cancelAnimationFrame(this._rebuildRaf);
       this._rebuildRaf = null;
     }
+    this._unbindInteractionEvents();
     this._resizeObserver?.disconnect();
     this._mutationObserver?.disconnect();
     const handedOff = this._filter;
@@ -806,10 +949,6 @@ export class LiquidGlassSurface {
     return handedOff;
   }
 
-  /**
-   * Temporarily reuse a filter handed off from a previous surface instance on the
-   * same element until this instance's async filter build completes.
-   */
   adoptPlaceholderFilter(filter: FilterCacheResult): void {
     if (this._isDestroyed) {
       filter.svg.remove();
@@ -827,16 +966,12 @@ export class LiquidGlassSurface {
         this.el.style.backdropFilter = bf;
         this.el.style.setProperty("-webkit-backdrop-filter", bf);
       });
-      this._applyFilterScales(this.sp.refrScale.getValue());
+      this._applyLiveFilterParams();
     } else {
       filter.svg.remove();
     }
   }
 
-  /**
-   * Clean up and destroy this glass instance
-   * Cancels animations, removes DOM changes, disconnects observers
-   */
   destroy() {
     this._isDestroyed = true;
     this._buildSeq++;
@@ -848,6 +983,7 @@ export class LiquidGlassSurface {
       cancelAnimationFrame(this._rebuildRaf);
       this._rebuildRaf = null;
     }
+    this._unbindInteractionEvents();
     this._resizeObserver?.disconnect();
     this._mutationObserver?.disconnect();
     this._filter?.svg.remove();

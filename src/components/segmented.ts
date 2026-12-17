@@ -1,0 +1,751 @@
+/**
+ * LiquidGlassSegmented
+ *
+ * Multi-option pill bar with a spring-driven refractive glass thumb that glides
+ * between segments, subtly stretches mid-flight, and refracts/magnifies the
+ * labels underneath as it travels across them.
+ */
+
+import type {
+  SegmentedItem,
+  SegmentedOptions,
+  FilterCacheResult,
+  ResolvedSurfaceFilterOptions,
+} from "../types/Types.ts";
+import { buildGlassFilterAsync } from "./filters.ts";
+import { Spring } from "../core/Spring.ts";
+
+const SP_X = [780, 56] as const;
+const SP_W = [780, 58] as const;
+const SP_STRETCH = [650, 34] as const;
+const SP_REFR = [180, 14] as const;
+const SP_PRESS = [1400, 72] as const;
+
+function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
+  Object.assign(el.style, props);
+}
+
+interface InternalSegmentedConfig {
+  items: SegmentedItem[];
+  value: string;
+  height: number;
+  padding: number;
+  gap: number;
+  thumbStretch: number;
+  accentColor: string;
+  trackBackground: string;
+  refractiveIndex: number;
+  glassThickness: number;
+  bezelWidth: number;
+  refractionScale: number;
+  specularAlpha: number;
+  aberration: number;
+  ariaLabel: string;
+  onChange: (value: string, index: number) => void;
+}
+
+export class LiquidGlassSegmented {
+  private readonly cfg: InternalSegmentedConfig;
+  private activeIndex = 0;
+  private isDestroyed = false;
+  private isPressed = false;
+  private pointerDown = false;
+  private dragStartX = 0;
+
+  private spX: Spring;
+  private spW: Spring;
+  private spStretch: Spring;
+  private spRefr: Spring;
+  private spPress: Spring;
+
+  private root!: HTMLElement;
+  private thumb!: HTMLElement;
+  private thumbLens!: HTMLElement;
+  private thumbRim!: HTMLElement;
+  private buttons: HTMLButtonElement[] = [];
+  private segmentMetrics: Array<{ left: number; width: number }> = [];
+
+  private filter?: FilterCacheResult;
+  private filterBuildToken = 0;
+  private lastFilterW = 0;
+  private lastFilterH = 0;
+  private rafId: number | null = null;
+  private resizeObserver?: ResizeObserver;
+  private readonly onResizeBound: () => void;
+
+  private static _useBackdrop: boolean | null = null;
+  private static get useBackdrop(): boolean {
+    if (this._useBackdrop === null) {
+      const t = document.createElement("div");
+      t.style.backdropFilter = "url(#test)";
+      this._useBackdrop =
+        !!(window as any).chrome && t.style.backdropFilter.includes("url");
+    }
+    return this._useBackdrop;
+  }
+
+  private static _injectStyles(): void {
+    if (document.getElementById("lg-segmented-base-styles")) return;
+    const style = document.createElement("style");
+    style.id = "lg-segmented-base-styles";
+    style.textContent = `
+      .lg-seg-root:focus-visible,
+      .lg-seg-btn:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.78);
+        outline-offset: 3px;
+      }
+      .lg-seg-btn {
+        appearance: none;
+        background: transparent;
+        border: none;
+        margin: 0;
+        font: 600 13.5px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        letter-spacing: 0.01em;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        white-space: nowrap;
+        position: relative;
+        z-index: 1;
+        transition: color 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      .lg-seg-btn svg {
+        width: 1em;
+        height: 1em;
+        display: block;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  constructor(
+    private readonly container: HTMLElement,
+    options: SegmentedOptions
+  ) {
+    const items = options.items?.length
+      ? options.items
+      : [
+          { id: "overview", label: "Overview" },
+          { id: "optics", label: "Optics" },
+          { id: "physics", label: "Physics" },
+        ];
+    const initialIdx = Math.max(
+      0,
+      items.findIndex((it) => it.id === options.value)
+    );
+
+    this.cfg = {
+      items,
+      value: items[initialIdx].id,
+      height: options.height ?? 54,
+      padding: options.padding ?? 5,
+      gap: options.gap ?? 4,
+      thumbStretch: options.thumbStretch ?? 0.22,
+      accentColor: options.accentColor ?? "#818cf8",
+      trackBackground: options.trackBackground ?? "rgba(12, 14, 24, 0.48)",
+      refractiveIndex: options.refractiveIndex ?? 1.55,
+      glassThickness: options.glassThickness ?? 68,
+      bezelWidth: options.bezelWidth ?? 18,
+      refractionScale: options.refractionScale ?? 1.35,
+      specularAlpha: options.specularAlpha ?? 0.55,
+      aberration: options.aberration ?? 0.45,
+      ariaLabel: options.ariaLabel ?? "Segmented control",
+      onChange: options.onChange ?? (() => {}),
+    };
+
+    this.activeIndex = initialIdx;
+    this.spX = new Spring(0, ...SP_X);
+    this.spW = new Spring(90, ...SP_W);
+    this.spStretch = new Spring(0, ...SP_STRETCH);
+    this.spRefr = new Spring(0.75, ...SP_REFR);
+    this.spPress = new Spring(1, ...SP_PRESS);
+
+    this.onResizeBound = () => {
+      if (!this.isDestroyed) this._measureAndSnap(false);
+    };
+
+    LiquidGlassSegmented._injectStyles();
+    this._buildDOM();
+    this._measureAndSnap(false);
+    this._buildFilter();
+    this._bindEvents();
+  }
+
+  private _buildDOM(): void {
+    const { height, padding, gap, trackBackground, ariaLabel, items } = this.cfg;
+    const radius = height / 2;
+
+    css(this.container, {
+      position: "relative",
+      display: "inline-block",
+      boxSizing: "content-box",
+    });
+
+    this.container.innerHTML = "";
+    this.buttons = [];
+
+    const root = document.createElement("div");
+    root.className = "lg-seg-root";
+    root.setAttribute("role", "tablist");
+    root.setAttribute("aria-label", ariaLabel);
+    css(root, {
+      position: "relative",
+      display: "inline-flex",
+      alignItems: "stretch",
+      height: `${height}px`,
+      padding: `${padding}px`,
+      gap: `${gap}px`,
+      borderRadius: `${radius}px`,
+      background: trackBackground,
+      border: "1px solid rgba(255, 255, 255, 0.11)",
+      boxShadow:
+        "inset 0 2px 10px rgba(0, 0, 0, 0.45), inset 0 -1px 1px rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.28)",
+      backdropFilter: "blur(14px) saturate(140%)",
+      boxSizing: "border-box",
+      touchAction: "none",
+      userSelect: "none",
+      overflow: "hidden",
+    });
+    (root.style as any).webkitBackdropFilter = "blur(14px) saturate(140%)";
+
+    items.forEach((item, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "lg-seg-btn";
+      btn.setAttribute("role", "tab");
+      btn.dataset.id = item.id;
+      btn.dataset.index = String(idx);
+      const isSelected = idx === this.activeIndex;
+      btn.setAttribute("aria-selected", String(isSelected));
+      btn.tabIndex = isSelected ? 0 : -1;
+
+      css(btn, {
+        height: "100%",
+        padding: `0 ${Math.max(16, Math.round(height * 0.36))}px`,
+        borderRadius: `${Math.max(8, radius - padding)}px`,
+        color: isSelected ? "#FFFFFF" : "rgba(255, 255, 255, 0.6)",
+        textShadow: isSelected
+          ? "0 1px 8px rgba(255, 255, 255, 0.22)"
+          : "0 1px 2px rgba(0, 0, 0, 0.35)",
+      });
+
+      if (item.icon) {
+        const iconSpan = document.createElement("span");
+        iconSpan.setAttribute("aria-hidden", "true");
+        iconSpan.style.display = "inline-flex";
+        iconSpan.style.alignItems = "center";
+        iconSpan.innerHTML = item.icon;
+        btn.appendChild(iconSpan);
+      }
+      const labelSpan = document.createElement("span");
+      labelSpan.textContent = item.label;
+      btn.appendChild(labelSpan);
+
+      root.appendChild(btn);
+      this.buttons.push(btn);
+    });
+
+    // Refractive glass thumb rides OVER the segment text so backdrop-filter
+    // physically bends and magnifies the text underneath as it glides across!
+    const thumbH = Math.max(16, height - padding * 2);
+    const thumb = document.createElement("div");
+    thumb.className = "lg-seg-thumb";
+    thumb.setAttribute("aria-hidden", "true");
+    css(thumb, {
+      position: "absolute",
+      top: `${padding}px`,
+      left: `${padding}px`,
+      width: "96px",
+      height: `${thumbH}px`,
+      borderRadius: `${thumbH / 2}px`,
+      pointerEvents: "none",
+      zIndex: "2",
+      transformOrigin: "center center",
+      overflow: "hidden",
+      background:
+        "linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.04) 100%)",
+      boxShadow:
+        "0 6px 20px rgba(0, 0, 0, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.55), inset 0 -1px 1px rgba(0, 0, 0, 0.16)",
+      willChange: "transform, width",
+      isolation: "isolate",
+    });
+
+    const thumbLens = document.createElement("div");
+    thumbLens.className = "lg-seg-thumb-lens";
+    css(thumbLens, {
+      position: "absolute",
+      inset: "0",
+      borderRadius: "inherit",
+      pointerEvents: "none",
+      zIndex: "1",
+    });
+    if (!LiquidGlassSegmented.useBackdrop) {
+      thumbLens.style.backdropFilter = "blur(6px) saturate(165%) brightness(1.12)";
+      (thumbLens.style as any).webkitBackdropFilter =
+        "blur(6px) saturate(165%) brightness(1.12)";
+    }
+
+    const thumbRim = document.createElement("div");
+    thumbRim.className = "lg-seg-thumb-rim";
+    css(thumbRim, {
+      position: "absolute",
+      inset: "0",
+      borderRadius: "inherit",
+      pointerEvents: "none",
+      zIndex: "2",
+      background:
+        "radial-gradient(circle at 50% 15%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.05) 45%, transparent 75%)",
+      border: "1px solid rgba(255, 255, 255, 0.28)",
+    });
+
+    const placeholderSvg = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "svg"
+    );
+    placeholderSvg.setAttribute("aria-hidden", "true");
+    css(placeholderSvg as unknown as HTMLElement, {
+      position: "absolute",
+      width: "0",
+      height: "0",
+      overflow: "hidden",
+    });
+
+    thumb.append(thumbLens, thumbRim, placeholderSvg);
+    root.appendChild(thumb);
+    this.container.appendChild(root);
+
+    this.root = root;
+    this.thumb = thumb;
+    this.thumbLens = thumbLens;
+    this.thumbRim = thumbRim;
+  }
+
+  private _measureAndSnap(animate: boolean): void {
+    this.segmentMetrics = this.buttons.map((btn) => ({
+      left: btn.offsetLeft,
+      width: btn.offsetWidth || 84,
+    }));
+    const m = this.segmentMetrics[this.activeIndex] ?? {
+      left: this.cfg.padding,
+      width: 84,
+    };
+
+    if (animate) {
+      this.spX.setTarget(m.left);
+      this.spW.setTarget(m.width);
+      this._kick();
+    } else {
+      this.spX.setValue(m.left);
+      this.spX.setTarget(m.left);
+      this.spW.setValue(m.width);
+      this.spW.setTarget(m.width);
+      this._applyThumbTransform(m.left, m.width, 0, 1);
+    }
+  }
+
+  private async _buildFilter(): Promise<void> {
+    const token = ++this.filterBuildToken;
+    const m = this.segmentMetrics[this.activeIndex] ?? {
+      left: this.cfg.padding,
+      width: 100,
+    };
+    const W = Math.max(40, Math.round(m.width));
+    const H = Math.max(20, Math.round(this.cfg.height - this.cfg.padding * 2));
+    const R = H / 2;
+
+    const opts: ResolvedSurfaceFilterOptions = {
+      shape: "pill",
+      domeCurvature: 2.4,
+      glassThickness: this.cfg.glassThickness,
+      bezelWidth: this.cfg.bezelWidth,
+      refractiveIndex: this.cfg.refractiveIndex,
+      refractionScale: this.cfg.refractionScale,
+      specularAlpha: this.cfg.specularAlpha,
+      backdrop: { blur: 0.9, saturation: 1.45, brightness: 1.1 },
+      maxTilt: 0,
+      reducedMotion: false,
+      aberration: this.cfg.aberration,
+      magneticPull: 0,
+    };
+
+    const fakeEl = Object.assign(document.createElement("div"), {
+      style: { borderRadius: `${R}px` },
+      getBoundingClientRect: () => ({
+        width: W,
+        height: H,
+        top: 0,
+        left: 0,
+        right: W,
+        bottom: H,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
+      getAttribute: () => null,
+    }) as unknown as HTMLElement;
+
+    const result = await buildGlassFilterAsync(fakeEl, opts);
+    if (this.isDestroyed || token !== this.filterBuildToken) {
+      result.svg.remove();
+      return;
+    }
+
+    this.filter?.svg.remove();
+    this.filter = result;
+    this.lastFilterW = W;
+    this.lastFilterH = H;
+
+    const placeholder = this.thumb.querySelector("svg");
+    if (placeholder) placeholder.replaceWith(result.svg);
+    else this.thumb.appendChild(result.svg);
+
+    if (LiquidGlassSegmented.useBackdrop) {
+      const ref = `url(#${result.id})`;
+      this.thumbLens.style.backdropFilter = ref;
+      (this.thumbLens.style as any).webkitBackdropFilter = ref;
+    }
+    this._kick();
+  }
+
+  private _applyThumbTransform(
+    x: number,
+    w: number,
+    stretch: number,
+    pressScale: number
+  ): void {
+    const sx = pressScale * (1 + stretch);
+    const sy = pressScale * (1 - stretch * 0.36);
+    this.thumb.style.width = `${w.toFixed(2)}px`;
+    this.thumb.style.transform = `translate3d(${(x - this.cfg.padding).toFixed(
+      2
+    )}px, 0, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+
+    // Gliding rim highlight shifts smoothly across track
+    const rootW = Math.max(1, this.root.offsetWidth);
+    const pct = Math.max(15, Math.min(85, ((x + w / 2) / rootW) * 100));
+    this.thumbRim.style.background = `radial-gradient(circle at ${pct.toFixed(
+      1
+    )}% 14%, rgba(255,255,255,0.36) 0%, rgba(255,255,255,0.06) 46%, transparent 76%)`;
+    this.thumbRim.style.boxShadow = `inset 0 0 18px color-mix(in srgb, ${this.cfg.accentColor} 18%, transparent)`;
+
+    if (this.filter) {
+      const roundW = Math.round(w);
+      const roundH = Math.max(20, Math.round(this.cfg.height - this.cfg.padding * 2));
+      if (
+        Math.abs(roundW - this.lastFilterW) >= 1 ||
+        Math.abs(roundH - this.lastFilterH) >= 1
+      ) {
+        this.filter.syncBounds(roundW, roundH);
+        this.lastFilterW = roundW;
+        this.lastFilterH = roundH;
+      }
+      const lx = (pct - 50) / 50;
+      this.filter.setSpecularLight(lx * 0.75, -0.68);
+    }
+  }
+
+  private _kick(): void {
+    if (!this.rafId && !this.isDestroyed) {
+      this.rafId = requestAnimationFrame(() => this._loop());
+    }
+  }
+
+  private _loop(): void {
+    const dt = Math.min(0.032, 1 / 60);
+    const prevX = this.spX.getValue();
+    const x = this.spX.update(dt);
+    const w = this.spW.update(dt);
+
+    const speed = Math.abs(x - prevX) / dt;
+    const targetStretch = Math.min(this.cfg.thumbStretch, speed / 1800);
+    this.spStretch.setTarget(targetStretch);
+
+    const stretch = this.spStretch.update(dt);
+    const refrBoost = this.spRefr.update(dt);
+    const pressScale = this.spPress.update(dt);
+
+    this._applyThumbTransform(x, w, stretch, pressScale);
+
+    if (this.filter) {
+      const maxSafe = this.filter.maxSafeScale;
+      const softClamp = (raw: number) => maxSafe * Math.tanh(raw / maxSafe);
+      const baseScale = softClamp(
+        this.filter.maxDisp * this.cfg.refractionScale * refrBoost
+      );
+      this.filter.mapElG?.setAttribute("scale", baseScale.toFixed(3));
+      if (this.filter.isChromatic) {
+        const dispSpread = Math.min(0.06, this.cfg.aberration * 0.03);
+        this.filter.mapElR?.setAttribute(
+          "scale",
+          (baseScale * (1 - dispSpread)).toFixed(3)
+        );
+        this.filter.mapElB?.setAttribute(
+          "scale",
+          softClamp(baseScale * (1 + dispSpread)).toFixed(3)
+        );
+      }
+    }
+
+    const settled =
+      this.spX.isSettled() &&
+      this.spW.isSettled() &&
+      this.spStretch.isSettled() &&
+      this.spRefr.isSettled() &&
+      this.spPress.isSettled();
+
+    this.rafId =
+      settled || this.isDestroyed
+        ? null
+        : requestAnimationFrame(() => this._loop());
+  }
+
+  private _selectIndex(idx: number, emit = true): void {
+    if (idx < 0 || idx >= this.cfg.items.length) return;
+    if (this.root.offsetWidth > 0) {
+      this.segmentMetrics = this.buttons.map((btn) => ({
+        left: btn.offsetLeft,
+        width: btn.offsetWidth || 84,
+      }));
+    }
+    const changed = idx !== this.activeIndex;
+    this.activeIndex = idx;
+    this.cfg.value = this.cfg.items[idx].id;
+
+    this.buttons.forEach((btn, i) => {
+      const active = i === idx;
+      btn.setAttribute("aria-selected", String(active));
+      btn.tabIndex = active ? 0 : -1;
+      btn.style.color = active ? "#FFFFFF" : "rgba(255, 255, 255, 0.6)";
+      btn.style.textShadow = active
+        ? "0 1px 8px rgba(255, 255, 255, 0.24)"
+        : "0 1px 2px rgba(0, 0, 0, 0.35)";
+    });
+
+    const m = this.segmentMetrics[idx];
+    if (m) {
+      this.spX.setTarget(m.left);
+      this.spW.setTarget(m.width);
+    }
+    if (changed) {
+      this.spRefr.setValue(1.38);
+      this.spRefr.setTarget(0.8);
+      if (emit) this.cfg.onChange(this.cfg.value, idx);
+    }
+    this._kick();
+  }
+
+  private _indexAtClientX(clientX: number): number {
+    const rootRect = this.root.getBoundingClientRect();
+    const localX = clientX - rootRect.left;
+    let bestIdx = this.activeIndex;
+    let bestDist = Infinity;
+    this.segmentMetrics.forEach((m, i) => {
+      const center = m.left + m.width / 2;
+      const dist = Math.abs(localX - center);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    });
+    return bestIdx;
+  }
+
+  private _bindEvents(): void {
+    this.root.addEventListener("pointerdown", (e: PointerEvent) => {
+      if (this.isDestroyed || e.button !== 0) return;
+      this.pointerDown = true;
+      this.isPressed = true;
+      this.dragStartX = e.clientX;
+      this.root.setPointerCapture(e.pointerId);
+      this.spPress.setTarget(0.95);
+      this.spRefr.setTarget(1.15);
+
+      const idx = this._indexAtClientX(e.clientX);
+      this.buttons[idx]?.focus({ preventScroll: true });
+      this._selectIndex(idx, true);
+      this._kick();
+    });
+
+    this.root.addEventListener("pointermove", (e: PointerEvent) => {
+      if (this.isDestroyed || !this.pointerDown) return;
+      if (Math.abs(e.clientX - this.dragStartX) >= 3) {
+        const idx = this._indexAtClientX(e.clientX);
+        if (idx !== this.activeIndex) {
+          this._selectIndex(idx, true);
+        }
+      }
+    });
+
+    const endPointer = () => {
+      if (!this.pointerDown) return;
+      this.pointerDown = false;
+      this.isPressed = false;
+      this.spPress.setTarget(1);
+      this.spRefr.setTarget(0.75);
+      this._kick();
+    };
+
+    this.root.addEventListener("pointerup", endPointer);
+    this.root.addEventListener("pointercancel", endPointer);
+
+    this.root.addEventListener("pointerenter", () => {
+      if (this.isDestroyed || this.isPressed) return;
+      this.spRefr.setTarget(0.96);
+      this._kick();
+    });
+    this.root.addEventListener("pointerleave", () => {
+      if (this.isDestroyed || this.isPressed) return;
+      this.spRefr.setTarget(0.75);
+      this._kick();
+    });
+
+    this.root.addEventListener("keydown", (e: KeyboardEvent) => {
+      if (this.isDestroyed) return;
+      const len = this.cfg.items.length;
+      if (!len) return;
+      let nextIdx: number | null = null;
+      if (e.key === "ArrowRight") nextIdx = (this.activeIndex + 1) % len;
+      else if (e.key === "ArrowLeft") nextIdx = (this.activeIndex - 1 + len) % len;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = len - 1;
+
+      if (nextIdx !== null) {
+        e.preventDefault();
+        this._selectIndex(nextIdx, true);
+        this.buttons[nextIdx]?.focus({ preventScroll: true });
+      }
+    });
+
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(() => {
+        if (!this.isDestroyed) this._measureAndSnap(false);
+      });
+      this.resizeObserver.observe(this.root);
+    }
+    window.addEventListener("resize", this.onResizeBound);
+  }
+
+  /** Programmatically select a segment by id. */
+  setValue(id: string, animate = true): void {
+    if (this.isDestroyed) return;
+    const idx = this.cfg.items.findIndex((it) => it.id === id);
+    if (idx === -1) return;
+    if (animate) {
+      this._selectIndex(idx, true);
+    } else {
+      this.activeIndex = idx;
+      this.cfg.value = id;
+      this._measureAndSnap(false);
+    }
+  }
+
+  /** Read the active segment id. */
+  getValue(): string {
+    return this.cfg.value;
+  }
+
+  /** Update options in place cleanly. */
+  updateOptions(partial: Partial<SegmentedOptions>): void {
+    if (this.isDestroyed) return;
+    let rebuildDom = false;
+    let rebuildFilter = false;
+
+    if (partial.items) {
+      this.cfg.items = partial.items;
+      rebuildDom = true;
+      rebuildFilter = true;
+    }
+    if (partial.height !== undefined && partial.height !== this.cfg.height) {
+      this.cfg.height = partial.height;
+      rebuildDom = true;
+      rebuildFilter = true;
+    }
+    if (partial.padding !== undefined && partial.padding !== this.cfg.padding) {
+      this.cfg.padding = partial.padding;
+      rebuildDom = true;
+      rebuildFilter = true;
+    }
+    if (partial.gap !== undefined && partial.gap !== this.cfg.gap) {
+      this.cfg.gap = partial.gap;
+      this.root.style.gap = `${partial.gap}px`;
+      requestAnimationFrame(() => this._measureAndSnap(true));
+    }
+    if (partial.thumbStretch !== undefined) {
+      this.cfg.thumbStretch = partial.thumbStretch;
+    }
+    if (partial.accentColor !== undefined) {
+      this.cfg.accentColor = partial.accentColor;
+    }
+    if (partial.trackBackground !== undefined) {
+      this.cfg.trackBackground = partial.trackBackground;
+      this.root.style.background = partial.trackBackground;
+    }
+    if (partial.ariaLabel !== undefined) {
+      this.cfg.ariaLabel = partial.ariaLabel;
+      this.root.setAttribute("aria-label", partial.ariaLabel);
+    }
+    if (partial.onChange !== undefined) {
+      this.cfg.onChange = partial.onChange;
+    }
+
+    const optChanged =
+      (partial.refractiveIndex !== undefined &&
+        partial.refractiveIndex !== this.cfg.refractiveIndex) ||
+      (partial.glassThickness !== undefined &&
+        partial.glassThickness !== this.cfg.glassThickness) ||
+      (partial.bezelWidth !== undefined &&
+        partial.bezelWidth !== this.cfg.bezelWidth) ||
+      (partial.aberration !== undefined &&
+        partial.aberration !== this.cfg.aberration);
+
+    if (partial.refractiveIndex !== undefined)
+      this.cfg.refractiveIndex = partial.refractiveIndex;
+    if (partial.glassThickness !== undefined)
+      this.cfg.glassThickness = partial.glassThickness;
+    if (partial.bezelWidth !== undefined) this.cfg.bezelWidth = partial.bezelWidth;
+    if (partial.refractionScale !== undefined)
+      this.cfg.refractionScale = partial.refractionScale;
+    if (partial.specularAlpha !== undefined) {
+      this.cfg.specularAlpha = partial.specularAlpha;
+      this.filter?.setSpecularAlpha(partial.specularAlpha);
+    }
+    if (partial.aberration !== undefined) this.cfg.aberration = partial.aberration;
+    if (optChanged) rebuildFilter = true;
+
+    if (rebuildDom) {
+      const idx = Math.max(
+        0,
+        this.cfg.items.findIndex((it) => it.id === (partial.value ?? this.cfg.value))
+      );
+      this.activeIndex = idx;
+      this.cfg.value = this.cfg.items[idx]?.id ?? "";
+      this.resizeObserver?.disconnect();
+      this._buildDOM();
+      this._measureAndSnap(false);
+      this._bindEvents();
+    } else if (partial.value !== undefined) {
+      this.setValue(partial.value, true);
+    }
+
+    if (rebuildFilter) {
+      this._buildFilter();
+    }
+    this._kick();
+  }
+
+  destroy(): void {
+    this.isDestroyed = true;
+    window.removeEventListener("resize", this.onResizeBound);
+    this.resizeObserver?.disconnect();
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.filter?.svg.remove();
+    this.container.innerHTML = "";
+  }
+}

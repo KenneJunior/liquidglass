@@ -94,6 +94,7 @@ export class LiquidGlassSwitch {
   private dragStartX = 0;
   private lastPointerX = 0;
   private lastPointerTs = 0;
+  private lastDetentSide: boolean;
   /** 0 = fully OFF, 1 = fully ON — updated continuously during drag */
   private thumbRatio: number;
 
@@ -111,13 +112,17 @@ export class LiquidGlassSwitch {
   private thumbClone!: HTMLElement; // cached — no querySelector in loop
   private thumbInner!: HTMLElement;
   private cloneInner!: HTMLElement;
+  private iconsEl!: HTMLElement;
   private iconOffEl!: HTMLElement;
   private iconOnEl!: HTMLElement;
+  private trackLabelOnEl!: HTMLElement;
+  private trackLabelOffEl!: HTMLElement;
   private readonly onResizeBound: () => void;
 
   // ── Filter ────────────────────────────────────────────────────────────────
   private filter?: FilterCacheResult;
   private filterId?: string;
+  private specAlphaEl: SVGFEFuncAElement | null = null;
   private maxDisp = 0;
   private rafId: number | null = null;
 
@@ -134,6 +139,24 @@ export class LiquidGlassSwitch {
         !!(window as any).chrome && t.style.backdropFilter.includes("url");
     }
     return this._useBackdrop;
+  }
+
+  private static _injectStyles(): void {
+    if (document.getElementById("lg-switch-base-styles")) return;
+    const style = document.createElement("style");
+    style.id = "lg-switch-base-styles";
+    style.textContent = `
+      .lg-switch-track:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.72);
+        outline-offset: 4px;
+      }
+      .lg-switch-icons svg {
+        width: 1em;
+        height: 1em;
+        display: block;
+      }
+    `;
+    document.head.appendChild(style);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -160,11 +183,15 @@ export class LiquidGlassSwitch {
       iconColorOff: options.iconColorOff ?? "#8A8A98",
       iconColorOn: options.iconColorOn ?? "#ffffff",
       iconSize: options.iconSize ?? 20,
+      trackLabelOff: options.trackLabelOff ?? "",
+      trackLabelOn: options.trackLabelOn ?? "",
+      ariaLabel: options.ariaLabel ?? "Toggle switch",
       onChange: options.onChange ?? (() => {}),
     };
 
     this.checked = this.cfg.checked;
     this.thumbRatio = this.checked ? 1 : 0;
+    this.lastDetentSide = this.checked;
 
     const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
 
@@ -187,6 +214,7 @@ export class LiquidGlassSwitch {
       }
     };
 
+    LiquidGlassSwitch._injectStyles();
     this._buildDOM();
     this._computeGeo();
     this._buildFilter(); // async — upgrades visually once resolved
@@ -222,6 +250,9 @@ export class LiquidGlassSwitch {
       iconColorOff,
       iconColorOn,
       iconSize,
+      trackLabelOff,
+      trackLabelOn,
+      ariaLabel,
     } = this.cfg;
 
     // Initial icon visibility: set correctly before first _loop tick
@@ -230,6 +261,8 @@ export class LiquidGlassSwitch {
     const iconOnOpacity = this.checked ? "1" : "0";
     const iconOffScale = this.checked ? "0.8" : "1";
     const iconOnScale = this.checked ? "1" : "0.8";
+    const labelFontSize = Math.max(9, Math.min(12, Math.round(trackHeight * 0.18)));
+    const labelPad = Math.max(10, Math.round(trackHeight * 0.22));
 
     css(this.container, {
       position: "relative",
@@ -238,15 +271,43 @@ export class LiquidGlassSwitch {
     });
 
     this.container.innerHTML = `
-          <div class="lg-switch-track" style="
+          <div class="lg-switch-track"
+            role="switch"
+            tabindex="0"
+            aria-checked="${this.checked ? "true" : "false"}"
+            aria-label="${(ariaLabel || "Toggle switch").replace(/"/g, "&quot;")}"
+            style="
             display:inline-block; position:relative; box-sizing:border-box;
             width:${trackWidth}px; height:${trackHeight}px;
             border-radius:${trackHeight / 2}px;
             cursor:pointer; overflow:visible;
             box-shadow:inset 0 2px 10px rgba(0,0,0,0.5);
-            border:1px solid rgba(255,255,255,0.06);
-            will-change:background-color;
+            border:1px solid rgba(255,255,255,0.08);
+            will-change:background-color,box-shadow,border-color;
+            user-select:none; -webkit-tap-highlight-color:transparent;
           ">
+            <div class="lg-switch-track-indicators" aria-hidden="true" style="
+              position:absolute; inset:0; box-sizing:border-box;
+              display:flex; align-items:center; justify-content:space-between;
+              padding:0 ${labelPad}px;
+              border-radius:inherit; overflow:hidden; pointer-events:none;
+              z-index:2;
+              font:700 ${labelFontSize}px/1 Inter, -apple-system, sans-serif;
+              letter-spacing:0.08em; text-transform:uppercase;
+            ">
+              <span class="lg-track-label-on" style="
+                color:rgba(255,255,255,0.86);
+                text-shadow:0 1px 2px rgba(0,0,0,0.35);
+                opacity:${this.checked ? "0.9" : "0"};
+                transition:none;
+              "></span>
+              <span class="lg-track-label-off" style="
+                color:rgba(255,255,255,0.48);
+                opacity:${this.checked ? "0" : "0.75"};
+                transition:none;
+              "></span>
+            </div>
+
             <div class="lg-switch-thumb" style="
               position:absolute; box-sizing:border-box;
               width:${thumbWidth}px; height:${thumbHeight}px;
@@ -281,19 +342,21 @@ export class LiquidGlassSwitch {
               <div class="lg-switch-thumb-inner" style="
                 position:absolute; inset:0; box-sizing:border-box;
                 border-radius:inherit; z-index:3; pointer-events:none;
-                box-shadow:inset 0 1px 1px rgba(255,255,255,0.45), inset 0 -1px 1px rgba(0,0,0,0.12);
+                background:radial-gradient(circle at 50% 18%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 36%, transparent 72%);
+                box-shadow:inset 0 1px 1px rgba(255,255,255,0.52), inset 0 -1px 1px rgba(0,0,0,0.16);
               "></div>
 
-              <div class="lg-switch-icons" style="
+              <div class="lg-switch-icons" aria-hidden="true" style="
                 position:absolute; inset:0; box-sizing:border-box;
                 display:flex; align-items:center; justify-content:center;
                 z-index:20; pointer-events:none;
-                font-size:${iconSize}px; line-height:1;
+                font-size:${iconSize}px; line-height:1; white-space:nowrap;
                 text-shadow:0 1px 4px rgba(0,0,0,0.35);
+                transform-origin:center center;
               ">
                 <div class="lg-icon-off" style="
                   position:absolute;
-                  display:flex; align-items:center; justify-content:center;
+                  display:flex; align-items:center; justify-content:center; gap:5px;
                   color:${iconColorOff};
                   opacity:${iconOffOpacity};
                   transform:scale(${iconOffScale});
@@ -303,7 +366,7 @@ export class LiquidGlassSwitch {
 
                 <div class="lg-icon-on" style="
                   position:absolute;
-                  display:flex; align-items:center; justify-content:center;
+                  display:flex; align-items:center; justify-content:center; gap:5px;
                   color:${iconColorOn};
                   opacity:${iconOnOpacity};
                   transform:scale(${iconOnScale});
@@ -326,8 +389,13 @@ export class LiquidGlassSwitch {
     this.cloneInner = this.container.querySelector(
       ".lg-switch-thumb-clone-inner"
     )!;
+    this.iconsEl = this.container.querySelector(".lg-switch-icons")!;
     this.iconOffEl = this.container.querySelector(".lg-icon-off")!;
     this.iconOnEl = this.container.querySelector(".lg-icon-on")!;
+    this.trackLabelOnEl = this.container.querySelector(".lg-track-label-on")!;
+    this.trackLabelOffEl = this.container.querySelector(".lg-track-label-off")!;
+    this.trackLabelOnEl.textContent = trackLabelOn ?? "";
+    this.trackLabelOffEl.textContent = trackLabelOff ?? "";
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -408,6 +476,9 @@ export class LiquidGlassSwitch {
     this.filter = result;
     this.maxDisp = result.maxDisp;
     this.filterId = result.id;
+    this.specAlphaEl = result.svg.querySelector<SVGFEFuncAElement>(
+      'feComponentTransfer[result="spec_faded"] feFuncA'
+    );
 
     // Replace the empty <svg> placeholder inside the thumb
     const placeholder = this.thumb.querySelector("svg");
@@ -482,10 +553,21 @@ export class LiquidGlassSwitch {
       : "0 10px 30px rgba(0,0,0,0.42)," +
         "inset 0 1px 1px rgba(255,255,255,0.65)";
 
+    // Counter-scale thumb icon layer so icons stay crisp and never distort during squish/stretch
+    const invSx = 1 / Math.max(0.42, sx);
+    const invSy = 1 / Math.max(0.42, sy);
+    this.iconsEl.style.transform = `scale(${invSx.toFixed(4)}, ${invSy.toFixed(4)})`;
+
+    // Gliding specular highlight across the thumb rim
+    const spotX = 22 + xr * 56;
+    this.thumbInner.style.background = `radial-gradient(circle at ${spotX.toFixed(
+      1
+    )}% 18%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.07) 36%, transparent 72%)`;
+
     // ── Clone opacity — inverse of thumb brightness ────────────────────────
     this.thumbClone.style.opacity = (1 - bo).toFixed(3);
 
-    // ── Track colour ──────────────────────────────────────────────────────
+    // ── Track colour, border tint & ambient glow ──────────────────────────
     const [offR, offG, offB, offA] = this.cfg.colorOff;
     const [onR, onG, onB, onA] = this.cfg.colorOn;
     const r = Math.round(offR + (onR - offR) * tc);
@@ -493,6 +575,24 @@ export class LiquidGlassSwitch {
     const b = Math.round(offB + (onB - offB) * tc);
     const a = (offA + (onA - offA) * tc).toFixed(3);
     this.track.style.backgroundColor = `rgba(${r},${g},${b},${a})`;
+
+    const borderR = Math.round(255 + (onR - 255) * tc);
+    const borderG = Math.round(255 + (onG - 255) * tc);
+    const borderB = Math.round(255 + (onB - 255) * tc);
+    const borderA = (0.09 + 0.34 * tc).toFixed(3);
+    this.track.style.borderColor = `rgba(${borderR},${borderG},${borderB},${borderA})`;
+
+    const glowBlur = (24 * tc).toFixed(1);
+    const glowAlpha = (0.28 * tc).toFixed(3);
+    this.track.style.boxShadow =
+      `inset 0 2px 10px rgba(0,0,0,0.48), inset 0 -1px 1px rgba(255,255,255,${(
+        0.08 +
+        0.12 * tc
+      ).toFixed(3)}), 0 0 ${glowBlur}px rgba(${onR},${onG},${onB},${glowAlpha})`;
+
+    // ── Track state labels (exposed opposite side of thumb) ───────────────
+    this.trackLabelOnEl.style.opacity = Math.max(0, (tc - 0.35) / 0.65 * 0.92).toFixed(3);
+    this.trackLabelOffEl.style.opacity = Math.max(0, (0.65 - tc) / 0.65 * 0.78).toFixed(3);
 
     // ── Icon cross-fade ───────────────────────────────────────────────────
     this.iconOffEl.style.opacity = (1 - tc).toFixed(3);
@@ -554,7 +654,7 @@ export class LiquidGlassSwitch {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // § 5  POINTER EVENTS
+  // § 5  POINTER & KEYBOARD EVENTS
   // ─────────────────────────────────────────────────────────────────────────
 
   private _bindEvents(): void {
@@ -567,6 +667,18 @@ export class LiquidGlassSwitch {
       this.spStretch.setTarget(0);
     };
 
+    const commitToggle = (nextChecked: boolean, withBounce = false) => {
+      if (this.checked === nextChecked) return;
+      this.checked = nextChecked;
+      this.track.setAttribute("aria-checked", String(this.checked));
+      if (withBounce) {
+        this.spSc.setValue(restScale * 0.9);
+        this.spSr.setValue(1.32);
+      }
+      this.cfg.onChange(this.checked);
+      this._kick();
+    };
+
     // ── Down ─────────────────────────────────────────────────────────────
     const onDown = (clientX: number) => {
       if (this.isDestroyed) return;
@@ -575,6 +687,7 @@ export class LiquidGlassSwitch {
       this.lastPointerX = clientX;
       this.lastPointerTs = performance.now();
       this.thumbRatio = this.checked ? 1 : 0;
+      this.lastDetentSide = this.checked;
       this.thumb.style.cursor = "grabbing";
       this.spSc.setTarget(0.9);
       this.spBo.setTarget(0.06);
@@ -597,6 +710,16 @@ export class LiquidGlassSwitch {
       const clamped = Math.min(1, Math.max(0, raw));
       const overshoot = raw < 0 ? -raw : raw > 1 ? raw - 1 : 0;
       this.thumbRatio = clamped + ((raw < 0 ? 1 : -1) * overshoot) / 22;
+
+      // Midpoint detent micro-pulse when drag crosses 50% threshold
+      const side = this.thumbRatio > 0.5;
+      if (side !== this.lastDetentSide) {
+        this.lastDetentSide = side;
+        this.spSc.setValue(this.spSc.getValue() * 0.93);
+        this.spSr.setValue(1.45);
+        this.track.setAttribute("aria-checked", String(side));
+      }
+
       this.spXr.setTarget(this.thumbRatio);
       this._kick();
     };
@@ -608,6 +731,7 @@ export class LiquidGlassSwitch {
       this.thumb.style.cursor = "grab";
       const wasDrag = Math.abs(clientX - this.dragStartX) >= 4;
       this.checked = wasDrag ? this.thumbRatio > 0.5 : !this.checked;
+      this.track.setAttribute("aria-checked", String(this.checked));
       applyRestTargets();
       this.cfg.onChange(this.checked);
       this._kick();
@@ -635,6 +759,7 @@ export class LiquidGlassSwitch {
     this.thumb.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
+      this.track.focus({ preventScroll: true });
       this.thumb.setPointerCapture(e.pointerId);
       onDown(e.clientX);
     });
@@ -647,9 +772,22 @@ export class LiquidGlassSwitch {
       if (this.isDestroyed || this.isPressed) return;
       const path = e.composedPath() as EventTarget[];
       if (!path.includes(this.thumb)) {
-        this.checked = !this.checked;
-        this.cfg.onChange(this.checked);
-        this._kick();
+        commitToggle(!this.checked, true);
+      }
+    });
+
+    // ── Keyboard accessibility (Space, Enter, Arrow keys) ─────────────────
+    this.track.addEventListener("keydown", (e) => {
+      if (this.isDestroyed) return;
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        commitToggle(!this.checked, true);
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        e.preventDefault();
+        commitToggle(false, true);
+      } else if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        e.preventDefault();
+        commitToggle(true, true);
       }
     });
 
@@ -664,6 +802,7 @@ export class LiquidGlassSwitch {
   setChecked(v: boolean): void {
     if (this.isDestroyed) return;
     this.checked = v;
+    this.track.setAttribute("aria-checked", String(this.checked));
     this._kick();
   }
 
@@ -678,8 +817,68 @@ export class LiquidGlassSwitch {
    */
   setIcons(iconOff: string, iconOn: string): void {
     if (this.isDestroyed) return;
+    this.cfg.iconOff = iconOff;
+    this.cfg.iconOn = iconOn;
     this.iconOffEl.innerHTML = iconOff;
     this.iconOnEl.innerHTML = iconOn;
+  }
+
+  /**
+   * Update visual & optical options in place without tearing down the DOM or
+   * interrupting active spring animations.
+   */
+  updateOptions(partial: Partial<SwitchOptions>): void {
+    if (this.isDestroyed) return;
+    if (partial.colorOff !== undefined) {
+      this.cfg.colorOff = toRGBA(partial.colorOff, this.cfg.colorOff);
+    }
+    if (partial.colorOn !== undefined) {
+      this.cfg.colorOn = toRGBA(partial.colorOn, this.cfg.colorOn);
+    }
+    if (partial.iconOff !== undefined) {
+      this.cfg.iconOff = partial.iconOff;
+      this.iconOffEl.innerHTML = partial.iconOff;
+    }
+    if (partial.iconOn !== undefined) {
+      this.cfg.iconOn = partial.iconOn;
+      this.iconOnEl.innerHTML = partial.iconOn;
+    }
+    if (partial.iconColorOff !== undefined) {
+      this.cfg.iconColorOff = partial.iconColorOff;
+      this.iconOffEl.style.color = partial.iconColorOff;
+    }
+    if (partial.iconColorOn !== undefined) {
+      this.cfg.iconColorOn = partial.iconColorOn;
+      this.iconOnEl.style.color = partial.iconColorOn;
+    }
+    if (partial.iconSize !== undefined) {
+      this.cfg.iconSize = partial.iconSize;
+      this.iconsEl.style.fontSize = `${partial.iconSize}px`;
+    }
+    if (partial.trackLabelOff !== undefined) {
+      this.cfg.trackLabelOff = partial.trackLabelOff;
+      this.trackLabelOffEl.textContent = partial.trackLabelOff;
+    }
+    if (partial.trackLabelOn !== undefined) {
+      this.cfg.trackLabelOn = partial.trackLabelOn;
+      this.trackLabelOnEl.textContent = partial.trackLabelOn;
+    }
+    if (partial.ariaLabel !== undefined) {
+      this.cfg.ariaLabel = partial.ariaLabel;
+      this.track.setAttribute("aria-label", partial.ariaLabel);
+    }
+    if (partial.refractionScale !== undefined) {
+      this.cfg.refractionScale = partial.refractionScale;
+    }
+    if (partial.specularAlpha !== undefined) {
+      this.cfg.specularAlpha = partial.specularAlpha;
+      this.specAlphaEl?.setAttribute("slope", String(partial.specularAlpha));
+    }
+    if (partial.checked !== undefined && partial.checked !== this.checked) {
+      this.checked = partial.checked;
+      this.track.setAttribute("aria-checked", String(this.checked));
+    }
+    this._kick();
   }
 
   /** Tear down: cancel rAF, remove SVG filter, clear DOM. */

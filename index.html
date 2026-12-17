@@ -47,11 +47,13 @@
             --lg-glass-thickness: 120;
             --lg-bezel-width: 40;
             --lg-refraction-scale: 1.6;
+            --lg-specular-alpha: 0.75;
+            --lg-corner-smoothing: 2.8;
             --lg-max-tilt: 8;
             --lg-blur: 0;
             --lg-saturation: 2.0;
             --lg-brightness: 0.5;
-            --lg-aberration: 0.2;
+            --lg-aberration: 0.8;
             --lg-magnetic-pull: 5;
         }
 
@@ -186,10 +188,17 @@
             border-radius: 100px;
             padding: 4px;
             box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+            max-width: 100%;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .tab-bar::-webkit-scrollbar {
+            display: none;
         }
 
         .tab-btn {
-            padding: 6px 16px;
+            padding: 6px 12px;
             border-radius: 100px;
             border: none;
             background: transparent;
@@ -197,6 +206,8 @@
             font: 500 12px/1 var(--font);
             cursor: pointer;
             letter-spacing: 0.01em;
+            white-space: nowrap;
+            flex-shrink: 0;
             transition: all 0.2s var(--ease-spring);
         }
 
@@ -375,13 +386,107 @@
             --lg-magnetic-pull: 0;
         }
 
-        #my-container,
-        #my-toggle {
+        .surface-morph-bar {
             display: flex;
             align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
             justify-content: center;
+            padding: 6px 8px;
+            border-radius: 12px;
+            background: rgba(10, 10, 18, 0.56);
+            -webkit-backdrop-filter: blur(14px) saturate(160%);
+            backdrop-filter: blur(14px) saturate(160%);
+            border: 1px solid var(--border-hi);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+        }
+
+        .morph-label {
+            font: 600 10px/1 var(--font);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            padding: 0 6px;
+        }
+
+        .morph-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--muted);
+            font: 500 12px/1 var(--font);
+            padding: 7px 11px;
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .morph-btn:hover {
+            color: var(--text);
+            background: var(--surface-hover);
+        }
+
+        .morph-btn.active {
+            color: #FFF;
+            background: rgba(129, 140, 248, 0.2);
+            border-color: rgba(129, 140, 248, 0.45);
+        }
+
+        .morph-sep {
+            width: 1px;
+            height: 18px;
+            background: var(--border-hi);
+            margin: 0 2px;
+        }
+
+        #my-container,
+        #my-toggle,
+        #my-segmented,
+        #my-dock,
+        #my-menu,
+        #my-input {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
             padding: 40px;
             width: 100%;
+        }
+
+        .component-stage-hint {
+            font: 400 12.5px/1.5 var(--font);
+            color: rgba(237, 237, 240, 0.62);
+            text-align: center;
+            max-width: 440px;
+        }
+
+        .input-results-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+            max-width: 460px;
+            min-height: 24px;
+            font: 500 12px/1.4 var(--font);
+            color: rgba(237, 237, 240, 0.72);
+        }
+
+        .input-result-link {
+            background: transparent;
+            border: none;
+            color: #A5B4FC;
+            font: 500 12px/1.2 var(--font);
+            cursor: pointer;
+            padding: 2px 4px;
+            text-decoration: underline;
+            text-decoration-color: rgba(165, 180, 252, 0.35);
+            text-underline-offset: 4px;
+            transition: color 0.15s ease, text-decoration-color 0.15s ease;
+        }
+
+        .input-result-link:hover {
+            color: #FFFFFF;
+            text-decoration-color: rgba(255, 255, 255, 0.75);
         }
 
         /* ── Developer Output Log Console ──────────────────────── */
@@ -902,30 +1007,498 @@
             color: #FFF;
         }
 
+        .ctrl select optgroup {
+            background: #0d0d12;
+            color: var(--muted);
+            font-weight: 600;
+        }
+
+        /* ── Custom Optical Presets ───────────────────────────── */
+        .preset-save-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .preset-save-row input[type=text] {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .preset-cat-input-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .preset-cat-input-row input[type=text] {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .preset-cat-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .preset-cat-bar:empty {
+            display: none;
+        }
+
+        .preset-cat-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            border-radius: 5px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--muted);
+            font: 600 10.5px/1.2 var(--font);
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+
+        .preset-cat-btn:hover {
+            border-color: var(--border-hi);
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.07);
+        }
+
+        .preset-cat-btn.active {
+            border-color: rgba(129, 140, 248, 0.55);
+            background: rgba(129, 140, 248, 0.2);
+            color: #EEF2FF;
+        }
+
+        .preset-cat-count {
+            opacity: 0.65;
+            font-family: var(--mono);
+            font-size: 9.5px;
+        }
+
+        .preset-btn {
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface-hover);
+            color: var(--text);
+            font: 600 11px/1 var(--font);
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.18s var(--ease-spring);
+        }
+
+        .preset-btn:hover {
+            border-color: var(--border-hi);
+            background: rgba(255, 255, 255, 0.12);
+            color: #FFF;
+        }
+
+        .preset-btn.primary {
+            background: rgba(129, 140, 248, 0.22);
+            border-color: rgba(129, 140, 248, 0.45);
+            color: #EEF2FF;
+        }
+
+        .preset-btn.primary:hover {
+            background: rgba(129, 140, 248, 0.36);
+            border-color: var(--accent);
+            color: #FFF;
+        }
+
+        .preset-btn:active {
+            transform: scale(0.96);
+        }
+
+        .saved-presets-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 2px;
+        }
+
+        .saved-presets-list:empty {
+            display: none;
+        }
+
+        .preset-folder-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding: 6px 7px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+
+        .preset-folder-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            background: transparent;
+            border: none;
+            padding: 1px 2px;
+            color: var(--muted);
+            font: 600 10.5px/1.2 var(--font);
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .preset-folder-head:hover {
+            color: var(--text);
+        }
+
+        .preset-folder-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            min-width: 0;
+        }
+
+        .preset-folder-chevron {
+            font-size: 9px;
+            transition: transform 0.18s ease;
+        }
+
+        .preset-folder-group.collapsed .preset-folder-chevron {
+            transform: rotate(-90deg);
+        }
+
+        .preset-folder-group.collapsed .preset-folder-chips {
+            display: none;
+        }
+
+        .preset-folder-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .saved-preset-chip {
+            display: inline-flex;
+            align-items: center;
+            max-width: 100%;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            transition: border-color 0.18s ease, background-color 0.18s ease;
+        }
+
+        .saved-preset-chip:hover {
+            border-color: var(--border-hi);
+            background: rgba(255, 255, 255, 0.07);
+        }
+
+        .saved-preset-chip.active {
+            border-color: rgba(129, 140, 248, 0.55);
+            background: rgba(129, 140, 248, 0.16);
+        }
+
+        .saved-preset-load {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: transparent;
+            border: none;
+            color: var(--text);
+            font: 500 11px/1.2 var(--font);
+            padding: 4px 8px 4px 5px;
+            cursor: pointer;
+            max-width: 196px;
+            min-width: 0;
+        }
+
+        .saved-preset-label {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .saved-preset-preview {
+            position: relative;
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            border-radius: var(--pv-radius, 6px);
+            overflow: hidden;
+            background: #141624;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        .saved-preset-preview::before {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            background:
+                radial-gradient(circle at 28% 28%, #60A5FA 0%, transparent 52%),
+                radial-gradient(circle at 75% 74%, #F472B6 0%, transparent 56%),
+                linear-gradient(135deg, #312E81 0%, #0F766E 55%, #F59E0B 100%);
+            filter:
+                blur(var(--pv-blur, 0px))
+                saturate(var(--pv-sat, 1.4))
+                brightness(var(--pv-bri, 0.85));
+            transform: scale(var(--pv-scale, 1.05));
+        }
+
+        .saved-preset-preview::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            background:
+                radial-gradient(circle at 30% 22%, rgba(255, 255, 255, var(--pv-spec, 0.65)) 0%, rgba(255, 255, 255, 0.08) 42%, transparent 72%),
+                var(--pv-bg, rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--pv-border, rgba(255, 255, 255, 0.25));
+            box-shadow:
+                inset 0 1px 1px rgba(255, 255, 255, var(--pv-spec, 0.65)),
+                inset calc(-1px * var(--pv-aberr, 0)) 0 1px rgba(96, 165, 250, calc(var(--pv-aberr, 0) * 0.55)),
+                inset calc(1px * var(--pv-aberr, 0)) 0 1px rgba(244, 114, 182, calc(var(--pv-aberr, 0) * 0.55));
+        }
+
+        .saved-preset-chip.active .saved-preset-load {
+            color: #FFF;
+        }
+
+        .saved-preset-del {
+            background: transparent;
+            border: none;
+            border-left: 1px solid rgba(255, 255, 255, 0.07);
+            color: var(--muted);
+            font: 600 12px/1 var(--font);
+            padding: 5px 7px;
+            cursor: pointer;
+            transition: color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .saved-preset-del:hover {
+            color: #FCA5A5;
+            background: rgba(248, 113, 113, 0.16);
+        }
+
+        .preset-tools-row {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .preset-search-wrap {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .preset-search-wrap input[type=search] {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: #FFF;
+            font: 12px/1 var(--font);
+            padding: 7px 26px 7px 10px;
+            outline: none;
+            transition: all 0.2s ease;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+
+        .preset-search-wrap input[type=search]:focus {
+            border-color: var(--accent);
+            background: rgba(0, 0, 0, 0.4);
+        }
+
+        .preset-search-wrap input[type=search]::-webkit-search-cancel-button {
+            -webkit-appearance: none;
+        }
+
+        .preset-search-clear {
+            position: absolute;
+            right: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 18px;
+            height: 18px;
+            border: none;
+            border-radius: 4px;
+            background: transparent;
+            color: var(--muted);
+            font: 600 12px/1 var(--font);
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .preset-search-clear.visible {
+            display: inline-flex;
+        }
+
+        .preset-search-clear:hover {
+            color: #FFF;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .preset-io-row {
+            display: flex;
+            gap: 6px;
+        }
+
+        .preset-io-row .preset-btn {
+            flex: 1;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            font-size: 11px;
+        }
+
+        .saved-presets-empty {
+            font: 500 11px/1.3 var(--font);
+            color: var(--muted);
+            padding: 4px 2px;
+        }
+
         /* ── Feedback Notifications ────────────────────────────── */
         #toast {
             position: fixed;
-            bottom: 80px;
+            bottom: 64px;
             left: 50%;
-            transform: translate(-50%, 20px) scale(0.9);
-            background: rgba(16, 185, 129, 0.9);
-            -webkit-backdrop-filter: blur(12px);
-            backdrop-filter: blur(12px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 100px;
-            padding: 10px 24px;
-            font: 500 13px/1 var(--font);
+            transform: translate(-50%, 18px) scale(0.94);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            max-width: min(440px, calc(100vw - 32px));
+            background: rgba(14, 16, 24, 0.9);
+            -webkit-backdrop-filter: blur(18px) saturate(160%);
+            backdrop-filter: blur(18px) saturate(160%);
+            border: 1px solid rgba(16, 185, 129, 0.38);
+            border-radius: 14px;
+            padding: 11px 16px;
+            font: 500 13px/1.3 var(--font);
             color: #FFF;
             opacity: 0;
             pointer-events: none;
-            transition: all 0.4s var(--ease-spring);
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            transition: transform 0.38s var(--ease-spring), opacity 0.28s ease, border-color 0.2s ease;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
             z-index: 200;
         }
 
         #toast.show {
             opacity: 1;
             transform: translate(-50%, 0) scale(1);
+        }
+
+        #toast[data-tone="info"] {
+            border-color: rgba(129, 140, 248, 0.45);
+        }
+
+        #toast[data-tone="warn"] {
+            border-color: rgba(251, 191, 36, 0.48);
+        }
+
+        #toast[data-tone="error"] {
+            border-color: rgba(248, 113, 113, 0.5);
+        }
+
+        .toast-icon {
+            width: 26px;
+            height: 26px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: rgba(16, 185, 129, 0.18);
+            color: #34D399;
+        }
+
+        #toast[data-tone="info"] .toast-icon {
+            background: rgba(129, 140, 248, 0.2);
+            color: #A5B4FC;
+        }
+
+        #toast[data-tone="warn"] .toast-icon {
+            background: rgba(251, 191, 36, 0.18);
+            color: #FBBF24;
+        }
+
+        #toast[data-tone="error"] .toast-icon {
+            background: rgba(248, 113, 113, 0.18);
+            color: #F87171;
+        }
+
+        .toast-icon svg {
+            width: 14px;
+            height: 14px;
+        }
+
+        .toast-body {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .toast-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toast-title {
+            font: 600 12.5px/1.25 var(--font);
+            color: #FFF;
+        }
+
+        .toast-badge {
+            font: 600 10.5px/1 var(--mono);
+            font-variant-numeric: tabular-nums;
+            padding: 3px 7px;
+            border-radius: 6px;
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid rgba(16, 185, 129, 0.35);
+            color: #6EE7B7;
+            white-space: nowrap;
+        }
+
+        #toast[data-tone="info"] .toast-badge {
+            background: rgba(129, 140, 248, 0.2);
+            border-color: rgba(129, 140, 248, 0.38);
+            color: #C7D2FE;
+        }
+
+        #toast[data-tone="warn"] .toast-badge {
+            background: rgba(251, 191, 36, 0.18);
+            border-color: rgba(251, 191, 36, 0.35);
+            color: #FDE68A;
+        }
+
+        #toast[data-tone="error"] .toast-badge {
+            background: rgba(248, 113, 113, 0.18);
+            border-color: rgba(248, 113, 113, 0.35);
+            color: #FECACA;
+        }
+
+        .toast-badge:empty {
+            display: none;
+        }
+
+        .toast-detail {
+            font: 400 11.5px/1.35 var(--font);
+            color: #A1A1B0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .toast-detail:empty {
+            display: none;
         }
 
         /* ── Code Export Generation Panel ─────────────────────── */
@@ -1140,6 +1713,11 @@
             <button class="tab-btn active" data-tab="surface">Surface</button>
             <button class="tab-btn" data-tab="slider">Slider</button>
             <button class="tab-btn" data-tab="switch">Switch</button>
+            <button class="tab-btn" data-tab="segmented">Segmented</button>
+            <button class="tab-btn" data-tab="dock">Dock</button>
+            <button class="tab-btn" data-tab="menu">Menu</button>
+            <button class="tab-btn" data-tab="input">Input</button>
+            <button class="tab-btn" data-tab="knob">Knob</button>
         </div>
         <div class="sep"></div>
         <div class="fps-badge" id="fps-badge" title="Live rendering frame rate">
@@ -1181,6 +1759,15 @@
                 <button class="my-glass-card--circle" id="card-circle">Circle</button>
                 <button class="my-glass-card--square" id="card-square">Square</button>
             </div>
+            <div class="surface-morph-bar" id="surface-morph-bar" aria-label="Shape and geometry morph presets">
+                <span class="morph-label">Geometry</span>
+                <button class="morph-btn active" data-size="default">Default</button>
+                <button class="morph-btn" data-size="compact">Compact</button>
+                <button class="morph-btn" data-size="wide">Wide</button>
+                <button class="morph-btn" data-size="tall">Tall</button>
+                <div class="morph-sep"></div>
+                <button class="morph-btn" id="btn-cycle-shapes">Cycle Shapes</button>
+            </div>
         </div>
 
         <!-- Slider tab content -->
@@ -1193,6 +1780,52 @@
         <div class="tab-content" id="tab-switch">
             <div class="section-label">Liquid Glass Switch</div>
             <div id="my-toggle" style="padding:60px 40px;"></div>
+        </div>
+
+        <!-- Segmented tab content -->
+        <div class="tab-content" id="tab-segmented">
+            <div class="section-label">Liquid Glass Segmented</div>
+            <div id="my-segmented" style="padding:60px 40px;">
+                <div id="segmented-mount"></div>
+                <p class="component-stage-hint">Click or scrub across segments to watch the refractive glass lens stretch mid-flight and bend labels underneath.</p>
+            </div>
+        </div>
+
+        <!-- Dock tab content -->
+        <div class="tab-content" id="tab-dock">
+            <div class="section-label">Liquid Glass Dock</div>
+            <div id="my-dock" style="padding:72px 40px 56px;">
+                <div id="dock-mount"></div>
+                <p class="component-stage-hint">Glide along the dock to magnify icons and magnetically snap the optical glass lens across slots.</p>
+            </div>
+        </div>
+
+        <!-- Menu tab content -->
+        <div class="tab-content" id="tab-menu">
+            <div class="section-label">Liquid Glass Menu</div>
+            <div id="my-menu" style="padding:48px 40px 230px;">
+                <div id="menu-mount"></div>
+                <p class="component-stage-hint">Click the glass pill to morph dimensions and corner radii into a staggered context card.</p>
+            </div>
+        </div>
+
+        <!-- Input tab content -->
+        <div class="tab-content" id="tab-input">
+            <div class="section-label">Liquid Glass Input</div>
+            <div id="my-input" style="padding:60px 40px;">
+                <div id="input-mount"></div>
+                <div class="input-results-row" id="input-live-matches"></div>
+                <p class="component-stage-hint">Focus or type (or press ⌘K / Ctrl+K) to intensify the specular bezel and inner accent glow.</p>
+            </div>
+        </div>
+
+        <!-- Knob tab content -->
+        <div class="tab-content" id="tab-knob">
+            <div class="section-label">Liquid Glass Knob</div>
+            <div id="my-knob" style="padding:52px 40px;display:flex;flex-direction:column;align-items:center;gap:14px;">
+                <div id="knob-mount"></div>
+                <p class="component-stage-hint">Drag radially around the circular dome lens (or scroll / use arrow keys) to refract the tick marks underneath while the rim highlight tracks the angle.</p>
+            </div>
         </div>
 
     </main>
@@ -1218,13 +1851,53 @@
                         <span class="ctrl-label">Style Preset</span>
                     </div>
                     <select id="surface-preset" aria-label="Optical style preset">
-                        <option value="default">Default Studio</option>
-                        <option value="diamond">Diamond Crystal</option>
-                        <option value="ocean">Deep Ocean</option>
-                        <option value="amber">Frosted Amber</option>
-                        <option value="mercury">Liquid Mercury</option>
-                        <option value="custom" disabled hidden>Custom</option>
+                        <optgroup label="Built-in">
+                            <option value="default">Default Studio</option>
+                            <option value="diamond">Diamond Crystal</option>
+                            <option value="ocean">Deep Ocean</option>
+                            <option value="amber">Frosted Amber</option>
+                            <option value="mercury">Liquid Mercury</option>
+                        </optgroup>
+                        <optgroup label="Saved Presets" id="custom-presets-group" hidden></optgroup>
+                        <option value="custom" disabled hidden>Custom (Unsaved)</option>
                     </select>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Save &amp; Manage Presets</span>
+                    </div>
+                    <div class="preset-save-row">
+                        <input type="text" id="preset-name-input" placeholder="Preset name..." maxlength="32"
+                            aria-label="Custom optical preset name">
+                        <button type="button" class="preset-btn primary" id="btn-save-preset">Save</button>
+                    </div>
+                    <div class="preset-cat-input-row">
+                        <input type="text" id="preset-category-input" list="preset-category-suggestions"
+                            placeholder="Category (e.g. Crystal, Frosted...)" maxlength="24"
+                            aria-label="Custom optical preset category">
+                        <datalist id="preset-category-suggestions">
+                            <option value="Crystal"></option>
+                            <option value="Frosted"></option>
+                            <option value="Tinted"></option>
+                            <option value="Neon"></option>
+                            <option value="Minimal"></option>
+                        </datalist>
+                    </div>
+                    <div class="preset-search-wrap">
+                        <input type="search" id="preset-search-input" placeholder="Search saved presets or tags..."
+                            aria-label="Search saved custom optical presets">
+                        <button type="button" class="preset-search-clear" id="btn-clear-preset-search"
+                            aria-label="Clear preset search">×</button>
+                    </div>
+                    <div class="preset-cat-bar" id="preset-category-bar" aria-label="Filter presets by category"></div>
+                    <div class="saved-presets-list" id="saved-presets-list" aria-label="Saved optical presets"></div>
+                    <div class="preset-io-row">
+                        <button type="button" class="preset-btn" id="btn-export-presets"
+                            title="Export all custom optical presets to a JSON file">Export JSON</button>
+                        <button type="button" class="preset-btn" id="btn-import-presets"
+                            title="Import custom optical presets from a JSON file">Import JSON</button>
+                        <input type="file" id="preset-import-file" accept=".json,application/json" hidden>
+                    </div>
                 </div>
             </div>
 
@@ -1299,6 +1972,45 @@
                     <input type="range" min="0" max="2" step="0.01" value="0.8">
                 </div>
 
+                <div class="ctrl" data-css="--lg-specular-alpha" data-min="0" data-max="1" data-step="0.05"
+                    data-default="0.75">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">
+                            Specular Alpha
+                            <span class="tip"
+                                data-tip="Intensity of the glass rim highlight and inner specular sheen">?</span>
+                        </span>
+                        <span class="ctrl-val">0.75</span>
+                    </div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.75">
+                </div>
+
+                <div class="ctrl" data-css="--lg-dome-curvature" data-min="1.2" data-max="6" data-step="0.1"
+                    data-default="2.5">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">
+                            Dome Curvature
+                            <span class="tip"
+                                data-tip="Surface lens profile exponent. Higher = flatter centre with sharper edge refraction">?</span>
+                        </span>
+                        <span class="ctrl-val">2.5</span>
+                    </div>
+                    <input type="range" min="1.2" max="6" step="0.1" value="2.5">
+                </div>
+
+                <div class="ctrl" data-css="--lg-corner-smoothing" data-min="2" data-max="4.5" data-step="0.1"
+                    data-default="2.8">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">
+                            Corner Smoothing
+                            <span class="tip"
+                                data-tip="Superellipse squircle exponent for Card surfaces (2 = circular, 3+ = continuous squircle)">?</span>
+                        </span>
+                        <span class="ctrl-val">2.8</span>
+                    </div>
+                    <input type="range" min="2" max="4.5" step="0.1" value="2.8">
+                </div>
+
             </div>
 
             <div class="ps-head" style="margin-top:2px">
@@ -1343,57 +2055,79 @@
             </div>
             <div class="ps-body">
 
-                <div class="ctrl" data-css="--lg-max-tilt" data-min="0" data-max="20" data-step="0.5" data-default="8">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">Max Tilt <span class="tip"
-                                data-tip="Maximum 3-D rotation in degrees on hover">?</span></span>
-                        <span class="ctrl-val">8</span>
-                    </div>
-                    <input type="range" min="0" max="20" step="0.5" value="8">
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Hover Tilt &amp; Pull</span>
+                    <div class="ctrl-toggle on" id="toggle-tilt"></div>
                 </div>
 
-                <div class="ctrl" data-css="--lg-magnetic-pull" data-min="0" data-max="20" data-step="0.5"
-                    data-default="5">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">Magnetic Pull <span class="tip"
-                                data-tip="How strongly the glass element is attracted toward the cursor">?</span></span>
-                        <span class="ctrl-val">5</span>
+                <div id="tilt-options" style="display:flex;flex-direction:column;gap:14px;transition:opacity 0.2s ease;">
+                    <div class="ctrl" data-css="--lg-max-tilt" data-min="0" data-max="20" data-step="0.5" data-default="8">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Max Tilt <span class="tip"
+                                    data-tip="Maximum 3-D rotation in degrees on hover">?</span></span>
+                            <span class="ctrl-val">8</span>
+                        </div>
+                        <input type="range" min="0" max="20" step="0.5" value="8">
                     </div>
-                    <input type="range" min="0" max="20" step="0.5" value="5">
+
+                    <div class="ctrl" data-css="--lg-magnetic-pull" data-min="0" data-max="20" data-step="0.5"
+                        data-default="5">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Magnetic Pull <span class="tip"
+                                    data-tip="How strongly the glass element is attracted toward the cursor">?</span></span>
+                            <span class="ctrl-val">5</span>
+                        </div>
+                        <input type="range" min="0" max="20" step="0.5" value="5">
+                    </div>
                 </div>
 
                 <div class="ctrl-row" style="margin-top:4px">
-                    <span class="ctrl-label">Enable Orb</span>
+                    <span class="ctrl-label">Ambient Orb</span>
                     <div class="ctrl-toggle on" id="toggle-orb"></div>
                 </div>
 
             </div>
 
-            <div class="ps-head" style="margin-top:2px">Ripple</div>
+            <div class="ps-head" style="margin-top:2px">Effects</div>
             <div class="ps-body">
 
-                <div class="ctrl">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">Colour</span>
-                        <input type="color" id="ripple-color" value="#ffffff">
-                    </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Ripple on Click</span>
+                    <div class="ctrl-toggle on" id="toggle-ripple"></div>
                 </div>
 
-                <div class="ctrl" id="ripple-size-ctrl" data-min="1" data-max="8" data-step="0.1" data-default="4">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">Size ×</span>
-                        <span class="ctrl-val">4.0</span>
-                    </div>
-                    <input type="range" min="1" max="8" step="0.1" value="4">
+                <div class="ctrl-row">
+                    <span class="ctrl-label">
+                        Shatter on Click
+                        <span class="tip" data-tip="Retired from default — toggle on to preview experimental shard shatter">?</span>
+                    </span>
+                    <div class="ctrl-toggle" id="toggle-shatter"></div>
                 </div>
 
-                <div class="ctrl" id="ripple-dur-ctrl" data-min="500" data-max="6000" data-step="100"
-                    data-default="4000">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">Duration ms</span>
-                        <span class="ctrl-val">4000</span>
+                <div id="ripple-options" style="display:flex;flex-direction:column;gap:14px;transition:opacity 0.2s ease;">
+                    <div class="ctrl">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Ripple Colour</span>
+                            <input type="color" id="ripple-color" value="#ffffff">
+                        </div>
                     </div>
-                    <input type="range" min="500" max="6000" step="100" value="4000">
+
+                    <div class="ctrl" id="ripple-size-ctrl" data-min="1" data-max="8" data-step="0.1" data-default="4">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Ripple Size ×</span>
+                            <span class="ctrl-val">4.0</span>
+                        </div>
+                        <input type="range" min="1" max="8" step="0.1" value="4">
+                    </div>
+
+                    <div class="ctrl" id="ripple-dur-ctrl" data-min="500" data-max="6000" data-step="100"
+                        data-default="4000">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Duration ms</span>
+                            <span class="ctrl-val">4000</span>
+                        </div>
+                        <input type="range" min="500" max="6000" step="100" value="4000">
+                    </div>
                 </div>
 
             </div>
@@ -1402,9 +2136,25 @@
         <!-- ═══ SLIDER PANEL ════════════════════════════════════════ -->
         <div class="tab-content" id="panel-slider">
 
-            <div class="ps-head">Track</div>
+            <div class="ps-head">Track &amp; Range</div>
             <div class="ps-body">
 
+                <div class="ctrl" id="sl-value" data-min="0" data-max="100" data-step="1" data-default="30">
+                    <div class="ctrl-row"><span class="ctrl-label">Value</span><span class="ctrl-val">30</span></div>
+                    <input type="range" min="0" max="100" step="1" value="30">
+                </div>
+                <div class="ctrl" id="sl-min" data-min="-100" data-max="90" data-step="5" data-default="0">
+                    <div class="ctrl-row"><span class="ctrl-label">Min</span><span class="ctrl-val">0</span></div>
+                    <input type="range" min="-100" max="90" step="5" value="0">
+                </div>
+                <div class="ctrl" id="sl-max" data-min="10" data-max="500" data-step="5" data-default="100">
+                    <div class="ctrl-row"><span class="ctrl-label">Max</span><span class="ctrl-val">100</span></div>
+                    <input type="range" min="10" max="500" step="5" value="100">
+                </div>
+                <div class="ctrl" id="sl-step" data-min="0" data-max="25" data-step="1" data-default="0">
+                    <div class="ctrl-row"><span class="ctrl-label">Step (0 = free)</span><span class="ctrl-val">0</span></div>
+                    <input type="range" min="0" max="25" step="1" value="0">
+                </div>
                 <div class="ctrl" id="sl-trackWidth" data-min="100" data-max="600" data-step="2" data-default="330">
                     <div class="ctrl-row"><span class="ctrl-label">Width px</span><span class="ctrl-val">330</span>
                     </div>
@@ -1420,6 +2170,10 @@
                         <span class="ctrl-label">Fill colour</span>
                         <input type="color" id="sl-trackFill" value="#3b82f6">
                     </div>
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Show tick marks</span>
+                    <div class="ctrl-toggle" id="sl-showTicks"></div>
                 </div>
             </div>
 
@@ -1439,6 +2193,10 @@
                     <div class="ctrl-row"><span class="ctrl-label">Radius px</span><span class="ctrl-val">30</span>
                     </div>
                     <input type="range" min="0" max="60" step="1" value="30">
+                </div>
+                <div class="ctrl" id="sl-pressScale" data-min="0.5" data-max="1.2" data-step="0.02" data-default="1">
+                    <div class="ctrl-row"><span class="ctrl-label">Press Scale</span><span class="ctrl-val">1.00</span></div>
+                    <input type="range" min="0.5" max="1.2" step="0.02" value="1">
                 </div>
 
             </div>
@@ -1494,6 +2252,16 @@
                     </div>
                     <input type="range" min="2" max="60" step="1" value="16">
                 </div>
+                <div class="ctrl" id="sl-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.2">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span
+                            class="ctrl-val">1.20</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.2">
+                </div>
+                <div class="ctrl" id="sl-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.4">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span
+                            class="ctrl-val">0.40</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.4">
+                </div>
 
             </div>
         </div>
@@ -1517,8 +2285,16 @@
                 <div class="ctrl">
                     <div class="ctrl-row">
                         <span class="ctrl-label">ON colour</span>
-                        <input type="color" id="sw-colorOn" value="#8b5cf6">
+                        <input type="color" id="sw-colorOn" value="#10b981">
                     </div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Track Label OFF</span></div>
+                    <input type="text" id="sw-trackLabelOff" placeholder="OFF" maxlength="10">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Track Label ON</span></div>
+                    <input type="text" id="sw-trackLabelOn" placeholder="ON" maxlength="10">
                 </div>
 
             </div>
@@ -1532,6 +2308,10 @@
                 <div class="ctrl">
                     <div class="ctrl-row"><span class="ctrl-label">Icon ON (SVG/HTML)</span></div>
                     <input type="text" id="sw-iconOn" placeholder="<svg>...</svg>">
+                </div>
+                <div class="ctrl" id="sw-iconSize" data-min="12" data-max="40" data-step="1" data-default="22">
+                    <div class="ctrl-row"><span class="ctrl-label">Icon Size px</span><span class="ctrl-val">22</span></div>
+                    <input type="range" min="12" max="40" step="1" value="22">
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row"><span class="ctrl-label">Icon Colour OFF</span><input type="color"
@@ -1561,7 +2341,7 @@
                     <input type="range" min="0" max="70" step="1" value="46">
                 </div>
                 <div class="ctrl-row" style="margin-top:4px">
-                    <span class="ctrl-label">Start checked</span>
+                    <span class="ctrl-label">Checked state</span>
                     <div class="ctrl-toggle on" id="sw-checked"></div>
                 </div>
             </div>
@@ -1584,14 +2364,378 @@
                     </div>
                     <input type="range" min="2" max="60" step="1" value="19">
                 </div>
+                <div class="ctrl" id="sw-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.2">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span
+                            class="ctrl-val">1.20</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.2">
+                </div>
+                <div class="ctrl" id="sw-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.5">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span
+                            class="ctrl-val">0.50</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.5">
+                </div>
 
+            </div>
+        </div>
+
+        <!-- ═══ SEGMENTED PANEL ═════════════════════════════════════ -->
+        <div class="tab-content" id="panel-segmented">
+            <div class="ps-head">Segmented Bar</div>
+            <div class="ps-body">
+                <div class="ctrl">
+                    <span class="ctrl-label" style="margin-bottom:4px">Segments Set</span>
+                    <div class="btn-group" id="seg-itemSet">
+                        <button class="seg-btn active" data-val="3">3 Tabs</button>
+                        <button class="seg-btn" data-val="4">4 Tabs</button>
+                        <button class="seg-btn" data-val="icons">Icons</button>
+                    </div>
+                </div>
+                <div class="ctrl" id="seg-height" data-min="38" data-max="76" data-step="2" data-default="54">
+                    <div class="ctrl-row"><span class="ctrl-label">Height px</span><span class="ctrl-val">54</span></div>
+                    <input type="range" min="38" max="76" step="2" value="54">
+                </div>
+                <div class="ctrl" id="seg-padding" data-min="2" data-max="12" data-step="1" data-default="5">
+                    <div class="ctrl-row"><span class="ctrl-label">Padding px</span><span class="ctrl-val">5</span></div>
+                    <input type="range" min="2" max="12" step="1" value="5">
+                </div>
+                <div class="ctrl" id="seg-gap" data-min="0" data-max="16" data-step="1" data-default="4">
+                    <div class="ctrl-row"><span class="ctrl-label">Gap px</span><span class="ctrl-val">4</span></div>
+                    <input type="range" min="0" max="16" step="1" value="4">
+                </div>
+                <div class="ctrl" id="seg-thumbStretch" data-min="0" data-max="0.45" data-step="0.02" data-default="0.22">
+                    <div class="ctrl-row"><span class="ctrl-label">Mid-Flight Stretch</span><span class="ctrl-val">0.22</span></div>
+                    <input type="range" min="0" max="0.45" step="0.02" value="0.22">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Accent Tint</span>
+                        <input type="color" id="seg-accentColor" value="#818cf8">
+                    </div>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">Glass Optics</div>
+            <div class="ps-body">
+                <div class="ctrl" id="seg-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.55">
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.55</span></div>
+                    <input type="range" min="1" max="3" step="0.01" value="1.55">
+                </div>
+                <div class="ctrl" id="seg-glassThickness" data-min="20" data-max="220" data-step="1" data-default="68">
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">68</span></div>
+                    <input type="range" min="20" max="220" step="1" value="68">
+                </div>
+                <div class="ctrl" id="seg-bezelWidth" data-min="4" data-max="50" data-step="1" data-default="18">
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width</span><span class="ctrl-val">18</span></div>
+                    <input type="range" min="4" max="50" step="1" value="18">
+                </div>
+                <div class="ctrl" id="seg-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.35">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.35</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.35">
+                </div>
+                <div class="ctrl" id="seg-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.55">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span class="ctrl-val">0.55</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.55">
+                </div>
+                <div class="ctrl" id="seg-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.45">
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.45</span></div>
+                    <input type="range" min="0" max="2" step="0.05" value="0.45">
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ DOCK PANEL ══════════════════════════════════════════ -->
+        <div class="tab-content" id="panel-dock">
+            <div class="ps-head">Dock Layout &amp; Physics</div>
+            <div class="ps-body">
+                <div class="ctrl" id="dk-itemSize" data-min="38" data-max="72" data-step="2" data-default="52">
+                    <div class="ctrl-row"><span class="ctrl-label">Slot Size px</span><span class="ctrl-val">52</span></div>
+                    <input type="range" min="38" max="72" step="2" value="52">
+                </div>
+                <div class="ctrl" id="dk-gap" data-min="2" data-max="24" data-step="1" data-default="10">
+                    <div class="ctrl-row"><span class="ctrl-label">Gap px</span><span class="ctrl-val">10</span></div>
+                    <input type="range" min="2" max="24" step="1" value="10">
+                </div>
+                <div class="ctrl" id="dk-magnification" data-min="1" data-max="1.7" data-step="0.02" data-default="1.34">
+                    <div class="ctrl-row"><span class="ctrl-label">Magnification ×</span><span class="ctrl-val">1.34</span></div>
+                    <input type="range" min="1" max="1.7" step="0.02" value="1.34">
+                </div>
+                <div class="ctrl" id="dk-magnifyRadius" data-min="50" data-max="220" data-step="5" data-default="110">
+                    <div class="ctrl-row"><span class="ctrl-label">Magnify Radius px</span><span class="ctrl-val">110</span></div>
+                    <input type="range" min="50" max="220" step="5" value="110">
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Magnetic Lens Snap</span>
+                    <div class="ctrl-toggle on" id="dk-magneticSnap"></div>
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Hover Tooltip Labels</span>
+                    <div class="ctrl-toggle on" id="dk-showLabels"></div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Active Indicator</span>
+                        <input type="color" id="dk-accentColor" value="#818cf8">
+                    </div>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">Glass Optics</div>
+            <div class="ps-body">
+                <div class="ctrl" id="dk-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.6">
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.60</span></div>
+                    <input type="range" min="1" max="3" step="0.01" value="1.6">
+                </div>
+                <div class="ctrl" id="dk-glassThickness" data-min="20" data-max="220" data-step="1" data-default="72">
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">72</span></div>
+                    <input type="range" min="20" max="220" step="1" value="72">
+                </div>
+                <div class="ctrl" id="dk-bezelWidth" data-min="4" data-max="44" data-step="1" data-default="18">
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width</span><span class="ctrl-val">18</span></div>
+                    <input type="range" min="4" max="44" step="1" value="18">
+                </div>
+                <div class="ctrl" id="dk-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.4">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.40</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.4">
+                </div>
+                <div class="ctrl" id="dk-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.6">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span class="ctrl-val">0.60</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.6">
+                </div>
+                <div class="ctrl" id="dk-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.5">
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.50</span></div>
+                    <input type="range" min="0" max="2" step="0.05" value="0.5">
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ MENU PANEL ══════════════════════════════════════════ -->
+        <div class="tab-content" id="panel-menu">
+            <div class="ps-head">Morph Geometry</div>
+            <div class="ps-body">
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Expanded State</span>
+                    <div class="ctrl-toggle" id="mn-open"></div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Trigger Label</span></div>
+                    <input type="text" id="mn-triggerLabel" value="Actions" maxlength="20">
+                </div>
+                <div class="ctrl" id="mn-triggerWidth" data-min="110" data-max="220" data-step="2" data-default="152">
+                    <div class="ctrl-row"><span class="ctrl-label">Trigger Width px</span><span class="ctrl-val">152</span></div>
+                    <input type="range" min="110" max="220" step="2" value="152">
+                </div>
+                <div class="ctrl" id="mn-menuWidth" data-min="200" data-max="340" data-step="2" data-default="252">
+                    <div class="ctrl-row"><span class="ctrl-label">Expanded Width px</span><span class="ctrl-val">252</span></div>
+                    <input type="range" min="200" max="340" step="2" value="252">
+                </div>
+                <div class="ctrl" id="mn-menuRadius" data-min="8" data-max="32" data-step="1" data-default="20">
+                    <div class="ctrl-row"><span class="ctrl-label">Expanded Radius px</span><span class="ctrl-val">20</span></div>
+                    <input type="range" min="8" max="32" step="1" value="20">
+                </div>
+                <div class="ctrl" id="mn-staggerMs" data-min="0" data-max="80" data-step="2" data-default="32">
+                    <div class="ctrl-row"><span class="ctrl-label">Item Stagger ms</span><span class="ctrl-val">32</span></div>
+                    <input type="range" min="0" max="80" step="2" value="32">
+                </div>
+                <div class="ctrl">
+                    <span class="ctrl-label" style="margin-bottom:4px">Anchor Alignment</span>
+                    <div class="btn-group" id="mn-align">
+                        <button class="seg-btn" data-val="left">Left</button>
+                        <button class="seg-btn active" data-val="center">Center</button>
+                        <button class="seg-btn" data-val="right">Right</button>
+                    </div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Accent Tint</span>
+                        <input type="color" id="mn-accentColor" value="#818cf8">
+                    </div>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">Glass Optics</div>
+            <div class="ps-body">
+                <div class="ctrl" id="mn-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.65">
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.65</span></div>
+                    <input type="range" min="1" max="3" step="0.01" value="1.65">
+                </div>
+                <div class="ctrl" id="mn-glassThickness" data-min="20" data-max="240" data-step="1" data-default="90">
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">90</span></div>
+                    <input type="range" min="20" max="240" step="1" value="90">
+                </div>
+                <div class="ctrl" id="mn-bezelWidth" data-min="4" data-max="50" data-step="1" data-default="24">
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width</span><span class="ctrl-val">24</span></div>
+                    <input type="range" min="4" max="50" step="1" value="24">
+                </div>
+                <div class="ctrl" id="mn-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.35">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.35</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.35">
+                </div>
+                <div class="ctrl" id="mn-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.65">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span class="ctrl-val">0.65</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.65">
+                </div>
+                <div class="ctrl" id="mn-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.45">
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.45</span></div>
+                    <input type="range" min="0" max="2" step="0.05" value="0.45">
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ INPUT PANEL ═════════════════════════════════════════ -->
+        <div class="tab-content" id="panel-input">
+            <div class="ps-head">Search Pill</div>
+            <div class="ps-body">
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Placeholder</span></div>
+                    <input type="text" id="in-placeholder" value="Search optical surfaces..." maxlength="48">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Shortcut Hint</span></div>
+                    <input type="text" id="in-shortcutHint" value="⌘K" maxlength="8">
+                </div>
+                <div class="ctrl" id="in-width" data-min="220" data-max="500" data-step="4" data-default="360">
+                    <div class="ctrl-row"><span class="ctrl-label">Width px</span><span class="ctrl-val">360</span></div>
+                    <input type="range" min="220" max="500" step="4" value="360">
+                </div>
+                <div class="ctrl" id="in-height" data-min="40" data-max="72" data-step="2" data-default="54">
+                    <div class="ctrl-row"><span class="ctrl-label">Height px</span><span class="ctrl-val">54</span></div>
+                    <input type="range" min="40" max="72" step="2" value="54">
+                </div>
+                <div class="ctrl" id="in-focusScale" data-min="1" data-max="1.08" data-step="0.005" data-default="1.02">
+                    <div class="ctrl-row"><span class="ctrl-label">Focus Scale</span><span class="ctrl-val">1.02</span></div>
+                    <input type="range" min="1" max="1.08" step="0.005" value="1.02">
+                </div>
+                <div class="ctrl" id="in-focusSpecularBoost" data-min="0" data-max="0.6" data-step="0.02" data-default="0.35">
+                    <div class="ctrl-row"><span class="ctrl-label">Focus Rim Boost</span><span class="ctrl-val">0.35</span></div>
+                    <input type="range" min="0" max="0.6" step="0.02" value="0.35">
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Embedded Clear Button</span>
+                    <div class="ctrl-toggle on" id="in-clearable"></div>
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Disabled</span>
+                    <div class="ctrl-toggle" id="in-disabled"></div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Focus Glow Tint</span>
+                        <input type="color" id="in-accentColor" value="#818cf8">
+                    </div>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">Glass Optics</div>
+            <div class="ps-body">
+                <div class="ctrl" id="in-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.65">
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.65</span></div>
+                    <input type="range" min="1" max="3" step="0.01" value="1.65">
+                </div>
+                <div class="ctrl" id="in-glassThickness" data-min="20" data-max="220" data-step="1" data-default="85">
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">85</span></div>
+                    <input type="range" min="20" max="220" step="1" value="85">
+                </div>
+                <div class="ctrl" id="in-bezelWidth" data-min="4" data-max="50" data-step="1" data-default="22">
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width</span><span class="ctrl-val">22</span></div>
+                    <input type="range" min="4" max="50" step="1" value="22">
+                </div>
+                <div class="ctrl" id="in-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.3">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.30</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.3">
+                </div>
+                <div class="ctrl" id="in-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.5">
+                    <div class="ctrl-row"><span class="ctrl-label">Base Specular</span><span class="ctrl-val">0.50</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.5">
+                </div>
+                <div class="ctrl" id="in-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.45">
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.45</span></div>
+                    <input type="range" min="0" max="2" step="0.05" value="0.45">
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ KNOB PANEL ══════════════════════════════════════════ -->
+        <div class="tab-content" id="panel-knob">
+            <div class="ps-head">Rotary Dial</div>
+            <div class="ps-body">
+                <div class="ctrl" id="kn-value" data-min="0" data-max="100" data-step="1" data-default="50">
+                    <div class="ctrl-row"><span class="ctrl-label">Value</span><span class="ctrl-val">50</span></div>
+                    <input type="range" min="0" max="100" step="1" value="50">
+                </div>
+                <div class="ctrl" id="kn-size" data-min="96" data-max="180" data-step="4" data-default="132">
+                    <div class="ctrl-row"><span class="ctrl-label">Dome Size px</span><span class="ctrl-val">132</span></div>
+                    <input type="range" min="96" max="180" step="4" value="132">
+                </div>
+                <div class="ctrl" id="kn-tickCount" data-min="9" data-max="41" data-step="2" data-default="25">
+                    <div class="ctrl-row"><span class="ctrl-label">Tick Marks</span><span class="ctrl-val">25</span></div>
+                    <input type="range" min="9" max="41" step="2" value="25">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Label</span></div>
+                    <input type="text" id="kn-label" value="Gain" maxlength="20">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Unit Suffix</span></div>
+                    <input type="text" id="kn-unit" value="%" maxlength="6">
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Show Ticks</span>
+                    <div class="ctrl-toggle on" id="kn-showTicks"></div>
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Show Value</span>
+                    <div class="ctrl-toggle on" id="kn-showValue"></div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Accent Color</span>
+                        <input type="color" id="kn-accentColor" value="#818cf8">
+                    </div>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">Glass Optics</div>
+            <div class="ps-body">
+                <div class="ctrl" id="kn-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.75">
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.75</span></div>
+                    <input type="range" min="1" max="3" step="0.01" value="1.75">
+                </div>
+                <div class="ctrl" id="kn-glassThickness" data-min="20" data-max="220" data-step="1" data-default="95">
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">95</span></div>
+                    <input type="range" min="20" max="220" step="1" value="95">
+                </div>
+                <div class="ctrl" id="kn-bezelWidth" data-min="4" data-max="56" data-step="1" data-default="26">
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width</span><span class="ctrl-val">26</span></div>
+                    <input type="range" min="4" max="56" step="1" value="26">
+                </div>
+                <div class="ctrl" id="kn-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.45">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.45</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.45">
+                </div>
+                <div class="ctrl" id="kn-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.7">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span class="ctrl-val">0.70</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.7">
+                </div>
+                <div class="ctrl" id="kn-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.45">
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.45</span></div>
+                    <input type="range" min="0" max="2" step="0.05" value="0.45">
+                </div>
             </div>
         </div>
 
     </aside>
 
     <!-- ── Toast ────────────────────────────────────────────────── -->
-    <div id="toast">Copied!</div>
+    <div id="toast" role="status" aria-live="polite" data-tone="success">
+        <span class="toast-icon" id="toast-icon" aria-hidden="true"></span>
+        <div class="toast-body">
+            <div class="toast-head">
+                <span class="toast-title" id="toast-title">Copied!</span>
+                <span class="toast-badge" id="toast-badge"></span>
+            </div>
+            <div class="toast-detail" id="toast-detail"></div>
+        </div>
+    </div>
 
     <!-- ── Code output ──────────────────────────────────────────── -->
     <div id="code-output">
@@ -1613,52 +2757,306 @@
         // STATE
         // ═══════════════════════════════════════════════════════════════
 
-        let surfaceInstances = [];
         let sliderInstance = null;
         let switchInstance = null;
+        let segmentedInstance = null;
+        let dockInstance = null;
+        let menuInstance = null;
+        let inputInstance = null;
+        let knobInstance = null;
         let activeTab = 'surface';
-        let orbEnabled = false;
+        let orbEnabled = true;
+        let tiltEnabled = true;
+        let rippleEnabled = true;
+        let shatterEnabled = false;
+        let shapeOffset = 0;
 
-        const defaultIconOff = '<span><i class="fa-solid fa-moon" style="font-size: 28px;"></i> Dark Mode</span>';
-        const defaultIconOn = '<span><i class="fa-solid fa-sun" style="font-size: 28px;"></i> Light Mode</span>';
+        const defaultIconOff = '<i class="fa-solid fa-moon"></i>';
+        const defaultIconOn = '<i class="fa-solid fa-sun"></i>';
 
         document.getElementById('sw-iconOff').value = defaultIconOff;
         document.getElementById('sw-iconOn').value = defaultIconOn;
+        document.getElementById('sw-trackLabelOff').value = 'OFF';
+        document.getElementById('sw-trackLabelOn').value = 'ON';
 
         // Accumulated options for each component type
         const sliderOpts = {
             trackWidth: 330, trackHeight: 18, trackFill: 'linear-gradient(90deg,#3b82f6,#60a5fa)',
-            thumbWidth: 90, thumbHeight: 60, thumbRadius: 30,
+            showTicks: false,
+            thumbWidth: 90, thumbHeight: 60, thumbRadius: 30, pressScale: 1,
             labelPosition: 'top', labelSticky: true, labelDecimals: 0,
             labelColor: 'rgba(200,200,255,0.9)', labelGap: 10,
-            value: 30,
+            min: 0, max: 100, step: 0, value: 30,
             refractiveIndex: 1.45, glassThickness: 80, bezelWidth: 16,
-            onChange: v => log(`slider change → ${v.toFixed(1)}`, 'live'),
-            onCommit: v => log(`slider commit → ${v.toFixed(1)}`, 'commit'),
+            refractionScale: 1.2, specularAlpha: 0.4,
+            onChange: v => {
+                sliderOpts.value = v;
+                const valCtrl = document.getElementById('sl-value');
+                if (valCtrl && !valCtrl.classList.contains('is-active')) {
+                    syncCtrlUI(valCtrl, v, false);
+                }
+                log(`slider change → ${v.toFixed(1)}`, 'live');
+            },
+            onCommit: v => {
+                sliderOpts.value = v;
+                log(`slider commit → ${v.toFixed(1)}`, 'commit');
+            },
         };
         const switchOpts = {
             trackWidth: 160, trackHeight: 67,
             thumbWidth: 146, thumbHeight: 92, thumbRadius: 46,
-            colorOff: [255, 255, 255, 0.05],
-            colorOn: [16, 185, 129, 0.4],
+            colorOff: [225, 225, 225, 0.06],
+            colorOn: [16, 185, 129, 0.5],
             checked: true,
             iconOff: defaultIconOff,
             iconOn: defaultIconOn,
             iconColorOff: '#8A8A98',
             iconColorOn: '#10B981',
+            iconSize: 22,
+            trackLabelOff: 'OFF',
+            trackLabelOn: 'ON',
             refractiveIndex: 1.5, glassThickness: 47, bezelWidth: 19,
-            onChange: v => log(`switch → ${v ? 'ON' : 'OFF'}`, 'commit'),
+            refractionScale: 1.2, specularAlpha: 0.5,
+            onChange: v => {
+                switchOpts.checked = v;
+                document.getElementById('sw-checked')?.classList.toggle('on', v);
+                log(`switch → ${v ? 'ON' : 'OFF'}`, 'commit');
+            },
         };
         const rippleOpts = { color: '#ffffff', sizeMultiplier: 4, durationMs: 4000 };
+
+        const SEGMENTED_PRESET_ITEMS = {
+            '3': [
+                { id: 'overview', label: 'Overview' },
+                { id: 'optics', label: 'Optics' },
+                { id: 'physics', label: 'Physics' },
+            ],
+            '4': [
+                { id: 'day', label: 'Day' },
+                { id: 'week', label: 'Week' },
+                { id: 'month', label: 'Month' },
+                { id: 'year', label: 'Year' },
+            ],
+            'icons': [
+                { id: 'lens', label: 'Lens', icon: '<i class="fa-solid fa-circle-dot"></i>' },
+                { id: 'prism', label: 'Prism', icon: '<i class="fa-solid fa-gem"></i>' },
+                { id: 'wave', label: 'Wave', icon: '<i class="fa-solid fa-water"></i>' },
+            ],
+        };
+
+        const segmentedOpts = {
+            items: SEGMENTED_PRESET_ITEMS['3'],
+            value: 'overview',
+            height: 54,
+            padding: 5,
+            gap: 4,
+            thumbStretch: 0.22,
+            accentColor: '#818cf8',
+            refractiveIndex: 1.55,
+            glassThickness: 68,
+            bezelWidth: 18,
+            refractionScale: 1.35,
+            specularAlpha: 0.55,
+            aberration: 0.45,
+            onChange: (val, idx) => {
+                segmentedOpts.value = val;
+                log(`segmented → ${val} (#${idx + 1})`, 'commit');
+            },
+        };
+
+        const dockOpts = {
+            items: [
+                { id: 'home', label: 'Studio', icon: '<i class="fa-solid fa-house"></i>' },
+                { id: 'discover', label: 'Explore', icon: '<i class="fa-solid fa-compass"></i>' },
+                { id: 'layers', label: 'Surfaces', icon: '<i class="fa-solid fa-layer-group"></i>' },
+                { id: 'optics', label: 'Refraction', icon: '<i class="fa-solid fa-wand-magic-sparkles"></i>' },
+                { id: 'sliders', label: 'Tuning', icon: '<i class="fa-solid fa-sliders"></i>' },
+            ],
+            activeId: 'home',
+            itemSize: 52,
+            gap: 10,
+            padding: 10,
+            magnification: 1.34,
+            magnifyRadius: 110,
+            magneticSnap: true,
+            showLabels: true,
+            accentColor: '#818cf8',
+            refractiveIndex: 1.6,
+            glassThickness: 72,
+            bezelWidth: 18,
+            refractionScale: 1.4,
+            specularAlpha: 0.6,
+            aberration: 0.5,
+            onSelect: (id) => {
+                dockOpts.activeId = id;
+                log(`dock select → ${id}`, 'commit');
+            },
+        };
+
+        const menuOpts = {
+            triggerLabel: 'Actions',
+            triggerIcon: '<i class="fa-solid fa-wand-magic-sparkles"></i>',
+            items: [
+                { id: 'duplicate', label: 'Duplicate Preset', icon: '<i class="fa-regular fa-clone"></i>', shortcut: '⌘D' },
+                { id: 'refraction', label: 'Boost Refraction', icon: '<i class="fa-solid fa-droplet"></i>', shortcut: '⌘B' },
+                { id: 'export', label: 'Export Snapshot', icon: '<i class="fa-solid fa-arrow-up-from-bracket"></i>', shortcut: '⌘E' },
+                { id: 'reset', label: 'Reset Optics', icon: '<i class="fa-solid fa-rotate-left"></i>', dividerBefore: true, danger: true },
+            ],
+            open: false,
+            triggerWidth: 152,
+            triggerHeight: 46,
+            menuWidth: 252,
+            triggerRadius: 23,
+            menuRadius: 20,
+            staggerMs: 32,
+            align: 'center',
+            accentColor: '#818cf8',
+            refractiveIndex: 1.65,
+            glassThickness: 90,
+            bezelWidth: 24,
+            refractionScale: 1.35,
+            specularAlpha: 0.65,
+            aberration: 0.45,
+            onSelect: (item) => {
+                log(`menu action → ${item.label}`, 'commit');
+                showToast({
+                    tone: item.danger ? 'warn' : 'info',
+                    title: item.label,
+                    badge: item.shortcut || 'Action',
+                    detail: 'Triggered from LiquidGlassMenu',
+                    duration: 2400,
+                });
+            },
+            onOpenChange: (isOpen) => {
+                menuOpts.open = isOpen;
+                document.getElementById('mn-open')?.classList.toggle('on', isOpen);
+                log(`menu → ${isOpen ? 'OPEN' : 'CLOSED'}`, 'live');
+            },
+        };
+
+        function updateInputMatchesDisplay(query) {
+            const box = document.getElementById('input-live-matches');
+            if (!box) return;
+            const q = (query || '').trim().toLowerCase();
+            const entries = Object.entries(OPTICAL_PRESETS);
+            const matches = q
+                ? entries.filter(([, p]) => p.label.toLowerCase().includes(q))
+                : entries;
+
+            box.innerHTML = '';
+            if (matches.length === 0) {
+                const msg = document.createElement('span');
+                msg.textContent = `No optical presets matching "${query.trim()}"`;
+                box.appendChild(msg);
+                return;
+            }
+            const prefix = document.createElement('span');
+            prefix.textContent = q ? 'Matches:' : 'Quick jump:';
+            box.appendChild(prefix);
+
+            matches.forEach(([key, preset]) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'input-result-link';
+                btn.textContent = preset.label;
+                btn.addEventListener('click', () => {
+                    applyOpticalPreset(key);
+                    document.querySelector('#main-tabs .tab-btn[data-tab="surface"]')?.click();
+                });
+                box.appendChild(btn);
+            });
+        }
+
+        const inputOpts = {
+            value: '',
+            placeholder: 'Search optical surfaces...',
+            width: 360,
+            height: 54,
+            accentColor: '#818cf8',
+            clearable: true,
+            disabled: false,
+            focusScale: 1.02,
+            focusSpecularBoost: 0.35,
+            shortcutHint: '⌘K',
+            refractiveIndex: 1.65,
+            glassThickness: 85,
+            bezelWidth: 22,
+            refractionScale: 1.3,
+            specularAlpha: 0.5,
+            aberration: 0.45,
+            onInput: (val) => {
+                inputOpts.value = val;
+                updateInputMatchesDisplay(val);
+                log(`input → "${val}"`, 'live');
+            },
+            onSubmit: (val) => {
+                log(`input submit → "${val}"`, 'commit');
+                showToast({
+                    tone: 'info',
+                    title: 'Search Submitted',
+                    badge: val ? `"${val}"` : 'Empty',
+                    detail: 'Press Esc or × to clear the glass input.',
+                    duration: 2400,
+                });
+            },
+            onClear: () => {
+                inputOpts.value = '';
+                updateInputMatchesDisplay('');
+                log('input cleared', 'warn');
+            },
+        };
+
+        const knobOpts = {
+            value: 50,
+            min: 0,
+            max: 100,
+            step: 1,
+            size: 132,
+            startAngle: -135,
+            endAngle: 135,
+            tickCount: 25,
+            showTicks: true,
+            showValue: true,
+            unit: '%',
+            label: 'Gain',
+            accentColor: '#818cf8',
+            refractiveIndex: 1.75,
+            glassThickness: 95,
+            bezelWidth: 26,
+            refractionScale: 1.45,
+            specularAlpha: 0.7,
+            aberration: 0.45,
+            onChange: (val) => {
+                knobOpts.value = val;
+                const valCtrl = document.getElementById('kn-value');
+                if (valCtrl && !valCtrl.classList.contains('is-active')) {
+                    syncCtrlUI(valCtrl, val, false);
+                }
+                log(`knob → ${val}${knobOpts.unit || ''}`, 'live');
+            },
+            onCommit: (val) => {
+                knobOpts.value = val;
+                log(`knob commit → ${val}${knobOpts.unit || ''}`, 'commit');
+            },
+        };
 
         // ═══════════════════════════════════════════════════════════════
         // SURFACE INIT
         // ═══════════════════════════════════════════════════════════════
 
-        function initSurfaces() {
-            surfaceInstances.forEach(s => s?.destroy?.());
-            surfaceInstances = [];
+        const SURFACE_ELEMENTS = [
+            { selector: '#card-rect', baseShape: 'pill' },
+            { selector: '#card-circle', baseShape: 'circle' },
+            { selector: '#card-square', baseShape: 'card' },
+        ];
+        const SHAPE_CYCLE = ['pill', 'circle', 'card'];
+        const SHAPE_LABELS = {
+            pill: 'Pill Rect',
+            circle: 'Circle',
+            card: 'Square Card',
+        };
 
+        function initSurfaces() {
             const shared = {
                 backdrop: {
                     blur: parseFloat(getVar('--lg-blur')),
@@ -1669,36 +3067,64 @@
                 glassThickness: parseFloat(getVar('--lg-glass-thickness')),
                 bezelWidth: parseFloat(getVar('--lg-bezel-width')),
                 refractionScale: parseFloat(getVar('--lg-refraction-scale')),
+                specularAlpha: parseFloat(getVar('--lg-specular-alpha')),
+                cornerSmoothing: parseFloat(getVar('--lg-corner-smoothing')),
                 maxTilt: parseFloat(getVar('--lg-max-tilt')),
                 aberration: parseFloat(getVar('--lg-aberration')),
                 magneticPull: parseFloat(getVar('--lg-magnetic-pull')),
                 enableOrb: orbEnabled,
             };
 
-            LiquidGlass.initPill('.my-glass-card', { ...shared });
-            LiquidGlass.initCircle('.my-glass-card--circle', { ...shared });
-            LiquidGlass.initCard('.my-glass-card--square', {
-                ...shared,
-                magneticPull: 0,
+            SURFACE_ELEMENTS.forEach(({ selector, baseShape }) => {
+                const el = document.querySelector(selector);
+                if (!el) return;
+                const idx = (SHAPE_CYCLE.indexOf(baseShape) + shapeOffset) % SHAPE_CYCLE.length;
+                const shape = SHAPE_CYCLE[idx];
+
+                if (shape === 'pill') {
+                    el.style.borderRadius = '9999px';
+                    el.style.removeProperty('--lg-magnetic-pull');
+                    LiquidGlass.initPill(selector, { ...shared });
+                } else if (shape === 'circle') {
+                    el.style.borderRadius = '50%';
+                    el.style.removeProperty('--lg-magnetic-pull');
+                    LiquidGlass.initCircle(selector, { ...shared });
+                } else {
+                    el.style.borderRadius = '24px';
+                    el.style.setProperty('--lg-magnetic-pull', '0');
+                    LiquidGlass.initCard(selector, { ...shared, magneticPull: 0 });
+                }
+
+                // Update label text node without removing .liquid-glass-inner
+                const textNode = Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
+                if (textNode) {
+                    textNode.textContent = SHAPE_LABELS[shape];
+                }
             });
 
-
-            // Ripple
+            // Click effects (individual toggles; Shatter retired OFF by default)
             document.querySelectorAll('.my-glass-card,.my-glass-card--circle,.my-glass-card--square')
                 .forEach(card => {
                     if (card.dataset.lgBound) return;
                     card.dataset.lgBound = '1';
                     card.addEventListener('click', e => {
-                        LiquidGlass.addRipple(card, e, {
-                            color: hexToRgba(rippleOpts.color, 0.7),
-                            sizeMultiplier: rippleOpts.sizeMultiplier,
-                            durationMs: rippleOpts.durationMs,
-                        });
-                        LiquidGlass.addShatter(card, e, {
-                            edgeShimmer:true,
-                            hideOrigin:false
-                        })
-                        log(`ripple on ${card.id || card.className.split(' ')[0]}`, 'live');
+                        const triggered = [];
+                        if (rippleEnabled) {
+                            LiquidGlass.addRipple(card, e, {
+                                color: hexToRgba(rippleOpts.color, 0.7),
+                                sizeMultiplier: rippleOpts.sizeMultiplier,
+                                durationMs: rippleOpts.durationMs,
+                            });
+                            triggered.push('ripple');
+                        }
+                        if (shatterEnabled) {
+                            LiquidGlass.addShatter(card, e, {
+                                edgeShimmer: true,
+                                hideOrigin: false,
+                            });
+                            triggered.push('shatter');
+                        }
+                        log(`${triggered.length ? triggered.join(' + ') : 'press'} on ${card.id}`, 'live');
                     });
                 });
         }
@@ -1723,17 +3149,54 @@
             const container = document.getElementById('my-toggle');
             container.innerHTML = '';
 
-            // Build opts — colorOn needs [r,g,b] array
+            // Build opts — colorOn needs [r,g,b,a] array
             const hex = document.getElementById('sw-colorOn').value;
             const rgb = hexToRgbArr(hex);
-
-
+            switchOpts.colorOn = [...rgb, 0.5];
 
             switchInstance = LiquidGlass.createSwitch(container, {
                 ...switchOpts,
-                colorOn: [...rgb, 0.5],
-                colorOff: [225, 225, 225, 0.05],
             });
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // SEGMENTED / DOCK / MENU / INPUT INITS
+        // ═══════════════════════════════════════════════════════════════
+
+        function initSegmented() {
+            segmentedInstance?.destroy?.();
+            const mount = document.getElementById('segmented-mount');
+            if (!mount) return;
+            segmentedInstance = LiquidGlass.createSegmented(mount, { ...segmentedOpts });
+        }
+
+        function initDock() {
+            dockInstance?.destroy?.();
+            const mount = document.getElementById('dock-mount');
+            if (!mount) return;
+            dockInstance = LiquidGlass.createDock(mount, { ...dockOpts });
+        }
+
+        function initMenu() {
+            menuInstance?.destroy?.();
+            const mount = document.getElementById('menu-mount');
+            if (!mount) return;
+            menuInstance = LiquidGlass.createMenu(mount, { ...menuOpts });
+        }
+
+        function initInput() {
+            inputInstance?.destroy?.();
+            const mount = document.getElementById('input-mount');
+            if (!mount) return;
+            inputInstance = LiquidGlass.createInput(mount, { ...inputOpts });
+            updateInputMatchesDisplay(inputOpts.value);
+        }
+
+        function initKnob() {
+            knobInstance?.destroy?.();
+            const mount = document.getElementById('knob-mount');
+            if (!mount) return;
+            knobInstance = LiquidGlass.createKnob(mount, { ...knobOpts });
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -1770,11 +3233,41 @@
         }
 
         // ── Toast ────────────────────────────────────────────────────
+        const TOAST_ICONS = {
+            success: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>',
+            info: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><line x1="8" y1="7" x2="8" y2="11"/><circle cx="8" cy="4.7" r="0.6" fill="currentColor" stroke="none"/></svg>',
+            warn: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2L14.2 13H1.8L8 2.2Z"/><line x1="8" y1="6.4" x2="8" y2="9.4"/><circle cx="8" cy="11.4" r="0.55" fill="currentColor" stroke="none"/></svg>',
+            error: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><line x1="5.6" y1="5.6" x2="10.4" y2="10.4"/><line x1="10.4" y1="5.6" x2="5.6" y2="10.4"/></svg>',
+        };
+        let toastTimer = null;
+
         function showToast(msg = 'Copied!') {
             const t = document.getElementById('toast');
-            t.textContent = msg;
+            const iconEl = document.getElementById('toast-icon');
+            const titleEl = document.getElementById('toast-title');
+            const badgeEl = document.getElementById('toast-badge');
+            const detailEl = document.getElementById('toast-detail');
+            if (!t || !titleEl) return;
+
+            const opts = typeof msg === 'string'
+                ? { title: msg, tone: 'success', badge: '', detail: '', duration: 2200 }
+                : {
+                    title: msg.title || 'Done',
+                    tone: msg.tone || 'success',
+                    badge: msg.badge || '',
+                    detail: msg.detail || '',
+                    duration: msg.duration ?? 3600,
+                };
+
+            t.dataset.tone = opts.tone;
+            if (iconEl) iconEl.innerHTML = TOAST_ICONS[opts.tone] || TOAST_ICONS.success;
+            titleEl.textContent = opts.title;
+            if (badgeEl) badgeEl.textContent = opts.badge;
+            if (detailEl) detailEl.textContent = opts.detail;
+
             t.classList.add('show');
-            setTimeout(() => t.classList.remove('show'), 2000);
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => t.classList.remove('show'), opts.duration);
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -1798,6 +3291,8 @@
                     '--lg-bezel-width': '40',
                     '--lg-refraction-scale': '1.6',
                     '--lg-aberration': '0.8',
+                    '--lg-specular-alpha': '0.75',
+                    '--lg-corner-smoothing': '2.8',
                     '--lg-blur': '0',
                     '--lg-saturation': '2.0',
                     '--lg-brightness': '0.5',
@@ -1813,6 +3308,8 @@
                     '--lg-bezel-width': '34',
                     '--lg-refraction-scale': '2.15',
                     '--lg-aberration': '1.45',
+                    '--lg-specular-alpha': '0.95',
+                    '--lg-corner-smoothing': '3.0',
                     '--lg-blur': '0',
                     '--lg-saturation': '2.4',
                     '--lg-brightness': '0.85',
@@ -1828,6 +3325,8 @@
                     '--lg-bezel-width': '58',
                     '--lg-refraction-scale': '1.85',
                     '--lg-aberration': '0.35',
+                    '--lg-specular-alpha': '0.65',
+                    '--lg-corner-smoothing': '2.8',
                     '--lg-blur': '3.5',
                     '--lg-saturation': '2.65',
                     '--lg-brightness': '0.72',
@@ -1843,6 +3342,8 @@
                     '--lg-bezel-width': '44',
                     '--lg-refraction-scale': '1.25',
                     '--lg-aberration': '0.15',
+                    '--lg-specular-alpha': '0.45',
+                    '--lg-corner-smoothing': '2.8',
                     '--lg-blur': '14',
                     '--lg-saturation': '1.65',
                     '--lg-brightness': '0.92',
@@ -1858,6 +3359,8 @@
                     '--lg-bezel-width': '26',
                     '--lg-refraction-scale': '2.4',
                     '--lg-aberration': '0.6',
+                    '--lg-specular-alpha': '0.95',
+                    '--lg-corner-smoothing': '2.4',
                     '--lg-blur': '0',
                     '--lg-saturation': '0.45',
                     '--lg-brightness': '1.15',
@@ -1868,6 +3371,73 @@
         };
 
         const presetSelect = document.getElementById('surface-preset');
+        const customPresetsGroup = document.getElementById('custom-presets-group');
+        const presetNameInput = document.getElementById('preset-name-input');
+        const presetCategoryInput = document.getElementById('preset-category-input');
+        const presetCategoryBar = document.getElementById('preset-category-bar');
+        const savePresetBtn = document.getElementById('btn-save-preset');
+        const presetSearchInput = document.getElementById('preset-search-input');
+        const clearPresetSearchBtn = document.getElementById('btn-clear-preset-search');
+        const savedPresetsListEl = document.getElementById('saved-presets-list');
+        const exportPresetsBtn = document.getElementById('btn-export-presets');
+        const importPresetsBtn = document.getElementById('btn-import-presets');
+        const importPresetsFileInput = document.getElementById('preset-import-file');
+        const CUSTOM_PRESETS_STORAGE_KEY = 'lg_custom_optical_presets_v1';
+        const DEFAULT_PRESET_CATEGORY = 'General';
+        const PRESET_OPTICAL_VARS = [
+            '--lg-refractive-index',
+            '--lg-glass-thickness',
+            '--lg-bezel-width',
+            '--lg-refraction-scale',
+            '--lg-aberration',
+            '--lg-specular-alpha',
+            '--lg-dome-curvature',
+            '--lg-corner-smoothing',
+            '--lg-blur',
+            '--lg-saturation',
+            '--lg-brightness',
+        ];
+
+        function normalizePresetCategory(raw) {
+            if (typeof raw !== 'string') return DEFAULT_PRESET_CATEGORY;
+            const trimmed = raw.trim().replace(/\s+/g, ' ').slice(0, 24);
+            return trimmed || DEFAULT_PRESET_CATEGORY;
+        }
+
+        function loadCustomPresetsFromStorage() {
+            try {
+                const raw = localStorage.getItem(CUSTOM_PRESETS_STORAGE_KEY);
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+                const valid = {};
+                Object.entries(parsed).forEach(([k, v]) => {
+                    if (v && typeof v === 'object' && typeof v.label === 'string' && v.vars && typeof v.vars === 'object') {
+                        valid[k] = {
+                            ...v,
+                            category: normalizePresetCategory(v.category),
+                        };
+                    }
+                });
+                return valid;
+            } catch {
+                return {};
+            }
+        }
+
+        function persistCustomPresetsToStorage(map) {
+            try {
+                localStorage.setItem(CUSTOM_PRESETS_STORAGE_KEY, JSON.stringify(map));
+                return true;
+            } catch {
+                return false;
+            }
+        }
+
+        let customPresets = loadCustomPresetsFromStorage();
+        let activeCustomPresetKey = null;
+        let activePresetCategoryFilter = 'All';
+        const collapsedPresetFolders = new Set();
 
         // ═══════════════════════════════════════════════════════════════
         // TACTILE SLIDERS & NUMERIC STEPPERS
@@ -2101,39 +3671,596 @@
 
         enhanceControlSliders();
 
+        function createSavedPresetChip(key, preset) {
+            const chip = document.createElement('div');
+            chip.className = 'saved-preset-chip';
+            chip.dataset.key = key;
+            if (activeCustomPresetKey === key && presetSelect.value === `user:${key}`) {
+                chip.classList.add('active');
+            }
+
+            const vars = preset.vars || {};
+            const numVar = (cssVar, def) => {
+                const n = parseFloat(vars[cssVar]);
+                return Number.isFinite(n) ? n : def;
+            };
+            const ri = numVar('--lg-refractive-index', 1.9);
+            const blur = numVar('--lg-blur', 0);
+            const sat = numVar('--lg-saturation', 1.5);
+            const bri = numVar('--lg-brightness', 0.8);
+            const spec = numVar('--lg-specular-alpha', 0.65);
+            const aberr = numVar('--lg-aberration', 0);
+            const refrScale = numVar('--lg-refraction-scale', 1.2);
+            const corner = numVar('--lg-corner-smoothing', 2.8);
+
+            const preview = document.createElement('span');
+            preview.className = 'saved-preset-preview';
+            preview.setAttribute('aria-hidden', 'true');
+            preview.style.setProperty('--pv-blur', `${Math.min(4.5, blur * 0.22).toFixed(2)}px`);
+            preview.style.setProperty('--pv-sat', String(Math.min(2.6, Math.max(0.2, sat))));
+            preview.style.setProperty('--pv-bri', String(Math.min(1.4, Math.max(0.35, 0.35 + bri * 0.65))));
+            preview.style.setProperty('--pv-spec', String(Math.min(0.95, Math.max(0.1, spec))));
+            preview.style.setProperty('--pv-aberr', String(Math.min(1.5, Math.max(0, aberr))));
+            preview.style.setProperty('--pv-scale', String((1 + Math.min(0.45, refrScale * 0.12)).toFixed(2)));
+            preview.style.setProperty('--pv-radius', `${Math.min(9, Math.max(4, 3 + corner * 1.1)).toFixed(1)}px`);
+            if (preset.surfaceBg) preview.style.setProperty('--pv-bg', preset.surfaceBg);
+            if (preset.surfaceBorder) preview.style.setProperty('--pv-border', preset.surfaceBorder);
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'saved-preset-label';
+            labelSpan.textContent = preset.label;
+
+            const cat = normalizePresetCategory(preset.category);
+            const loadBtn = document.createElement('button');
+            loadBtn.type = 'button';
+            loadBtn.className = 'saved-preset-load';
+            loadBtn.title = `Load "${preset.label}" [${cat}] (IOR ${ri.toFixed(2)} · Blur ${blur} · Spec ${spec.toFixed(2)})`;
+            loadBtn.append(preview, labelSpan);
+            loadBtn.addEventListener('click', () => {
+                applyOpticalPreset(`user:${key}`);
+                if (presetCategoryInput) {
+                    presetCategoryInput.value = cat === DEFAULT_PRESET_CATEGORY ? '' : cat;
+                }
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'saved-preset-del';
+            delBtn.textContent = '×';
+            delBtn.title = `Delete "${preset.label}"`;
+            delBtn.setAttribute('aria-label', `Delete ${preset.label}`);
+            delBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                deleteCustomPreset(key);
+            });
+
+            chip.append(loadBtn, delBtn);
+            return chip;
+        }
+
+        function renderCustomPresetsUI() {
+            if (!customPresetsGroup || !savedPresetsListEl) return;
+            const entries = Object.entries(customPresets);
+            const query = (presetSearchInput?.value || '').trim().toLowerCase();
+
+            if (clearPresetSearchBtn) {
+                clearPresetSearchBtn.classList.toggle('visible', query.length > 0);
+            }
+
+            customPresetsGroup.innerHTML = '';
+            customPresetsGroup.hidden = entries.length === 0;
+            savedPresetsListEl.innerHTML = '';
+            if (presetCategoryBar) presetCategoryBar.innerHTML = '';
+
+            // Count per category & populate select optgroup
+            const categoryCounts = new Map();
+            entries.forEach(([key, preset]) => {
+                const cat = normalizePresetCategory(preset.category);
+                categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+                const opt = document.createElement('option');
+                opt.value = `user:${key}`;
+                opt.textContent = cat !== DEFAULT_PRESET_CATEGORY ? `${preset.label} [${cat}]` : preset.label;
+                customPresetsGroup.appendChild(opt);
+            });
+
+            if (
+                activePresetCategoryFilter !== 'All' &&
+                !categoryCounts.has(activePresetCategoryFilter)
+            ) {
+                activePresetCategoryFilter = 'All';
+            }
+
+            // Render category filter bar when presets exist
+            if (presetCategoryBar && entries.length > 0) {
+                const sortedCats = Array.from(categoryCounts.keys()).sort((a, b) => a.localeCompare(b));
+                const tabs = [['All', entries.length], ...sortedCats.map((c) => [c, categoryCounts.get(c)])];
+                tabs.forEach(([catName, count]) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `preset-cat-btn${activePresetCategoryFilter === catName ? ' active' : ''}`;
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = catName;
+                    const countSpan = document.createElement('span');
+                    countSpan.className = 'preset-cat-count';
+                    countSpan.textContent = String(count);
+                    btn.append(nameSpan, countSpan);
+                    btn.addEventListener('click', () => {
+                        activePresetCategoryFilter = catName;
+                        renderCustomPresetsUI();
+                    });
+                    presetCategoryBar.appendChild(btn);
+                });
+            }
+
+            const filtered = entries.filter(([key, preset]) => {
+                const cat = normalizePresetCategory(preset.category);
+                if (activePresetCategoryFilter !== 'All' && cat !== activePresetCategoryFilter) {
+                    return false;
+                }
+                if (!query) return true;
+                return (
+                    preset.label.toLowerCase().includes(query) ||
+                    cat.toLowerCase().includes(query) ||
+                    key.toLowerCase().includes(query)
+                );
+            });
+
+            if (entries.length > 0 && filtered.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'saved-presets-empty';
+                empty.textContent = 'No matching saved presets.';
+                savedPresetsListEl.appendChild(empty);
+                return;
+            }
+
+            // Group filtered entries into collapsible style folders
+            const groups = new Map();
+            filtered.forEach(([key, preset]) => {
+                const cat = normalizePresetCategory(preset.category);
+                if (!groups.has(cat)) groups.set(cat, []);
+                groups.get(cat).push([key, preset]);
+            });
+
+            Array.from(groups.entries())
+                .sort(([a], [b]) => a.localeCompare(b))
+                .forEach(([cat, groupEntries]) => {
+                    const folder = document.createElement('div');
+                    const isCollapsed = !query && collapsedPresetFolders.has(cat);
+                    folder.className = `preset-folder-group${isCollapsed ? ' collapsed' : ''}`;
+
+                    const head = document.createElement('button');
+                    head.type = 'button';
+                    head.className = 'preset-folder-head';
+                    head.setAttribute('aria-expanded', String(!isCollapsed));
+                    head.innerHTML = `<span class="preset-folder-title"><i class="fa-regular fa-folder" aria-hidden="true"></i><span></span></span><span class="preset-cat-count">${groupEntries.length} <span class="preset-folder-chevron">▾</span></span>`;
+                    head.querySelector('.preset-folder-title span').textContent = cat;
+                    head.addEventListener('click', () => {
+                        if (collapsedPresetFolders.has(cat)) collapsedPresetFolders.delete(cat);
+                        else collapsedPresetFolders.add(cat);
+                        folder.classList.toggle('collapsed');
+                        head.setAttribute('aria-expanded', String(!folder.classList.contains('collapsed')));
+                    });
+
+                    const chipsWrap = document.createElement('div');
+                    chipsWrap.className = 'preset-folder-chips';
+                    groupEntries.forEach(([key, preset]) => {
+                        chipsWrap.appendChild(createSavedPresetChip(key, preset));
+                    });
+
+                    folder.append(head, chipsWrap);
+                    savedPresetsListEl.appendChild(folder);
+                });
+        }
+
+        function updateActiveChipHighlight() {
+            if (!savedPresetsListEl) return;
+            Array.from(savedPresetsListEl.querySelectorAll('.saved-preset-chip')).forEach((chip) => {
+                const k = chip.dataset.key;
+                chip.classList.toggle(
+                    'active',
+                    Boolean(k && activeCustomPresetKey === k && presetSelect.value === `user:${k}`)
+                );
+            });
+        }
+
+        function captureCurrentOpticalPreset(label, category) {
+            const vars = {};
+            PRESET_OPTICAL_VARS.forEach((cssVar) => {
+                if (cssVar === '--lg-dome-curvature') {
+                    const inlineDome = document.documentElement.style.getPropertyValue('--lg-dome-curvature').trim();
+                    const ctrlVal = document.querySelector('#panel-surface .ctrl[data-css="--lg-dome-curvature"] input[type=range]')?.value;
+                    vars[cssVar] = inlineDome || ctrlVal || '2.5';
+                } else {
+                    vars[cssVar] = getVar(cssVar);
+                }
+            });
+            const surfaceBg = getComputedStyle(document.documentElement).getPropertyValue('--lg-surface-bg').trim() || 'rgba(255, 255, 255, 0.03)';
+            const surfaceBorder = getComputedStyle(document.documentElement).getPropertyValue('--lg-surface-border').trim() || 'rgba(255, 255, 255, 0.15)';
+            return {
+                label,
+                category: normalizePresetCategory(category),
+                vars,
+                surfaceBg,
+                surfaceBorder,
+                savedAt: Date.now(),
+            };
+        }
+
+        function saveCustomPreset() {
+            const rawName = (presetNameInput?.value || '').trim();
+            if (!rawName) {
+                presetNameInput?.focus();
+                showToast('Enter a preset name first');
+                return;
+            }
+            const category = normalizePresetCategory(presetCategoryInput?.value || '');
+            const key = rawName.toLowerCase().replace(/\s+/g, '-');
+            const isOverwrite = Object.prototype.hasOwnProperty.call(customPresets, key);
+            customPresets[key] = captureCurrentOpticalPreset(rawName, category);
+            if (!persistCustomPresetsToStorage(customPresets)) {
+                showToast('Could not save preset to storage');
+                return;
+            }
+            collapsedPresetFolders.delete(category);
+            activeCustomPresetKey = key;
+            renderCustomPresetsUI();
+            presetSelect.value = `user:${key}`;
+            updateActiveChipHighlight();
+            if (presetNameInput) presetNameInput.value = '';
+            showToast({
+                tone: 'success',
+                title: isOverwrite ? `Updated "${rawName}"` : `Saved "${rawName}"`,
+                badge: category,
+                detail: `Stored in ${category} folder`,
+            });
+            log(`${isOverwrite ? 'updated' : 'saved'} preset → ${rawName} [${category}]`, 'commit');
+        }
+
+        function deleteCustomPreset(key) {
+            const existing = customPresets[key];
+            if (!existing) return;
+            delete customPresets[key];
+            persistCustomPresetsToStorage(customPresets);
+            if (activeCustomPresetKey === key) {
+                activeCustomPresetKey = null;
+                if (presetSelect.value === `user:${key}`) {
+                    presetSelect.value = 'custom';
+                }
+            }
+            renderCustomPresetsUI();
+            showToast(`Deleted "${existing.label}"`);
+            log(`deleted preset → ${existing.label}`, 'warn');
+        }
+
+        function exportCustomPresetsJson() {
+            const count = Object.keys(customPresets).length;
+            if (count === 0) {
+                showToast({
+                    tone: 'warn',
+                    title: 'No Presets to Export',
+                    badge: '0 saved',
+                    detail: 'Save at least one custom optical preset first.',
+                });
+                return;
+            }
+            const payload = {
+                schema: 'liquidglass-optical-presets-v1',
+                exportedAt: new Date().toISOString(),
+                presets: customPresets,
+            };
+            const filename = 'liquidglass-optical-presets.json';
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast({
+                tone: 'success',
+                title: 'Optical Presets Exported',
+                badge: `${count} ${count === 1 ? 'preset' : 'presets'}`,
+                detail: `Saved ${count} custom ${count === 1 ? 'preset' : 'presets'} to ${filename}`,
+                duration: 3800,
+            });
+            log(`exported ${count} custom preset${count === 1 ? '' : 's'}`, 'commit');
+        }
+
+        function normalizeImportedPresetEntry(rawKey, entry) {
+            if (!entry || typeof entry !== 'object' || typeof entry.label !== 'string') return null;
+            const label = entry.label.trim().slice(0, 32);
+            if (!label || !entry.vars || typeof entry.vars !== 'object' || Array.isArray(entry.vars)) return null;
+
+            const cleanVars = {};
+            PRESET_OPTICAL_VARS.forEach((cssVar) => {
+                const rawVal = entry.vars[cssVar];
+                if (rawVal !== undefined && rawVal !== null && rawVal !== '') {
+                    const num = Number(rawVal);
+                    if (Number.isFinite(num)) {
+                        cleanVars[cssVar] = String(num);
+                    }
+                }
+            });
+            if (Object.keys(cleanVars).length === 0) return null;
+
+            const key = (typeof rawKey === 'string' && rawKey.trim()
+                ? rawKey.trim()
+                : label
+            ).toLowerCase().replace(/\s+/g, '-');
+
+            return {
+                key,
+                preset: {
+                    label,
+                    category: normalizePresetCategory(entry.category),
+                    vars: cleanVars,
+                    surfaceBg: typeof entry.surfaceBg === 'string' ? entry.surfaceBg : 'rgba(255, 255, 255, 0.03)',
+                    surfaceBorder: typeof entry.surfaceBorder === 'string' ? entry.surfaceBorder : 'rgba(255, 255, 255, 0.15)',
+                    savedAt: typeof entry.savedAt === 'number' ? entry.savedAt : Date.now(),
+                },
+            };
+        }
+
+        async function importCustomPresetsJson(file) {
+            if (!file) return;
+            try {
+                const text = await file.text();
+                const parsed = JSON.parse(text);
+                const source = (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.presets && typeof parsed.presets === 'object')
+                    ? parsed.presets
+                    : parsed;
+
+                let parsedCount = 0;
+                let addedCount = 0;
+                let updatedCount = 0;
+                let skippedCount = 0;
+                const pairs = Array.isArray(source)
+                    ? source.map((item) => [item?.label || '', item])
+                    : (source && typeof source === 'object' ? Object.entries(source) : []);
+
+                let firstImportedKey = null;
+                pairs.forEach(([k, v]) => {
+                    const normalized = normalizeImportedPresetEntry(k, v);
+                    if (normalized) {
+                        const existed = Object.prototype.hasOwnProperty.call(customPresets, normalized.key);
+                        customPresets[normalized.key] = normalized.preset;
+                        if (!firstImportedKey) firstImportedKey = normalized.key;
+                        parsedCount++;
+                        if (existed) updatedCount++;
+                        else addedCount++;
+                    } else {
+                        skippedCount++;
+                    }
+                });
+
+                if (parsedCount === 0) {
+                    showToast({
+                        tone: 'warn',
+                        title: 'No Presets Imported',
+                        badge: '0 parsed',
+                        detail: skippedCount > 0
+                            ? `${skippedCount} invalid ${skippedCount === 1 ? 'entry' : 'entries'} skipped in ${file.name}`
+                            : `No valid custom optical presets found in ${file.name}`,
+                        duration: 4000,
+                    });
+                    return;
+                }
+
+                persistCustomPresetsToStorage(customPresets);
+                if (presetSearchInput) presetSearchInput.value = '';
+                renderCustomPresetsUI();
+                if (parsedCount === 1 && firstImportedKey) {
+                    applyOpticalPreset(`user:${firstImportedKey}`);
+                }
+
+                const summaryParts = [];
+                if (addedCount > 0) summaryParts.push(`${addedCount} added`);
+                if (updatedCount > 0) summaryParts.push(`${updatedCount} updated`);
+                if (skippedCount > 0) summaryParts.push(`${skippedCount} skipped`);
+
+                showToast({
+                    tone: 'success',
+                    title: 'Optical Presets Imported',
+                    badge: `${parsedCount} parsed`,
+                    detail: `${parsedCount} custom ${parsedCount === 1 ? 'preset' : 'presets'} parsed (${summaryParts.join(', ')}) • ${file.name}`,
+                    duration: 4200,
+                });
+                log(`imported ${parsedCount} custom preset${parsedCount === 1 ? '' : 's'} (${summaryParts.join(', ')})`, 'commit');
+            } catch {
+                showToast({
+                    tone: 'error',
+                    title: 'Preset Import Failed',
+                    badge: 'Invalid JSON',
+                    detail: `Could not parse "${file.name}" as a valid JSON preset file.`,
+                    duration: 4000,
+                });
+            }
+        }
+
         function applyOpticalPreset(key) {
-            const preset = OPTICAL_PRESETS[key];
+            const isCustom = typeof key === 'string' && key.startsWith('user:');
+            const customKey = isCustom ? key.slice(5) : null;
+            const preset = isCustom ? customPresets[customKey] : OPTICAL_PRESETS[key];
             if (!preset) return;
 
-            Object.entries(preset.vars).forEach(([cssVar, val]) => {
-                setVar(cssVar, val);
+            if (!isCustom || preset.vars?.['--lg-dome-curvature'] === undefined) {
+                document.documentElement.style.removeProperty('--lg-dome-curvature');
+                const domeCtrl = document.querySelector('#panel-surface .ctrl[data-css="--lg-dome-curvature"]');
+                if (domeCtrl) syncCtrlUI(domeCtrl, 2.5, false);
+            }
+
+            Object.entries(preset.vars || {}).forEach(([cssVar, val]) => {
+                setVar(cssVar, String(val));
                 const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
                 if (ctrl) {
                     syncCtrlUI(ctrl, parseFloat(val), true);
                 }
             });
 
-            setVar('--lg-surface-bg', preset.surfaceBg);
-            setVar('--lg-surface-border', preset.surfaceBorder);
+            if (preset.surfaceBg) setVar('--lg-surface-bg', preset.surfaceBg);
+            if (preset.surfaceBorder) setVar('--lg-surface-border', preset.surfaceBorder);
+            activeCustomPresetKey = isCustom ? customKey : null;
             presetSelect.value = key;
-            initSurfaces();
+            updateActiveChipHighlight();
+            LiquidGlass.refreshLive();
             log(`preset → ${preset.label}`, 'commit');
         }
+
+        renderCustomPresetsUI();
 
         presetSelect.addEventListener('change', (e) => {
             applyOpticalPreset(e.target.value);
         });
 
-        // Generic range slider wiring for CSS var controls (surface panel)
+        savePresetBtn?.addEventListener('click', saveCustomPreset);
+        presetNameInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                saveCustomPreset();
+            }
+        });
+        presetCategoryInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                saveCustomPreset();
+            }
+        });
+        presetSearchInput?.addEventListener('input', renderCustomPresetsUI);
+        clearPresetSearchBtn?.addEventListener('click', () => {
+            if (!presetSearchInput) return;
+            presetSearchInput.value = '';
+            renderCustomPresetsUI();
+            presetSearchInput.focus();
+        });
+        exportPresetsBtn?.addEventListener('click', exportCustomPresetsJson);
+        importPresetsBtn?.addEventListener('click', () => {
+            importPresetsFileInput?.click();
+        });
+        importPresetsFileInput?.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            await importCustomPresetsJson(file);
+            e.target.value = '';
+        });
+
+        // Dynamic CSS vars update instantaneously in place; baked SDF vars debounce cleanly
+        const LIVE_SURFACE_VARS = new Set([
+            '--lg-refraction-scale',
+            '--lg-aberration',
+            '--lg-specular-alpha',
+            '--lg-blur',
+            '--lg-saturation',
+            '--lg-brightness',
+            '--lg-max-tilt',
+            '--lg-magnetic-pull',
+        ]);
+
         document.querySelectorAll('#panel-surface .ctrl[data-css]').forEach(ctrl => {
             const cssVar = ctrl.dataset.css;
             const input = ctrl.querySelector('input[type=range]');
 
             input.addEventListener('input', () => {
+                if (!tiltEnabled && (cssVar === '--lg-max-tilt' || cssVar === '--lg-magnetic-pull')) {
+                    return;
+                }
                 setVar(cssVar, input.value);
                 presetSelect.value = 'custom';
-                debounce('surface', initSurfaces, 400);
+                updateActiveChipHighlight();
+                if (LIVE_SURFACE_VARS.has(cssVar)) {
+                    LiquidGlass.refreshLive();
+                } else {
+                    debounce('surface', () => LiquidGlass.refreshLive(), 180);
+                }
             });
+        });
+
+        // Interactive Shape & Size Morph Bar
+        const SURFACE_SIZE_PRESETS = {
+            default: {
+                rect: ['360px', '100px'],
+                circle: ['220px', '220px'],
+                square: ['220px', '220px'],
+            },
+            compact: {
+                rect: ['230px', '72px'],
+                circle: ['150px', '150px'],
+                square: ['160px', '160px'],
+            },
+            wide: {
+                rect: ['430px', '84px'],
+                circle: ['195px', '195px'],
+                square: ['290px', '145px'],
+            },
+            tall: {
+                rect: ['220px', '140px'],
+                circle: ['190px', '190px'],
+                square: ['175px', '250px'],
+            },
+        };
+
+        document.getElementById('surface-morph-bar').querySelectorAll('.morph-btn[data-size]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('surface-morph-bar').querySelectorAll('.morph-btn[data-size]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const preset = SURFACE_SIZE_PRESETS[btn.dataset.size];
+                if (!preset) return;
+                const applySize = (id, dims) => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    el.style.width = dims[0];
+                    el.style.height = dims[1];
+                };
+                applySize('card-rect', preset.rect);
+                applySize('card-circle', preset.circle);
+                applySize('card-square', preset.square);
+                log(`geometry → ${btn.dataset.size}`, 'commit');
+            });
+        });
+
+        document.getElementById('btn-cycle-shapes').addEventListener('click', () => {
+            shapeOffset = (shapeOffset + 1) % SHAPE_CYCLE.length;
+            initSurfaces();
+            log('cycled surface shapes', 'commit');
+        });
+
+        // Effect on/off toggles
+        document.getElementById('toggle-tilt').addEventListener('click', function () {
+            this.classList.toggle('on');
+            tiltEnabled = this.classList.contains('on');
+            const tiltOptsEl = document.getElementById('tilt-options');
+            if (tiltOptsEl) {
+                tiltOptsEl.style.opacity = tiltEnabled ? '1' : '0.42';
+                tiltOptsEl.style.pointerEvents = tiltEnabled ? '' : 'none';
+            }
+            if (tiltEnabled) {
+                const maxTiltVal = document.querySelector('#panel-surface .ctrl[data-css="--lg-max-tilt"] input[type=range]')?.value ?? '8';
+                const pullVal = document.querySelector('#panel-surface .ctrl[data-css="--lg-magnetic-pull"] input[type=range]')?.value ?? '5';
+                setVar('--lg-max-tilt', maxTiltVal);
+                setVar('--lg-magnetic-pull', pullVal);
+            } else {
+                setVar('--lg-max-tilt', '0');
+                setVar('--lg-magnetic-pull', '0');
+            }
+            LiquidGlass.refreshLive();
+            log(`hover tilt & pull → ${tiltEnabled ? 'ON' : 'OFF'}`, 'commit');
+        });
+
+        document.getElementById('toggle-ripple').addEventListener('click', function () {
+            this.classList.toggle('on');
+            rippleEnabled = this.classList.contains('on');
+            const rippleOptsEl = document.getElementById('ripple-options');
+            if (rippleOptsEl) {
+                rippleOptsEl.style.opacity = rippleEnabled ? '1' : '0.42';
+                rippleOptsEl.style.pointerEvents = rippleEnabled ? '' : 'none';
+            }
+            log(`ripple effect → ${rippleEnabled ? 'ON' : 'OFF'}`, 'commit');
+        });
+
+        document.getElementById('toggle-shatter').addEventListener('click', function () {
+            this.classList.toggle('on');
+            shatterEnabled = this.classList.contains('on');
+            log(`shatter effect → ${shatterEnabled ? 'ON' : 'OFF'}`, 'commit');
         });
 
         // Ripple controls (not CSS vars)
@@ -2153,7 +4280,8 @@
         document.getElementById('toggle-orb').addEventListener('click', function () {
             this.classList.toggle('on');
             orbEnabled = this.classList.contains('on');
-            debounce('surface', initSurfaces, 400);
+            initSurfaces();
+            log(`orb → ${orbEnabled ? 'ON' : 'OFF'}`, 'commit');
         });
 
         // Reset optics
@@ -2172,36 +4300,89 @@
                 syncCtrlUI(ctrl, parseFloat(def), true);
             });
             presetSelect.value = 'custom';
-            debounce('surface', initSurfaces, 200);
+            updateActiveChipHighlight();
+            LiquidGlass.refreshLive();
         });
 
         // ── Slider controls ──────────────────────────────────────────
-        function wireSliderRange(id, key) {
+        function syncSliderValueBounds() {
+            const valCtrl = document.getElementById('sl-value');
+            if (!valCtrl) return;
+            const lo = Math.min(sliderOpts.min, sliderOpts.max);
+            const hi = Math.max(sliderOpts.min, sliderOpts.max);
+            const range = valCtrl.querySelector('input[type=range]');
+            const num = valCtrl.querySelector('.ctrl-num');
+            valCtrl.dataset.min = String(lo);
+            valCtrl.dataset.max = String(hi);
+            if (range) {
+                range.min = String(lo);
+                range.max = String(hi);
+            }
+            if (num) {
+                num.min = String(lo);
+                num.max = String(hi);
+            }
+            const clamped = Math.max(lo, Math.min(hi, sliderOpts.value));
+            sliderOpts.value = clamped;
+            syncCtrlUI(valCtrl, clamped, false);
+        }
+
+        function wireSliderRange(id, key, live = false) {
             const ctrl = document.getElementById(id);
             if (!ctrl) return;
             const input = ctrl.querySelector('input[type=range]');
             input.addEventListener('input', () => {
-                sliderOpts[key] = parseFloat(input.value);
-                debounce('slider', initSlider, 350);
+                const val = parseFloat(input.value);
+                sliderOpts[key] = val;
+                if (key === 'min' || key === 'max') {
+                    syncSliderValueBounds();
+                }
+                if (live && sliderInstance) {
+                    if (key === 'value') {
+                        sliderInstance.setValue(val);
+                    } else if (key === 'min' || key === 'max') {
+                        sliderInstance.updateOptions({
+                            min: Math.min(sliderOpts.min, sliderOpts.max),
+                            max: Math.max(sliderOpts.min, sliderOpts.max),
+                            value: sliderOpts.value,
+                        });
+                    } else {
+                        sliderInstance.updateOptions({ [key]: val });
+                    }
+                } else {
+                    debounce('slider', initSlider, 350);
+                }
             });
         }
+        wireSliderRange('sl-value', 'value', true);
+        wireSliderRange('sl-min', 'min', true);
+        wireSliderRange('sl-max', 'max', true);
+        wireSliderRange('sl-step', 'step', true);
         wireSliderRange('sl-trackWidth', 'trackWidth');
         wireSliderRange('sl-trackHeight', 'trackHeight');
         wireSliderRange('sl-thumbWidth', 'thumbWidth');
         wireSliderRange('sl-thumbHeight', 'thumbHeight');
         wireSliderRange('sl-thumbRadius', 'thumbRadius');
-        wireSliderRange('sl-labelDecimals', 'labelDecimals');
+        wireSliderRange('sl-pressScale', 'pressScale', true);
+        wireSliderRange('sl-labelDecimals', 'labelDecimals', true);
         wireSliderRange('sl-refractiveIndex', 'refractiveIndex');
         wireSliderRange('sl-glassThickness', 'glassThickness');
         wireSliderRange('sl-bezelWidth', 'bezelWidth');
+        wireSliderRange('sl-refractionScale', 'refractionScale', true);
+        wireSliderRange('sl-specularAlpha', 'specularAlpha', true);
 
         document.getElementById('sl-trackFill').addEventListener('input', function () {
             sliderOpts.trackFill = `linear-gradient(90deg,${this.value},${this.value}cc)`;
-            debounce('slider', initSlider, 350);
+            sliderInstance?.updateOptions({ trackFill: sliderOpts.trackFill });
         });
         document.getElementById('sl-labelColor').addEventListener('input', function () {
             sliderOpts.labelColor = hexToRgba(this.value, 0.9);
-            debounce('slider', initSlider, 350);
+            sliderInstance?.updateOptions({ labelColor: sliderOpts.labelColor });
+        });
+        document.getElementById('sl-showTicks').addEventListener('click', function () {
+            this.classList.toggle('on');
+            sliderOpts.showTicks = this.classList.contains('on');
+            sliderInstance?.updateOptions({ showTicks: sliderOpts.showTicks });
         });
 
         // Label position segmented buttons
@@ -2210,7 +4391,7 @@
                 document.getElementById('sl-labelPos').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 sliderOpts.labelPosition = btn.dataset.val || undefined;
-                debounce('slider', initSlider, 200);
+                sliderInstance?.updateOptions({ labelPosition: sliderOpts.labelPosition });
             });
         });
 
@@ -2218,17 +4399,22 @@
         document.getElementById('sl-labelSticky').addEventListener('click', function () {
             this.classList.toggle('on');
             sliderOpts.labelSticky = this.classList.contains('on');
-            debounce('slider', initSlider, 200);
+            sliderInstance?.updateOptions({ labelSticky: sliderOpts.labelSticky });
         });
 
         // ── Switch controls ──────────────────────────────────────────
-        function wireSwitchRange(id, key) {
+        function wireSwitchRange(id, key, live = false) {
             const ctrl = document.getElementById(id);
             if (!ctrl) return;
             const input = ctrl.querySelector('input[type=range]');
             input.addEventListener('input', () => {
-                switchOpts[key] = parseFloat(input.value);
-                debounce('switch', initSwitch, 350);
+                const val = parseFloat(input.value);
+                switchOpts[key] = val;
+                if (live && switchInstance) {
+                    switchInstance.updateOptions({ [key]: val });
+                } else {
+                    debounce('switch', initSwitch, 350);
+                }
             });
         }
         wireSwitchRange('sw-trackWidth', 'trackWidth');
@@ -2239,24 +4425,228 @@
         wireSwitchRange('sw-refractiveIndex', 'refractiveIndex');
         wireSwitchRange('sw-glassThickness', 'glassThickness');
         wireSwitchRange('sw-bezelWidth', 'bezelWidth');
+        wireSwitchRange('sw-iconSize', 'iconSize', true);
+        wireSwitchRange('sw-refractionScale', 'refractionScale', true);
+        wireSwitchRange('sw-specularAlpha', 'specularAlpha', true);
 
         document.getElementById('sw-iconOff').addEventListener('input', function () {
             switchOpts.iconOff = this.value;
-            debounce('switch', initSwitch, 500);
+            switchInstance?.updateOptions({ iconOff: this.value });
         });
         document.getElementById('sw-iconOn').addEventListener('input', function () {
             switchOpts.iconOn = this.value;
-            debounce('switch', initSwitch, 500);
+            switchInstance?.updateOptions({ iconOn: this.value });
+        });
+        document.getElementById('sw-trackLabelOff').addEventListener('input', function () {
+            switchOpts.trackLabelOff = this.value;
+            switchInstance?.updateOptions({ trackLabelOff: this.value });
+        });
+        document.getElementById('sw-trackLabelOn').addEventListener('input', function () {
+            switchOpts.trackLabelOn = this.value;
+            switchInstance?.updateOptions({ trackLabelOn: this.value });
         });
         document.getElementById('sw-iconColorOff').addEventListener('input', function () {
             switchOpts.iconColorOff = this.value;
-            debounce('switch', initSwitch, 300);
+            switchInstance?.updateOptions({ iconColorOff: this.value });
         });
         document.getElementById('sw-iconColorOn').addEventListener('input', function () {
             switchOpts.iconColorOn = this.value;
-            debounce('switch', initSwitch, 300);
+            switchInstance?.updateOptions({ iconColorOn: this.value });
         });
-        document.getElementById('sw-colorOn').addEventListener('input', () => debounce('switch', initSwitch, 300));
+        document.getElementById('sw-colorOn').addEventListener('input', function () {
+            const rgba = [...hexToRgbArr(this.value), 0.5];
+            switchOpts.colorOn = rgba;
+            switchInstance?.updateOptions({ colorOn: rgba });
+        });
+        document.getElementById('sw-checked').addEventListener('click', function () {
+            this.classList.toggle('on');
+            const next = this.classList.contains('on');
+            switchOpts.checked = next;
+            switchInstance?.setChecked(next);
+            log(`switch → ${next ? 'ON' : 'OFF'}`, 'commit');
+        });
+
+        // ── Segmented controls ───────────────────────────────────────
+        function wireComponentRange(id, opts, getInstance, rebuildFn, debounceKey, key, live = false) {
+            const ctrl = document.getElementById(id);
+            if (!ctrl) return;
+            const input = ctrl.querySelector('input[type=range]');
+            input?.addEventListener('input', () => {
+                const val = parseFloat(input.value);
+                opts[key] = val;
+                const inst = getInstance();
+                if (live && inst) {
+                    inst.updateOptions({ [key]: val });
+                } else {
+                    debounce(debounceKey, rebuildFn, 280);
+                }
+            });
+        }
+
+        wireComponentRange('seg-height', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'height', true);
+        wireComponentRange('seg-padding', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'padding', true);
+        wireComponentRange('seg-gap', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'gap', true);
+        wireComponentRange('seg-thumbStretch', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'thumbStretch', true);
+        wireComponentRange('seg-refractiveIndex', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'refractiveIndex', true);
+        wireComponentRange('seg-glassThickness', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'glassThickness', true);
+        wireComponentRange('seg-bezelWidth', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'bezelWidth', true);
+        wireComponentRange('seg-refractionScale', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'refractionScale', true);
+        wireComponentRange('seg-specularAlpha', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'specularAlpha', true);
+        wireComponentRange('seg-aberration', segmentedOpts, () => segmentedInstance, initSegmented, 'segmented', 'aberration', true);
+
+        document.getElementById('seg-accentColor')?.addEventListener('input', function () {
+            segmentedOpts.accentColor = this.value;
+            segmentedInstance?.updateOptions({ accentColor: this.value });
+        });
+        document.getElementById('seg-itemSet')?.querySelectorAll('.seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('seg-itemSet').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const items = SEGMENTED_PRESET_ITEMS[btn.dataset.val] || SEGMENTED_PRESET_ITEMS['3'];
+                segmentedOpts.items = items;
+                segmentedOpts.value = items[0].id;
+                segmentedInstance?.updateOptions({ items, value: items[0].id });
+            });
+        });
+
+        // ── Dock controls ────────────────────────────────────────────
+        wireComponentRange('dk-itemSize', dockOpts, () => dockInstance, initDock, 'dock', 'itemSize', true);
+        wireComponentRange('dk-gap', dockOpts, () => dockInstance, initDock, 'dock', 'gap', true);
+        wireComponentRange('dk-magnification', dockOpts, () => dockInstance, initDock, 'dock', 'magnification', true);
+        wireComponentRange('dk-magnifyRadius', dockOpts, () => dockInstance, initDock, 'dock', 'magnifyRadius', true);
+        wireComponentRange('dk-refractiveIndex', dockOpts, () => dockInstance, initDock, 'dock', 'refractiveIndex', true);
+        wireComponentRange('dk-glassThickness', dockOpts, () => dockInstance, initDock, 'dock', 'glassThickness', true);
+        wireComponentRange('dk-bezelWidth', dockOpts, () => dockInstance, initDock, 'dock', 'bezelWidth', true);
+        wireComponentRange('dk-refractionScale', dockOpts, () => dockInstance, initDock, 'dock', 'refractionScale', true);
+        wireComponentRange('dk-specularAlpha', dockOpts, () => dockInstance, initDock, 'dock', 'specularAlpha', true);
+        wireComponentRange('dk-aberration', dockOpts, () => dockInstance, initDock, 'dock', 'aberration', true);
+
+        document.getElementById('dk-magneticSnap')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            dockOpts.magneticSnap = this.classList.contains('on');
+            dockInstance?.updateOptions({ magneticSnap: dockOpts.magneticSnap });
+        });
+        document.getElementById('dk-showLabels')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            dockOpts.showLabels = this.classList.contains('on');
+            dockInstance?.updateOptions({ showLabels: dockOpts.showLabels });
+        });
+        document.getElementById('dk-accentColor')?.addEventListener('input', function () {
+            dockOpts.accentColor = this.value;
+            dockInstance?.updateOptions({ accentColor: this.value });
+        });
+
+        // ── Menu controls ────────────────────────────────────────────
+        wireComponentRange('mn-triggerWidth', menuOpts, () => menuInstance, initMenu, 'menu', 'triggerWidth', true);
+        wireComponentRange('mn-menuWidth', menuOpts, () => menuInstance, initMenu, 'menu', 'menuWidth', true);
+        wireComponentRange('mn-menuRadius', menuOpts, () => menuInstance, initMenu, 'menu', 'menuRadius', true);
+        wireComponentRange('mn-staggerMs', menuOpts, () => menuInstance, initMenu, 'menu', 'staggerMs', true);
+        wireComponentRange('mn-refractiveIndex', menuOpts, () => menuInstance, initMenu, 'menu', 'refractiveIndex', true);
+        wireComponentRange('mn-glassThickness', menuOpts, () => menuInstance, initMenu, 'menu', 'glassThickness', true);
+        wireComponentRange('mn-bezelWidth', menuOpts, () => menuInstance, initMenu, 'menu', 'bezelWidth', true);
+        wireComponentRange('mn-refractionScale', menuOpts, () => menuInstance, initMenu, 'menu', 'refractionScale', true);
+        wireComponentRange('mn-specularAlpha', menuOpts, () => menuInstance, initMenu, 'menu', 'specularAlpha', true);
+        wireComponentRange('mn-aberration', menuOpts, () => menuInstance, initMenu, 'menu', 'aberration', true);
+
+        document.getElementById('mn-open')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            const next = this.classList.contains('on');
+            menuOpts.open = next;
+            if (next) menuInstance?.open();
+            else menuInstance?.close();
+        });
+        document.getElementById('mn-triggerLabel')?.addEventListener('input', function () {
+            menuOpts.triggerLabel = this.value || 'Actions';
+            menuInstance?.updateOptions({ triggerLabel: menuOpts.triggerLabel });
+        });
+        document.getElementById('mn-align')?.querySelectorAll('.seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('mn-align').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                menuOpts.align = btn.dataset.val;
+                menuInstance?.updateOptions({ align: menuOpts.align });
+            });
+        });
+        document.getElementById('mn-accentColor')?.addEventListener('input', function () {
+            menuOpts.accentColor = this.value;
+            menuInstance?.updateOptions({ accentColor: this.value });
+        });
+
+        // ── Input controls ───────────────────────────────────────────
+        wireComponentRange('in-width', inputOpts, () => inputInstance, initInput, 'input', 'width', true);
+        wireComponentRange('in-height', inputOpts, () => inputInstance, initInput, 'input', 'height', true);
+        wireComponentRange('in-focusScale', inputOpts, () => inputInstance, initInput, 'input', 'focusScale', true);
+        wireComponentRange('in-focusSpecularBoost', inputOpts, () => inputInstance, initInput, 'input', 'focusSpecularBoost', true);
+        wireComponentRange('in-refractiveIndex', inputOpts, () => inputInstance, initInput, 'input', 'refractiveIndex', true);
+        wireComponentRange('in-glassThickness', inputOpts, () => inputInstance, initInput, 'input', 'glassThickness', true);
+        wireComponentRange('in-bezelWidth', inputOpts, () => inputInstance, initInput, 'input', 'bezelWidth', true);
+        wireComponentRange('in-refractionScale', inputOpts, () => inputInstance, initInput, 'input', 'refractionScale', true);
+        wireComponentRange('in-specularAlpha', inputOpts, () => inputInstance, initInput, 'input', 'specularAlpha', true);
+        wireComponentRange('in-aberration', inputOpts, () => inputInstance, initInput, 'input', 'aberration', true);
+
+        document.getElementById('in-placeholder')?.addEventListener('input', function () {
+            inputOpts.placeholder = this.value;
+            inputInstance?.updateOptions({ placeholder: this.value });
+        });
+        document.getElementById('in-shortcutHint')?.addEventListener('input', function () {
+            inputOpts.shortcutHint = this.value;
+            inputInstance?.updateOptions({ shortcutHint: this.value });
+        });
+        document.getElementById('in-clearable')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            inputOpts.clearable = this.classList.contains('on');
+            inputInstance?.updateOptions({ clearable: inputOpts.clearable });
+        });
+        document.getElementById('in-disabled')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            inputOpts.disabled = this.classList.contains('on');
+            inputInstance?.updateOptions({ disabled: inputOpts.disabled });
+        });
+        document.getElementById('in-accentColor')?.addEventListener('input', function () {
+            inputOpts.accentColor = this.value;
+            inputInstance?.updateOptions({ accentColor: this.value });
+        });
+
+        // ── Knob controls ────────────────────────────────────────────
+        wireComponentRange('kn-value', knobOpts, () => knobInstance, initKnob, 'knob', 'value', true);
+        wireComponentRange('kn-size', knobOpts, () => knobInstance, initKnob, 'knob', 'size', true);
+        wireComponentRange('kn-tickCount', knobOpts, () => knobInstance, initKnob, 'knob', 'tickCount', true);
+        wireComponentRange('kn-refractiveIndex', knobOpts, () => knobInstance, initKnob, 'knob', 'refractiveIndex', true);
+        wireComponentRange('kn-glassThickness', knobOpts, () => knobInstance, initKnob, 'knob', 'glassThickness', true);
+        wireComponentRange('kn-bezelWidth', knobOpts, () => knobInstance, initKnob, 'knob', 'bezelWidth', true);
+        wireComponentRange('kn-refractionScale', knobOpts, () => knobInstance, initKnob, 'knob', 'refractionScale', true);
+        wireComponentRange('kn-specularAlpha', knobOpts, () => knobInstance, initKnob, 'knob', 'specularAlpha', true);
+        wireComponentRange('kn-aberration', knobOpts, () => knobInstance, initKnob, 'knob', 'aberration', true);
+
+        document.getElementById('kn-label')?.addEventListener('input', function () {
+            knobOpts.label = this.value;
+            knobInstance?.updateOptions({ label: this.value });
+        });
+        document.getElementById('kn-unit')?.addEventListener('input', function () {
+            knobOpts.unit = this.value;
+            knobInstance?.updateOptions({ unit: this.value });
+        });
+        document.getElementById('kn-showTicks')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            knobOpts.showTicks = this.classList.contains('on');
+            knobInstance?.updateOptions({ showTicks: knobOpts.showTicks });
+        });
+        document.getElementById('kn-showValue')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            knobOpts.showValue = this.classList.contains('on');
+            knobInstance?.updateOptions({ showValue: knobOpts.showValue });
+        });
+        document.getElementById('kn-accentColor')?.addEventListener('input', function () {
+            knobOpts.accentColor = this.value;
+            knobInstance?.updateOptions({ accentColor: this.value });
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && activeTab === 'input') {
+                e.preventDefault();
+                inputInstance?.focus();
+            }
+        });
 
         // ═══════════════════════════════════════════════════════════════
         // TAB NAVIGATION
@@ -2298,6 +4688,18 @@
 
         function buildCode() {
             if (activeTab === 'surface') {
+                const domeVal = document.documentElement.style.getPropertyValue('--lg-dome-curvature').trim();
+                const clickSnippet = (rippleEnabled || shatterEnabled)
+                    ? `\ndocument.querySelectorAll('.my-glass-card').forEach(el => {\n  el.addEventListener('click', e => {${
+                        rippleEnabled
+                            ? `\n    LiquidGlass.addRipple(el, e, { color: '${hexToRgba(rippleOpts.color, 0.7)}', sizeMultiplier: ${rippleOpts.sizeMultiplier}, durationMs: ${rippleOpts.durationMs} });`
+                            : ''
+                    }${
+                        shatterEnabled
+                            ? `\n    LiquidGlass.addShatter(el, e, { edgeShimmer: true, hideOrigin: false });`
+                            : ''
+                    }\n  });\n});`
+                    : '';
                 return `const shared = {
   backdrop: {
     blur:       ${getVar('--lg-blur')},
@@ -2308,31 +4710,42 @@
   glassThickness:  ${getVar('--lg-glass-thickness')},
   bezelWidth:      ${getVar('--lg-bezel-width')},
   refractionScale: ${getVar('--lg-refraction-scale')},
-  maxTilt:         ${getVar('--lg-max-tilt')},
+  specularAlpha:   ${getVar('--lg-specular-alpha')},${domeVal ? `\n  domeCurvature:   ${domeVal},` : ''}
+  cornerSmoothing: ${getVar('--lg-corner-smoothing')},
+  maxTilt:         ${tiltEnabled ? getVar('--lg-max-tilt') : 0},
   aberration:      ${getVar('--lg-aberration')},
-  magneticPull:    ${getVar('--lg-magnetic-pull')},
+  magneticPull:    ${tiltEnabled ? getVar('--lg-magnetic-pull') : 0},
   enableOrb:       ${orbEnabled},
 };
 
 LiquidGlass.initPill('.my-glass-card', shared);
 LiquidGlass.initCircle('.my-glass-card--circle', shared);
-LiquidGlass.initCard('.my-glass-card--square', shared);`;
+LiquidGlass.initCard('.my-glass-card--square', shared);${clickSnippet}`;
             }
             if (activeTab === 'slider') {
                 const pos = sliderOpts.labelPosition;
                 return `LiquidGlass.createSlider('#container', {
+  min:             ${Math.min(sliderOpts.min, sliderOpts.max)},
+  max:             ${Math.max(sliderOpts.min, sliderOpts.max)},
+  step:            ${sliderOpts.step},
+  value:           ${Number(sliderOpts.value.toFixed(sliderOpts.labelDecimals))},
   trackWidth:      ${sliderOpts.trackWidth},
   trackHeight:     ${sliderOpts.trackHeight},
+  trackFill:       '${sliderOpts.trackFill}',
+  showTicks:       ${sliderOpts.showTicks},
   thumbWidth:      ${sliderOpts.thumbWidth},
   thumbHeight:     ${sliderOpts.thumbHeight},
   thumbRadius:     ${sliderOpts.thumbRadius},
-  labelPosition:   '${pos || ''}',
+  pressScale:      ${sliderOpts.pressScale},
+  labelPosition:   ${pos ? `'${pos}'` : 'undefined'},
   labelSticky:     ${sliderOpts.labelSticky},
   labelDecimals:   ${sliderOpts.labelDecimals},
+  labelColor:      '${sliderOpts.labelColor}',
   refractiveIndex: ${sliderOpts.refractiveIndex},
   glassThickness:  ${sliderOpts.glassThickness},
   bezelWidth:      ${sliderOpts.bezelWidth},
-  value:           ${sliderOpts.value},
+  refractionScale: ${sliderOpts.refractionScale},
+  specularAlpha:   ${sliderOpts.specularAlpha},
   onChange:  v => console.log('live:', v),
   onCommit:  v => console.log('committed:', v),
 });`;
@@ -2340,23 +4753,128 @@ LiquidGlass.initCard('.my-glass-card--square', shared);`;
             if (activeTab === 'switch') {
                 const hex = document.getElementById('sw-colorOn').value;
                 const rgb = hexToRgbArr(hex);
-                const lbl = document.getElementById('sw-label')?.value?.trim() ?? '';
                 return `LiquidGlass.createSwitch('#toggle', {
-  trackWidth:    ${switchOpts.trackWidth},
-  trackHeight:   ${switchOpts.trackHeight},
-  thumbWidth:    ${switchOpts.thumbWidth},
-  thumbHeight:   ${switchOpts.thumbHeight},
-  thumbRadius:   ${switchOpts.thumbRadius},
-  colorOn:       [${rgb.join(', ')}],
-  checked:       ${switchOpts.checked},${lbl ? `\n  label:         '${lbl}',` : ''}
-    iconOff:       ${switchOpts.iconOff},
-    iconOn:        ${switchOpts.iconOn},
-    iconColorOff:   '${switchOpts.iconColorOff}',
-    iconColorOn:    '${switchOpts.iconColorOn}',
+  trackWidth:      ${switchOpts.trackWidth},
+  trackHeight:     ${switchOpts.trackHeight},
+  thumbWidth:      ${switchOpts.thumbWidth},
+  thumbHeight:     ${switchOpts.thumbHeight},
+  thumbRadius:     ${switchOpts.thumbRadius},
+  colorOn:         [${rgb.join(', ')}, 0.5],
+  checked:         ${switchOpts.checked},
+  trackLabelOff:   ${JSON.stringify(switchOpts.trackLabelOff || '')},
+  trackLabelOn:    ${JSON.stringify(switchOpts.trackLabelOn || '')},
+  iconOff:         ${JSON.stringify(switchOpts.iconOff || '')},
+  iconOn:          ${JSON.stringify(switchOpts.iconOn || '')},
+  iconSize:        ${switchOpts.iconSize},
+  iconColorOff:    '${switchOpts.iconColorOff}',
+  iconColorOn:     '${switchOpts.iconColorOn}',
   refractiveIndex: ${switchOpts.refractiveIndex},
   glassThickness:  ${switchOpts.glassThickness},
   bezelWidth:      ${switchOpts.bezelWidth},
+  refractionScale: ${switchOpts.refractionScale},
+  specularAlpha:   ${switchOpts.specularAlpha},
   onChange: v => console.log('switch:', v ? 'ON' : 'OFF'),
+});`;
+            }
+            if (activeTab === 'segmented') {
+                return `LiquidGlass.createSegmented('#segmented', {
+  items:           ${JSON.stringify(segmentedOpts.items)},
+  value:           '${segmentedOpts.value}',
+  height:          ${segmentedOpts.height},
+  padding:         ${segmentedOpts.padding},
+  gap:             ${segmentedOpts.gap},
+  thumbStretch:    ${segmentedOpts.thumbStretch},
+  accentColor:     '${segmentedOpts.accentColor}',
+  refractiveIndex: ${segmentedOpts.refractiveIndex},
+  glassThickness:  ${segmentedOpts.glassThickness},
+  bezelWidth:      ${segmentedOpts.bezelWidth},
+  refractionScale: ${segmentedOpts.refractionScale},
+  specularAlpha:   ${segmentedOpts.specularAlpha},
+  aberration:      ${segmentedOpts.aberration},
+  onChange: (value, index) => console.log('segmented:', value, index),
+});`;
+            }
+            if (activeTab === 'dock') {
+                return `LiquidGlass.createDock('#dock', {
+  items:           ${JSON.stringify(dockOpts.items)},
+  activeId:        '${dockOpts.activeId}',
+  itemSize:        ${dockOpts.itemSize},
+  gap:             ${dockOpts.gap},
+  magnification:   ${dockOpts.magnification},
+  magnifyRadius:   ${dockOpts.magnifyRadius},
+  magneticSnap:    ${dockOpts.magneticSnap},
+  showLabels:      ${dockOpts.showLabels},
+  accentColor:     '${dockOpts.accentColor}',
+  refractiveIndex: ${dockOpts.refractiveIndex},
+  glassThickness:  ${dockOpts.glassThickness},
+  bezelWidth:      ${dockOpts.bezelWidth},
+  refractionScale: ${dockOpts.refractionScale},
+  specularAlpha:   ${dockOpts.specularAlpha},
+  aberration:      ${dockOpts.aberration},
+  onSelect: (id) => console.log('dock:', id),
+});`;
+            }
+            if (activeTab === 'menu') {
+                return `LiquidGlass.createMenu('#menu', {
+  triggerLabel:    ${JSON.stringify(menuOpts.triggerLabel)},
+  items:           ${JSON.stringify(menuOpts.items)},
+  triggerWidth:    ${menuOpts.triggerWidth},
+  menuWidth:       ${menuOpts.menuWidth},
+  menuRadius:      ${menuOpts.menuRadius},
+  staggerMs:       ${menuOpts.staggerMs},
+  align:           '${menuOpts.align}',
+  accentColor:     '${menuOpts.accentColor}',
+  refractiveIndex: ${menuOpts.refractiveIndex},
+  glassThickness:  ${menuOpts.glassThickness},
+  bezelWidth:      ${menuOpts.bezelWidth},
+  refractionScale: ${menuOpts.refractionScale},
+  specularAlpha:   ${menuOpts.specularAlpha},
+  aberration:      ${menuOpts.aberration},
+  onSelect: (item) => console.log('menu:', item.id),
+});`;
+            }
+            if (activeTab === 'input') {
+                return `LiquidGlass.createInput('#search-pill', {
+  placeholder:        ${JSON.stringify(inputOpts.placeholder)},
+  width:              ${inputOpts.width},
+  height:             ${inputOpts.height},
+  focusScale:         ${inputOpts.focusScale},
+  focusSpecularBoost: ${inputOpts.focusSpecularBoost},
+  shortcutHint:       ${JSON.stringify(inputOpts.shortcutHint)},
+  clearable:          ${inputOpts.clearable},
+  disabled:           ${inputOpts.disabled},
+  accentColor:        '${inputOpts.accentColor}',
+  refractiveIndex:    ${inputOpts.refractiveIndex},
+  glassThickness:     ${inputOpts.glassThickness},
+  bezelWidth:         ${inputOpts.bezelWidth},
+  refractionScale:    ${inputOpts.refractionScale},
+  specularAlpha:      ${inputOpts.specularAlpha},
+  aberration:         ${inputOpts.aberration},
+  onInput: (val) => console.log('query:', val),
+  onSubmit: (val) => console.log('submit:', val),
+});`;
+            }
+            if (activeTab === 'knob') {
+                return `LiquidGlass.createKnob('#knob', {
+  value:           ${knobOpts.value},
+  min:             ${knobOpts.min},
+  max:             ${knobOpts.max},
+  step:            ${knobOpts.step},
+  size:            ${knobOpts.size},
+  tickCount:       ${knobOpts.tickCount},
+  showTicks:       ${knobOpts.showTicks},
+  showValue:       ${knobOpts.showValue},
+  label:           ${JSON.stringify(knobOpts.label)},
+  unit:            ${JSON.stringify(knobOpts.unit)},
+  accentColor:     '${knobOpts.accentColor}',
+  refractiveIndex: ${knobOpts.refractiveIndex},
+  glassThickness:  ${knobOpts.glassThickness},
+  bezelWidth:      ${knobOpts.bezelWidth},
+  refractionScale: ${knobOpts.refractionScale},
+  specularAlpha:   ${knobOpts.specularAlpha},
+  aberration:      ${knobOpts.aberration},
+  onChange: (val) => console.log('knob:', val),
+  onCommit: (val) => console.log('knob commit:', val),
 });`;
             }
             return '// Select a tab first';
@@ -2421,6 +4939,11 @@ LiquidGlass.initCard('.my-glass-card--square', shared);`;
             initSurfaces();
             initSlider();
             initSwitch();
+            initSegmented();
+            initDock();
+            initMenu();
+            initInput();
+            initKnob();
             startFpsMonitor();
             log('Playground ready', 'live');
         });

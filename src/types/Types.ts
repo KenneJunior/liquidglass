@@ -142,11 +142,20 @@ export interface FilterCacheResult {
   offsetR: SVGFEOffsetElement | null;
   offsetB: SVGFEOffsetElement | null;
 
+  /** Whether the SVG filter uses the 3-channel RGB chromatic split topology */
+  isChromatic: boolean;
+
   /** Reference to the SVG element containing the filter definition */
   svg: SVGSVGElement;
 
   /** Synchronously resize SVG filter bounds & feImage boxes to match live element dimensions */
   syncBounds: (width: number, height: number) => void;
+
+  /** Update the dynamic rim specular light direction vector (unit vector lx, ly) */
+  setSpecularLight: (lx: number, ly: number) => void;
+
+  /** Update the specular rim opacity slope */
+  setSpecularAlpha: (alpha: number) => void;
 }
 
 
@@ -253,8 +262,12 @@ export interface SliderOptions {
   trackHeight?: number;
   /** Track fill colour (any CSS gradient or colour). Default: linear-gradient(90deg,#3b82f6,#60a5fa) */
   trackFill?: string;
+  /** Optional explicit glow colour for the track fill. Auto-inferred from trackFill if omitted. */
+  trackGlowColor?: string;
   /** Track background colour. Default: rgba(255,255,255,0.05) */
   trackBackground?: string;
+  /** Render subtle tick marks along the track. Default: false */
+  showTicks?: boolean;
 
   // ── Thumb geometry ───────────────────────────────────────────────────────
   /** Thumb width in px. Default: 90 */
@@ -265,12 +278,20 @@ export interface SliderOptions {
   thumbRadius?: number;
 
   // ── Press behaviour ──────────────────────────────────────────────────────
-  /** Scale the thumb springs to on press (squish). Default: 0.6 */
+  /** Scale the thumb springs to on press (squish). Default: 1 */
   pressScale?: number;
 
-  // ── Initial value ────────────────────────────────────────────────────────
-  /** Starting value 0–100. Default: 10 */
+  // ── Range & value ────────────────────────────────────────────────────────
+  /** Minimum slider value. Default: 0 */
+  min?: number;
+  /** Maximum slider value. Default: 100 */
+  max?: number;
+  /** Step increment (0 = continuous). Default: 0 */
+  step?: number;
+  /** Starting value within [min, max]. Default: 10 */
   value?: number;
+  /** Accessible label for screen readers. Default: 'Slider' */
+  ariaLabel?: string;
 
   // ── Value label ──────────────────────────────────────────────────────────
   /**
@@ -289,7 +310,7 @@ export interface SliderOptions {
    * Set to 1 or 2 for fractional display.
    */
   labelDecimals?: number;
-  /** CSS for the label text. Default: '13px/1 Inter,sans-serif' */
+  /** CSS for the label text. Default: '600 13px/1 Inter,sans-serif' */
   labelFont?: string;
   /** Label text colour. Default: 'rgba(255,255,255,0.8)' */
   labelColor?: string;
@@ -303,9 +324,9 @@ export interface SliderOptions {
   labelFormatter?: (value: number) => string;
 
   // ── Callbacks ────────────────────────────────────────────────────────────
-  /** Called every frame while dragging with the live value 0–100. */
+  /** Called during interaction/animation with the live value. */
   onChange?: (value: number) => void;
-  /** Called once on pointerup with the final committed value. */
+  /** Called once on pointerup or keyboard commit with the final value. */
   onCommit?: (value: number) => void;
 }
 
@@ -370,6 +391,12 @@ export interface SwitchOptions {
   iconColorOn: string;
   /** Size of the icon in px. Applied as font-size (works for both font icons and SVGs via em). */
   iconSize: number;
+  /** Optional subtle label or symbol shown on the OFF side of the track behind the thumb. */
+  trackLabelOff?: string;
+  /** Optional subtle label or symbol shown on the ON side of the track behind the thumb. */
+  trackLabelOn?: string;
+  /** Accessible aria-label applied to the role="switch" track element. */
+  ariaLabel?: string;
   // ── Callbacks ────────────────────────────────────────────────────────────
   /** Fired when the switch commits to a new checked state on release. */
   onChange: (checked: boolean) => void;
@@ -486,4 +513,266 @@ export interface ShatterOptions {
    * Callback fired once all shards have faded out and been removed.
    */
   onComplete?: () => void;
+}
+
+/** Item definition for LiquidGlassSegmented */
+export interface SegmentedItem {
+  /** Unique identifier returned by onChange and getValue() */
+  id: string;
+  /** Visible text label inside the segment */
+  label: string;
+  /** Optional inline HTML/SVG icon rendered before the label */
+  icon?: string;
+}
+
+/**
+ * Configuration for LiquidGlassSegmented.
+ */
+export interface SegmentedOptions {
+  /** Ordered list of selectable segments */
+  items: SegmentedItem[];
+  /** Currently selected segment id (defaults to first item) */
+  value?: string;
+  /** Outer bar height in px. Default: 54 */
+  height?: number;
+  /** Inner inset padding between bar edge and gliding thumb in px. Default: 5 */
+  padding?: number;
+  /** Gap between segment buttons in px. Default: 4 */
+  gap?: number;
+  /** Maximum mid-flight horizontal velocity stretch factor (0–0.45). Default: 0.22 */
+  thumbStretch?: number;
+  /** Active segment accent glow/tint hex or CSS colour. Default: '#818cf8' */
+  accentColor?: string;
+  /** Track shell background colour. Default: 'rgba(12, 14, 24, 0.48)' */
+  trackBackground?: string;
+  /** Refractive index of the gliding glass thumb. Default: 1.55 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 68 */
+  glassThickness?: number;
+  /** Rim transition width in px. Default: 18 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.35 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.55 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+  /** Accessible aria-label for the tablist. Default: 'Segmented control' */
+  ariaLabel?: string;
+  /** Fired whenever the active segment changes */
+  onChange?: (value: string, index: number) => void;
+}
+
+/** Item definition for LiquidGlassDock */
+export interface DockItem {
+  /** Unique identifier for this dock item */
+  id: string;
+  /** Accessible label & optional floating tooltip text */
+  label: string;
+  /** Inline HTML/SVG/icon markup rendered inside the dock slot */
+  icon: string;
+}
+
+/**
+ * Configuration for LiquidGlassDock.
+ */
+export interface DockOptions {
+  /** Ordered list of dock items */
+  items: DockItem[];
+  /** Currently active item id (defaults to first item) */
+  activeId?: string;
+  /** Base item slot size in px. Default: 52 */
+  itemSize?: number;
+  /** Gap between dock items in px. Default: 10 */
+  gap?: number;
+  /** Inner dock padding in px. Default: 10 */
+  padding?: number;
+  /** Peak proximity magnification scale on hover (1 = disabled). Default: 1.34 */
+  magnification?: number;
+  /** Horizontal proximity falloff radius in px. Default: 110 */
+  magnifyRadius?: number;
+  /** Snap the floating refractive lens magnetically to the hovered item. Default: true */
+  magneticSnap?: boolean;
+  /** Show a floating tooltip label above the hovered dock item. Default: true */
+  showLabels?: boolean;
+  /** Accent tint for the active indicator and focus ring. Default: '#818cf8' */
+  accentColor?: string;
+  /** Refractive index of the floating glass lens. Default: 1.6 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 72 */
+  glassThickness?: number;
+  /** Rim transition width in px. Default: 18 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.4 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.6 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.5 */
+  aberration?: number;
+  /** Accessible aria-label for the dock toolbar. Default: 'Glass dock' */
+  ariaLabel?: string;
+  /** Fired when a dock item is clicked or activated via keyboard */
+  onSelect?: (id: string, index: number) => void;
+}
+
+/** Item definition for LiquidGlassMenu */
+export interface MenuItem {
+  /** Unique identifier for this menu action */
+  id: string;
+  /** Display label */
+  label: string;
+  /** Optional inline HTML/SVG icon */
+  icon?: string;
+  /** Optional right-aligned keyboard shortcut hint (e.g. '⌘D') */
+  shortcut?: string;
+  /** Style the action as destructive */
+  danger?: boolean;
+  /** Render a hairline divider above this item */
+  dividerBefore?: boolean;
+}
+
+/**
+ * Configuration for LiquidGlassMenu.
+ */
+export interface MenuOptions {
+  /** Compact trigger button label. Default: 'Actions' */
+  triggerLabel?: string;
+  /** Optional inline HTML/SVG icon shown in the trigger button */
+  triggerIcon?: string;
+  /** Menu items displayed when expanded */
+  items: MenuItem[];
+  /** Initial open state. Default: false */
+  open?: boolean;
+  /** Compact trigger width in px. Default: 152 */
+  triggerWidth?: number;
+  /** Compact trigger height in px. Default: 46 */
+  triggerHeight?: number;
+  /** Expanded card width in px. Default: 252 */
+  menuWidth?: number;
+  /** Trigger corner radius in px. Default: 23 */
+  triggerRadius?: number;
+  /** Expanded card corner radius in px. Default: 20 */
+  menuRadius?: number;
+  /** Per-item reveal stagger delay in ms. Default: 32 */
+  staggerMs?: number;
+  /** Horizontal alignment of expanded menu relative to trigger. Default: 'center' */
+  align?: "left" | "center" | "right";
+  /** Accent tint for highlighted menu items. Default: '#818cf8' */
+  accentColor?: string;
+  /** Refractive index of the morphing glass shell. Default: 1.65 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 90 */
+  glassThickness?: number;
+  /** Rim transition width in px. Default: 24 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.35 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.65 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+  /** Accessible aria-label for the trigger button */
+  ariaLabel?: string;
+  /** Fired when a menu item is chosen */
+  onSelect?: (item: MenuItem, index: number) => void;
+  /** Fired when open/closed state changes */
+  onOpenChange?: (open: boolean) => void;
+}
+
+/**
+ * Configuration for LiquidGlassInput.
+ */
+export interface InputOptions {
+  /** Initial input text value. Default: '' */
+  value?: string;
+  /** Placeholder text. Default: 'Search optical surfaces...' */
+  placeholder?: string;
+  /** Outer pill width in px. Default: 360 */
+  width?: number;
+  /** Outer pill height in px. Default: 54 */
+  height?: number;
+  /** Accent tint for focus glow & active icon. Default: '#818cf8' */
+  accentColor?: string;
+  /** Show embedded clear button when input has text. Default: true */
+  clearable?: boolean;
+  /** Disable input interaction. Default: false */
+  disabled?: boolean;
+  /** Subtle scale lift on focus (1 = none). Default: 1.02 */
+  focusScale?: number;
+  /** Additional specular rim alpha added on focus (0–0.6). Default: 0.35 */
+  focusSpecularBoost?: number;
+  /** Optional quiet shortcut text shown when empty & unfocused (e.g. '⌘K'). Default: '⌘K' */
+  shortcutHint?: string;
+  /** Refractive index of the glass input shell. Default: 1.65 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 85 */
+  glassThickness?: number;
+  /** Rim transition width in px. Default: 22 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.3 */
+  refractionScale?: number;
+  /** Base specular highlight opacity (0–1). Default: 0.5 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+  /** Accessible aria-label for the input. Default: 'Search' */
+  ariaLabel?: string;
+  /** Fired on every input value change */
+  onInput?: (value: string) => void;
+  /** Fired when pressing Enter */
+  onSubmit?: (value: string) => void;
+  /** Fired when the clear button or Escape clears the text */
+  onClear?: () => void;
+  /** Fired when focus enters or leaves the input */
+  onFocusChange?: (focused: boolean) => void;
+}
+
+/**
+ * Configuration for LiquidGlassKnob (rotary dome dial).
+ */
+export interface KnobOptions {
+  /** Initial value within [min, max]. Default: 50 */
+  value?: number;
+  /** Minimum value. Default: 0 */
+  min?: number;
+  /** Maximum value. Default: 100 */
+  max?: number;
+  /** Step increment (0 = continuous). Default: 1 */
+  step?: number;
+  /** Circular glass dome diameter in px. Default: 132 */
+  size?: number;
+  /** Sweep start angle in degrees (0 = 12 o'clock). Default: -135 */
+  startAngle?: number;
+  /** Sweep end angle in degrees (0 = 12 o'clock). Default: 135 */
+  endAngle?: number;
+  /** Number of radial tick marks around the dial. Default: 25 */
+  tickCount?: number;
+  /** Show radial tick marks beneath the refractive rim. Default: true */
+  showTicks?: boolean;
+  /** Show numeric value readout inside/below the dial. Default: true */
+  showValue?: boolean;
+  /** Optional unit suffix appended to readout (e.g. '%', 'dB'). Default: '%' */
+  unit?: string;
+  /** Optional label displayed beneath the knob. Default: 'Gain' */
+  label?: string;
+  /** Accent tint for active ticks, arc, and indicator pip. Default: '#818cf8' */
+  accentColor?: string;
+  /** Refractive index of the circular dome lens. Default: 1.75 */
+  refractiveIndex?: number;
+  /** Virtual glass dome slab thickness in px. Default: 95 */
+  glassThickness?: number;
+  /** Bezel rim transition width in px. Default: 26 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.45 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.7 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+  /** Accessible aria-label for role="slider". Default: 'Rotary dial' */
+  ariaLabel?: string;
+  /** Fired continuously as the dial turns */
+  onChange?: (value: number) => void;
+  /** Fired when a drag, wheel, or keyboard adjustment finishes */
+  onCommit?: (value: number) => void;
 }

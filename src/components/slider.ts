@@ -2,7 +2,8 @@
  * LiquidGlassSlider  — Refined
  *
  * Physics-driven glass slider thumb with spring animations,
- * odometer digit roll, and dual render path (backdrop-filter / clone-world).
+ * odometer digit roll, track click-to-glide, keyboard accessibility,
+ * configurable min/max/step/ticks, and dual render path (backdrop-filter / clone-world).
  */
 
 import type {
@@ -18,7 +19,7 @@ import { Spring } from "../core/Spring.ts";
 // CONSTANTS
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Spring that drives the thumb scale squish on press. k=2000 d=80 matches demo.html */
+const SP_POS = [1100, 82] as const;
 const SP_SCALE = [2000, 80] as const;
 const SP_BRIGHTNESS = [1400, 70] as const;
 const SP_REFR = [140, 12] as const;
@@ -32,22 +33,10 @@ const DRUM_EASE = "cubic-bezier(0.16,1,0.3,1)";
 // HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * Applies a map of CSS property/value pairs to an element's style.
- * Centralises all inline-style writes so they are easy to audit.
- */
 function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
   Object.assign(el.style, props);
 }
 
-/**
- * Determines the correct roll direction for a single character transition.
- *
- * Rules:
- *  • If both chars are digits, compare their numeric values.
- *    Special case: 9→0 with overall direction +1 is still a forward roll (upward exit).
- *  • For non-digit chars (decimal point, minus), fall back to the global direction.
- */
 function charDirection(
   newChar: string,
   oldChar: string,
@@ -57,12 +46,70 @@ function charDirection(
   const o = parseInt(oldChar, 10);
   if (!isNaN(n) && !isNaN(o)) {
     if (n === o) return 0;
-    // Wrap-around: 9→0 with globalDir>0 is forward; 0→9 with globalDir<0 is backward
     if (globalDir > 0 && o === 9 && n === 0) return 1;
     if (globalDir < 0 && o === 0 && n === 9) return -1;
     return n > o ? 1 : -1;
   }
   return globalDir;
+}
+
+/** Extract a soft glow RGBA color from a CSS gradient/color string. */
+function inferGlowColor(trackFill: string, explicit?: string): string {
+  if (explicit) return explicit;
+  const rgbaMatch = trackFill.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgbaMatch) {
+    return `rgba(${rgbaMatch[1]},${rgbaMatch[2]},${rgbaMatch[3]},0.52)`;
+  }
+  const hexMatch = trackFill.match(/#([0-9a-f]{3,8})\b/i);
+  if (hexMatch) {
+    let hex = hexMatch[1];
+    if (hex.length === 3 || hex.length === 4) {
+      hex = hex
+        .slice(0, 3)
+        .split("")
+        .map((c) => c + c)
+        .join("");
+    }
+    if (hex.length >= 6) {
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      return `rgba(${r},${g},${b},0.52)`;
+    }
+  }
+  return "rgba(59,130,246,0.52)";
+}
+
+interface InternalSliderConfig {
+  refractiveIndex: number;
+  glassThickness: number;
+  bezelWidth: number;
+  refractionScale: number;
+  specularAlpha: number;
+  trackWidth: number;
+  trackHeight: number;
+  trackFill: string;
+  trackGlowColor?: string;
+  trackBackground: string;
+  showTicks: boolean;
+  thumbWidth: number;
+  thumbHeight: number;
+  thumbRadius: number;
+  pressScale: number;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  ariaLabel: string;
+  labelPosition?: "top" | "bottom" | "left" | "right";
+  labelSticky: boolean;
+  labelDecimals: number;
+  labelFont: string;
+  labelColor: string;
+  labelGap: number;
+  labelFormatter?: (value: number) => string;
+  onChange: (value: number) => void;
+  onCommit: (value: number) => void;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -71,17 +118,22 @@ function charDirection(
 
 export class LiquidGlassSlider {
   // ── Config ───────────────────────────────────────────────────────────────
-  private readonly cfg: Required<SliderOptions>;
+  private readonly cfg: InternalSliderConfig;
 
   // ── State ─────────────────────────────────────────────────────────────────
   private value: number;
   private isPressed = false;
   private isHovered = false;
-  private isDestroyed = false; // guards async _buildFilter callback
+  private isDestroyed = false;
   private lastPointerX = 0;
   private lastPointerTs = 0;
+  private lastQuartile = 0;
+  private lastSteppedVal = 0;
+  private trackDragStartX = 0;
+  private trackDragMoved = false;
 
   // ── Springs ───────────────────────────────────────────────────────────────
+  private spPos: Spring;
   private spScale: Spring;
   private spBrightness: Spring;
   private spRefr: Spring;
@@ -90,6 +142,9 @@ export class LiquidGlassSlider {
   // ── DOM refs ──────────────────────────────────────────────────────────────
   private track!: HTMLElement;
   private fill!: HTMLElement;
+  private ticksEl!: HTMLElement;
+  private tickEls: HTMLElement[] = [];
+  private tickRatios: number[] = [];
   private thumb!: HTMLElement;
   private thumbClone!: HTMLElement;
   private thumbInner!: HTMLElement;
@@ -101,6 +156,7 @@ export class LiquidGlassSlider {
   // ── Filter ────────────────────────────────────────────────────────────────
   private filter?: FilterCacheResult;
   private filterId?: string;
+  private specAlphaEl: SVGFEFuncAElement | null = null;
   private maxDisp = 0;
   private rafId: number | null = null;
 
@@ -119,6 +175,22 @@ export class LiquidGlassSlider {
     return this._useBackdrop;
   }
 
+  private static _injectStyles(): void {
+    if (document.getElementById("lg-slider-base-styles")) return;
+    const style = document.createElement("style");
+    style.id = "lg-slider-base-styles";
+    style.textContent = `
+      .lg-slider-track:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.72);
+        outline-offset: 6px;
+      }
+      .lg-slider-track {
+        transition: box-shadow 0.2s ease, border-color 0.2s ease;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
   // ─────────────────────────────────────────────────────────────────────────
   // CONSTRUCTOR
   // ─────────────────────────────────────────────────────────────────────────
@@ -127,6 +199,8 @@ export class LiquidGlassSlider {
     private readonly container: HTMLElement,
     options: SliderOptions = {}
   ) {
+    const min = options.min ?? 0;
+    const max = options.max ?? 100;
     this.cfg = {
       refractiveIndex: options.refractiveIndex ?? 1.45,
       glassThickness: options.glassThickness ?? 80,
@@ -136,56 +210,99 @@ export class LiquidGlassSlider {
       trackWidth: options.trackWidth ?? 330,
       trackHeight: options.trackHeight ?? 18,
       trackFill: options.trackFill ?? "linear-gradient(90deg,#3b82f6,#60a5fa)",
-      trackBackground: options.trackBackground ?? "rgba(255,255,255,0.05)",
+      trackGlowColor: options.trackGlowColor,
+      trackBackground: options.trackBackground ?? "rgba(255,255,255,0.06)",
+      showTicks: options.showTicks ?? false,
       thumbWidth: options.thumbWidth ?? 90,
       thumbHeight: options.thumbHeight ?? 60,
       thumbRadius: options.thumbRadius ?? 30,
       pressScale: options.pressScale ?? 1,
+      min: Math.min(min, max),
+      max: Math.max(min, max),
+      step: Math.max(0, options.step ?? 0),
       value: options.value ?? 10,
-      labelPosition: options.labelPosition ?? undefined!,
+      ariaLabel: options.ariaLabel ?? "Slider",
+      labelPosition: options.labelPosition,
       labelSticky: options.labelSticky ?? false,
       labelDecimals: options.labelDecimals ?? 0,
       labelFont: options.labelFont ?? "600 13px/1 Inter,sans-serif",
-      labelColor: options.labelColor ?? "rgba(255,255,255,0.8)",
+      labelColor: options.labelColor ?? "rgba(255,255,255,0.88)",
       labelGap: options.labelGap ?? 10,
-      labelFormatter: options.labelFormatter ?? undefined!,
+      labelFormatter: options.labelFormatter,
       onChange: options.onChange ?? (() => {}),
       onCommit: options.onCommit ?? (() => {}),
     };
-    this.value = this.cfg.value;
 
-    // Springs start at translucent glass resting values so refraction is visible immediately
+    this.value = this._snapValue(this.cfg.value);
+    const initialRatio = this._valueToRatio(this.value);
+    this.lastQuartile = Math.round(initialRatio * 4);
+    this.lastSteppedVal = this.value;
+
     const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
+    this.spPos = new Spring(initialRatio, ...SP_POS);
     this.spScale = new Spring(restScale, ...SP_SCALE);
     this.spBrightness = new Spring(0.22, ...SP_BRIGHTNESS);
     this.spRefr = new Spring(0.65, ...SP_REFR);
     this.spStretch = new Spring(0, ...SP_STRETCH);
     this.onResizeBound = () => {
-      if (!this.isDestroyed) this._updatePosition();
+      if (!this.isDestroyed) this._renderPosition(this.spPos.getValue());
     };
 
+    LiquidGlassSlider._injectStyles();
     this._buildDOM();
-    this._buildFilter(); // async — upgrades visually once resolved
+    this._buildFilter();
     this._bindEvents();
-    this._updatePosition();
+    this._renderPosition(initialRatio);
+    this._syncAria();
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // § 1  DOM CONSTRUCTION
+  // § 1  VALUE / RATIO HELPERS
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Injects the slider's DOM into this.container.
-   *
-   * Layer order (bottom → top):
-   *   1. .lg-slider-track              — filled progress bar
-   *   2. .lg-slider-thumb              — white glass pill (positioning anchor)
-   *      ├─ .lg-slider-thumb-clone     — clone-world background (non-Chrome path)
-   *      │   └─ .lg-slider-thumb-clone-inner
-   *      ├─ .lg-slider-thumb-inner     — receives backdrop-filter or CSS filter
-   *      └─ <svg>                      — empty; replaced by _buildFilter()
-   *   3. .lg-slider-label (optional)   — injected AFTER innerHTML so it is never wiped
-   */
+  private _snapValue(raw: number): number {
+    const { min, max, step } = this.cfg;
+    let v = Math.max(min, Math.min(max, raw));
+    if (step > 0) {
+      v = min + Math.round((v - min) / step) * step;
+      v = Math.max(min, Math.min(max, Number(v.toFixed(6))));
+    }
+    return v;
+  }
+
+  private _valueToRatio(v: number): number {
+    const span = this.cfg.max - this.cfg.min;
+    if (span <= 0) return 0;
+    return Math.max(0, Math.min(1, (v - this.cfg.min) / span));
+  }
+
+  private _ratioToValue(r: number): number {
+    const clamped = Math.max(0, Math.min(1, r));
+    return this._snapValue(this.cfg.min + clamped * (this.cfg.max - this.cfg.min));
+  }
+
+  private _clientXToRatio(clientX: number): number {
+    const { trackWidth, thumbWidth, thumbHeight } = this.cfg;
+    const restScale = thumbHeight / thumbWidth;
+    const scaledW = thumbWidth * restScale;
+    const usableW = Math.max(1, trackWidth - scaledW);
+    const trackRect = this.track.getBoundingClientRect();
+    const x0 = trackRect.left + scaledW / 2;
+    const clamped = Math.max(x0, Math.min(x0 + usableW, clientX));
+    return (clamped - x0) / usableW;
+  }
+
+  private _syncAria(): void {
+    this.track.setAttribute("aria-valuemin", String(this.cfg.min));
+    this.track.setAttribute("aria-valuemax", String(this.cfg.max));
+    this.track.setAttribute("aria-valuenow", String(this.value));
+    this.track.setAttribute("aria-valuetext", this._formatValue(this.value));
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // § 2  DOM CONSTRUCTION
+  // ─────────────────────────────────────────────────────────────────────────
+
   private _buildDOM(): void {
     const {
       trackWidth,
@@ -194,45 +311,65 @@ export class LiquidGlassSlider {
       thumbHeight,
       thumbRadius,
       trackFill,
+      trackGlowColor,
       trackBackground,
+      ariaLabel,
     } = this.cfg;
 
-    // Container sizing
-    // Container must be at least as wide as thumbWidth so the thumb never clips.
     const containerW = Math.max(trackWidth, thumbWidth);
     const containerH = thumbHeight;
+    const glow = inferGlowColor(trackFill, trackGlowColor);
+    const restScale = thumbHeight / thumbWidth;
 
     css(this.container, {
       position: "relative",
       width: `${containerW}px`,
       height: `${containerH}px`,
-      // Prevent host-page box-sizing from corrupting our pixel maths
       boxSizing: "content-box",
     });
 
-    // Track is vertically centred inside the container
     const trackTop = (containerH - trackHeight) / 2;
+    const pct = this._valueToRatio(this.value) * 100;
 
     this.container.innerHTML = `
-          <div class="lg-slider-track" style="
+          <div class="lg-slider-track"
+            role="slider"
+            tabindex="0"
+            aria-label="${ariaLabel.replace(/"/g, "&quot;")}"
+            aria-valuemin="${this.cfg.min}"
+            aria-valuemax="${this.cfg.max}"
+            aria-valuenow="${this.value}"
+            style="
             position:absolute; box-sizing:border-box;
             width:${trackWidth}px; height:${trackHeight}px;
             left:0; top:${trackTop}px;
             background:${trackBackground};
             border-radius:${trackHeight / 2}px;
-            box-shadow:inset 0 2px 4px rgba(0,0,0,0.5);
-            pointer-events:none;
+            border:1px solid rgba(255,255,255,0.08);
+            box-shadow:inset 0 2px 5px rgba(0,0,0,0.5), inset 0 -1px 1px rgba(255,255,255,0.06);
+            cursor:pointer;
+            pointer-events:auto;
+            touch-action:none;
+            user-select:none;
+            -webkit-tap-highlight-color:transparent;
           ">
             <div class="lg-slider-track-inner" style="
+              position:relative;
               width:100%; height:100%;
               overflow:hidden; border-radius:inherit; box-sizing:border-box;
+              pointer-events:none;
             ">
               <div class="lg-slider-fill" style="
-                height:100%; width:${this.value}%;
+                height:100%; width:${pct}%;
                 background:${trackFill};
                 border-radius:inherit;
-                box-shadow:0 0 10px rgba(59,130,246,0.5);
-                transition:width 0.04s linear;
+                box-shadow:0 0 12px ${glow};
+                will-change:width;
+              "></div>
+              <div class="lg-slider-ticks" style="
+                position:absolute; inset:0;
+                pointer-events:none;
+                z-index:2;
               "></div>
             </div>
           </div>
@@ -242,16 +379,17 @@ export class LiquidGlassSlider {
             width:${thumbWidth}px; height:${thumbHeight}px;
             top:0; left:0;
             border-radius:${thumbRadius}px;
+            transform:scale(${restScale});
             transform-origin:center center;
             cursor:grab;
             touch-action:none; user-select:none;
             background-color:rgba(255,255,255,0.22);
             box-shadow:
-              0 6px 20px rgba(0,0,0,0.34),
-              0 1px 3px  rgba(0,0,0,0.20),
+              0 8px 24px rgba(0,0,0,0.36),
+              0 1px 3px  rgba(0,0,0,0.22),
               inset 0 1px 1px rgba(255,255,255,0.65);
             overflow:hidden;
-            will-change:transform,background-color,left;
+            will-change:transform,background-color,left,box-shadow;
             z-index:10;
             isolation:isolate;
           ">
@@ -270,7 +408,8 @@ export class LiquidGlassSlider {
             <div class="lg-slider-thumb-inner" style="
               position:absolute; inset:0; box-sizing:border-box;
               border-radius:inherit; z-index:3; pointer-events:none;
-              box-shadow:inset 0 1px 1px rgba(255,255,255,0.45), inset 0 -1px 1px rgba(0,0,0,0.12);
+              background:radial-gradient(circle at 50% 18%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 36%, transparent 72%);
+              box-shadow:inset 0 1px 1px rgba(255,255,255,0.48), inset 0 -1px 1px rgba(0,0,0,0.14);
             "></div>
 
             <svg style="position:absolute;width:0;height:0;overflow:hidden;"
@@ -279,9 +418,9 @@ export class LiquidGlassSlider {
             </svg>
           </div>`;
 
-    // Cache refs
     this.track = this.container.querySelector(".lg-slider-track")!;
     this.fill = this.container.querySelector(".lg-slider-fill")!;
+    this.ticksEl = this.container.querySelector(".lg-slider-ticks")!;
     this.thumb = this.container.querySelector(".lg-slider-thumb")!;
     this.thumbClone = this.container.querySelector(".lg-slider-thumb-clone")!;
     this.thumbInner = this.container.querySelector(".lg-slider-thumb-inner")!;
@@ -289,17 +428,63 @@ export class LiquidGlassSlider {
       ".lg-slider-thumb-clone-inner"
     )!;
 
-    // Label injected separately — never wiped by innerHTML
+    this._buildTicks();
     this._buildLabel();
   }
 
-  /**
-   * Builds the optional value label and digit-drum container.
-   * Called after _buildDOM so it appends to the container rather
-   * than being part of the innerHTML string (which would get wiped).
-   */
+  private _buildTicks(): void {
+    this.ticksEl.innerHTML = "";
+    this.tickEls = [];
+    this.tickRatios = [];
+    if (!this.cfg.showTicks) return;
+
+    const { min, max, step, trackWidth, thumbWidth, thumbHeight } = this.cfg;
+    const span = max - min;
+    if (span <= 0) return;
+
+    const restScale = thumbHeight / thumbWidth;
+    const scaledW = thumbWidth * restScale;
+    const usableW = Math.max(1, trackWidth - scaledW);
+
+    let count = 4; // 0%, 25%, 50%, 75%, 100%
+    if (step > 0) {
+      const steps = Math.round(span / step);
+      if (steps >= 1 && steps <= 20) {
+        count = steps;
+      } else if (steps > 20) {
+        count = 10;
+      }
+    }
+
+    for (let i = 0; i <= count; i++) {
+      const r = i / count;
+      const xPx = scaledW / 2 + r * usableW;
+      const tick = document.createElement("span");
+      css(tick, {
+        position: "absolute",
+        left: `${xPx}px`,
+        top: "50%",
+        width: "2px",
+        height: i === 0 || i === count || Math.abs(r - 0.5) < 0.01 ? "48%" : "34%",
+        transform: "translate(-50%, -50%)",
+        borderRadius: "1px",
+        background: "rgba(255,255,255,0.22)",
+        transition: "background-color 0.16s ease",
+      });
+      this.ticksEl.appendChild(tick);
+      this.tickEls.push(tick);
+      this.tickRatios.push(r);
+    }
+  }
+
   private _buildLabel(): void {
-    const { labelPosition, labelGap, labelFont, labelColor } = this.cfg;
+    if (this.labelEl) {
+      this.labelEl.remove();
+      this.labelEl = null;
+      this.digitsEl = null;
+    }
+
+    const { labelPosition, labelGap, labelFont, labelColor, labelSticky } = this.cfg;
     if (!labelPosition) return;
 
     const label = document.createElement("div");
@@ -307,7 +492,9 @@ export class LiquidGlassSlider {
     label.setAttribute("aria-live", "polite");
     label.setAttribute("aria-atomic", "true");
 
-    // Positional styles — calculated per-side
+    const isVerticalPill =
+      labelSticky && (labelPosition === "top" || labelPosition === "bottom");
+
     const baseStyle: Partial<CSSStyleDeclaration> = {
       position: "absolute",
       pointerEvents: "none",
@@ -319,19 +506,31 @@ export class LiquidGlassSlider {
       userSelect: "none",
       whiteSpace: "nowrap",
       zIndex: "20",
+      transition: "transform 0.2s cubic-bezier(0.16,1,0.3,1), opacity 0.18s ease",
     };
+
+    if (isVerticalPill) {
+      Object.assign(baseStyle, {
+        padding: "4px 9px",
+        borderRadius: "999px",
+        background: "rgba(10, 12, 24, 0.56)",
+        backdropFilter: "blur(10px)",
+        border: "1px solid rgba(255, 255, 255, 0.15)",
+        boxShadow: "0 4px 14px rgba(0, 0, 0, 0.3)",
+      });
+    }
 
     if (labelPosition === "top") {
       Object.assign(baseStyle, {
         bottom: `calc(100% + ${labelGap}px)`,
         left: "0",
-        width: "100%",
+        width: isVerticalPill ? "auto" : "100%",
       });
     } else if (labelPosition === "bottom") {
       Object.assign(baseStyle, {
         top: `calc(100% + ${labelGap}px)`,
         left: "0",
-        width: "100%",
+        width: isVerticalPill ? "auto" : "100%",
       });
     } else if (labelPosition === "left") {
       Object.assign(baseStyle, {
@@ -348,7 +547,6 @@ export class LiquidGlassSlider {
     }
     css(label, baseStyle);
 
-    // Digit drum container — overflow:hidden clips the rolling chars
     const digits = document.createElement("div");
     digits.className = "lg-slider-digits";
     css(digits, {
@@ -356,6 +554,7 @@ export class LiquidGlassSlider {
       alignItems: "center",
       overflow: "hidden",
       lineHeight: "1",
+      fontVariantNumeric: "tabular-nums",
     });
 
     label.appendChild(digits);
@@ -364,14 +563,13 @@ export class LiquidGlassSlider {
     this.labelEl = label;
     this.digitsEl = digits;
 
-    // Seed with the initial value — no animation on first paint
     const initial = this._formatValue(this.value);
     this._rebuildDigitDrums(initial);
     this.prevDisplayText = initial;
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // § 2  SVG FILTER
+  // § 3  SVG FILTER
   // ─────────────────────────────────────────────────────────────────────────
 
   private async _buildFilter(): Promise<void> {
@@ -401,7 +599,6 @@ export class LiquidGlassSlider {
       magneticPull: 0,
     };
 
-    // Fake element so buildGlassFilterAsync reads the thumb's exact dimensions
     const fakeEl = Object.assign(document.createElement("div"), {
       style: { borderRadius: `${R}px` },
       getBoundingClientRect: () => ({
@@ -420,7 +617,6 @@ export class LiquidGlassSlider {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
 
-    // Guard: if destroy() was called while the filter was building, discard
     if (this.isDestroyed) {
       result.svg.remove();
       return;
@@ -429,13 +625,14 @@ export class LiquidGlassSlider {
     this.filter = result;
     this.maxDisp = result.maxDisp;
     this.filterId = result.id;
+    this.specAlphaEl = result.svg.querySelector<SVGFEFuncAElement>(
+      'feComponentTransfer[result="spec_faded"] feFuncA'
+    );
 
-    // Replace the empty <svg> placeholder inside the thumb
     const placeholder = this.thumb.querySelector("svg");
     if (placeholder) placeholder.replaceWith(result.svg);
     else this.thumb.appendChild(result.svg);
 
-    // Wire the filter to the rendering path
     if (LiquidGlassSlider.useBackdrop) {
       const ref = `url(#${this.filterId})`;
       this.thumbInner.style.backdropFilter = ref;
@@ -454,30 +651,15 @@ export class LiquidGlassSlider {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // § 3  DIGIT DRUM ENGINE
+  // § 4  DIGIT DRUM ENGINE
   // ─────────────────────────────────────────────────────────────────────────
 
-  /** Returns the display string for the current value. */
   private _formatValue(v: number): string {
     return this.cfg.labelFormatter
       ? this.cfg.labelFormatter(v)
       : v.toFixed(this.cfg.labelDecimals);
   }
 
-  /**
-   * Builds a fresh set of per-character drum cells from scratch.
-   * Called on first render and whenever the number of characters changes
-   * (e.g. 9 → 10, or 99 → 100).
-   *
-   * Each drum cell contains:
-   *   .lg-ghost  — invisible spacer that gives the cell its natural width
-   *   .lg-a      — slot A (one of the two alternating visible spans)
-   *   .lg-b      — slot B
-   *
-   * The ghost span is the key to correct cell sizing: it always holds the
-   * current character so the cell is exactly as wide as that character,
-   * while .lg-a and .lg-b are absolutely positioned on top of it.
-   */
   private _rebuildDigitDrums(text: string): void {
     if (!this.digitsEl) return;
     this.digitsEl.innerHTML = "";
@@ -492,11 +674,10 @@ export class LiquidGlassSlider {
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        overflow: "hidden", // clips the rolling spans
+        overflow: "hidden",
         lineHeight: "1.2",
       });
 
-      // Ghost: invisible, holds layout width, never animated
       const ghost = document.createElement("span");
       ghost.className = "lg-ghost";
       ghost.textContent = char;
@@ -507,7 +688,6 @@ export class LiquidGlassSlider {
         display: "block",
       });
 
-      // Slot A — starts visible with the current character
       const spanA = document.createElement("span");
       spanA.className = "lg-a";
       spanA.textContent = char;
@@ -519,7 +699,6 @@ export class LiquidGlassSlider {
         left: "0",
       });
 
-      // Slot B — starts off-screen below (ready for upward entry)
       const spanB = document.createElement("span");
       spanB.className = "lg-b";
       css(spanB, {
@@ -539,13 +718,6 @@ export class LiquidGlassSlider {
     }
   }
 
-  /**
-   * Diffs newText against oldText character by character and animates
-   * only the drums whose character has actually changed.
-   *
-   * If the string length changes a full rebuild is cheaper and cleaner
-   * than trying to add/remove individual drums with animations in flight.
-   */
   private _updateDigits(
     newText: string,
     oldText: string,
@@ -553,7 +725,6 @@ export class LiquidGlassSlider {
   ): void {
     if (!this.digitsEl) return;
 
-    // Length changed (e.g. 9→10) — rebuild all drums instantly then return
     if (newText.length !== oldText.length) {
       this._rebuildDigitDrums(newText);
       return;
@@ -564,20 +735,11 @@ export class LiquidGlassSlider {
     for (let i = 0; i < newText.length; i++) {
       const nc = newText[i];
       const oc = oldText[i];
-      if (nc === oc) continue; // no change — skip
+      if (nc === oc) continue;
       this._animateDrum(drums[i], nc, oc, globalDir);
     }
   }
 
-  /**
-   * Animates a single drum cell from oldChar → newChar.
-   *
-   * Uses per-character direction so a wrap-around (9→0 while value
-   * is increasing) still rolls in the correct direction.
-   *
-   * The drum alternates between slot-A and slot-B each animation so
-   * rapid updates never interrupt a settled state.
-   */
   private _animateDrum(
     drum: HTMLElement,
     newChar: string,
@@ -592,20 +754,16 @@ export class LiquidGlassSlider {
     const incoming = isALive ? spanB : spanA;
     const outgoing = isALive ? spanA : spanB;
 
-    // Update ghost so the cell width matches the new character
     ghost.textContent = newChar;
 
-    // Position incoming off-screen in the entry direction
     const inStart = dir >= 0 ? "100%" : "-100%";
     const outEnd = dir >= 0 ? "-100%" : "100%";
 
-    // Cut incoming to start position without transition
     incoming.style.transition = "none";
     incoming.style.transform = `translateY(${inStart})`;
     incoming.style.opacity = "0";
     incoming.textContent = newChar;
 
-    // Force layout so the browser registers the start state
     void incoming.offsetWidth;
 
     const transition = `transform ${DRUM_DUR}ms ${DRUM_EASE}, opacity ${
@@ -619,22 +777,25 @@ export class LiquidGlassSlider {
     outgoing.style.transform = `translateY(${outEnd})`;
     outgoing.style.opacity = "0";
 
-    // Swap active slot
     drum.dataset.active = isALive ? "b" : "a";
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // § 4  POSITION + LABEL UPDATE
+  // § 5  POSITION + LABEL UPDATE
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Repositions the thumb and fill bar for the current value.
-   * Also handles:
-   *   • Sticky label following the thumb (top/bottom positions only)
-   *   • Triggering the digit drum when the formatted text changes
-   *   • Repositioning the clone-world inner (non-backdrop-filter path)
-   */
-  private _updatePosition(): void {
+  private _updateLabelDisplay(): void {
+    if (!this.labelEl || !this.digitsEl) return;
+    const newText = this._formatValue(this.value);
+    const prevNum = parseFloat(this.prevDisplayText || "0");
+    const globalDir = isNaN(prevNum) ? 1 : this.value - prevNum;
+    if (newText !== this.prevDisplayText) {
+      this._updateDigits(newText, this.prevDisplayText, globalDir);
+      this.prevDisplayText = newText;
+    }
+  }
+
+  private _renderPosition(ratio: number): void {
     const {
       trackWidth,
       thumbWidth,
@@ -644,45 +805,49 @@ export class LiquidGlassSlider {
       labelSticky,
     } = this.cfg;
 
-    // ── Thumb X ──────────────────────────────────────────────────────────
-    // The thumb is scaled by restScale via transform:scale(), so its
-    // visual width is thumbWidth * restScale. The usable travel distance
-    // is trackWidth - scaledThumbWidth; the thumb centre maps linearly.
+    const clampedRatio = Math.max(0, Math.min(1, ratio));
     const restScale = thumbHeight / thumbWidth;
     const scaledW = thumbWidth * restScale;
-    const usableW = trackWidth - scaledW;
-    const tx = scaledW / 2 + (this.value / 100) * usableW - thumbWidth / 2;
+    const usableW = Math.max(0, trackWidth - scaledW);
+    const tx = scaledW / 2 + clampedRatio * usableW - thumbWidth / 2;
 
     this.thumb.style.left = `${tx}px`;
-    this.fill.style.width = `${this.value}%`;
+    this.fill.style.width = `${(clampedRatio * 100).toFixed(3)}%`;
 
-    this.cfg.onChange(this.value);
+    // Sync tick active states
+    for (let i = 0; i < this.tickEls.length; i++) {
+      this.tickEls[i].style.backgroundColor =
+        this.tickRatios[i] <= clampedRatio + 0.005
+          ? "rgba(255,255,255,0.48)"
+          : "rgba(255,255,255,0.18)";
+    }
 
-    // ── Sticky label ──────────────────────────────────────────────────────
+    // Gliding specular highlight across thumb rim
+    const spotX = 18 + clampedRatio * 64;
+    this.thumbInner.style.background = `radial-gradient(circle at ${spotX.toFixed(
+      1
+    )}% 18%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.07) 36%, transparent 72%)`;
+
+    // Sticky label tracking & edge-clamping
     if (
       this.labelEl &&
       labelSticky &&
       (labelPosition === "top" || labelPosition === "bottom")
     ) {
-      // Centre the label's midpoint over the thumb centre
       const thumbCentreX = tx + thumbWidth / 2;
+      const halfLabelW = Math.max(18, (this.labelEl.offsetWidth || 36) / 2);
+      const minX = Math.min(trackWidth / 2, halfLabelW);
+      const maxX = Math.max(trackWidth / 2, trackWidth - halfLabelW);
+      const clampedX = Math.max(minX, Math.min(maxX, thumbCentreX));
+      const liftY = this.isPressed ? (labelPosition === "top" ? -3 : 3) : 0;
+      const liftScale = this.isPressed ? 1.07 : 1;
+
       this.labelEl.style.width = "auto";
-      this.labelEl.style.left = `${thumbCentreX}px`;
-      this.labelEl.style.transform = "translateX(-50%)";
+      this.labelEl.style.left = `${clampedX}px`;
+      this.labelEl.style.transform = `translateX(-50%) translateY(${liftY}px) scale(${liftScale})`;
     }
 
-    // ── Digit drum ────────────────────────────────────────────────────────
-    if (this.labelEl && this.digitsEl) {
-      const newText = this._formatValue(this.value);
-      const globalDir = this.value - parseFloat(this.prevDisplayText || "0");
-
-      if (newText !== this.prevDisplayText) {
-        this._updateDigits(newText, this.prevDisplayText, globalDir);
-        this.prevDisplayText = newText;
-      }
-    }
-
-    // ── Clone-world offset ────────────────────────────────────────────────
+    // Clone-world offset
     if (!LiquidGlassSlider.useBackdrop) {
       const aR = this.container.getBoundingClientRect();
       const cl = (aR.width - trackWidth) / 2;
@@ -697,12 +862,48 @@ export class LiquidGlassSlider {
         "--lg-track-top",
         `${ct + (thumbHeight - trackHeight) / 2}px`
       );
-      this.cloneInner.style.setProperty("--lg-fill-pct", `${this.value}`);
+      this.cloneInner.style.setProperty(
+        "--lg-fill-pct",
+        `${clampedRatio * 100}`
+      );
+    }
+  }
+
+  private _commitValue(nextVal: number, emitCommit = false, pulse = false): void {
+    const snapped = this._snapValue(nextVal);
+    const ratio = this._valueToRatio(snapped);
+    const changed = snapped !== this.value;
+
+    this.value = snapped;
+
+    if (changed) {
+      if (this.cfg.step > 0 && snapped !== this.lastSteppedVal) {
+        this.lastSteppedVal = snapped;
+        if (pulse) {
+          this.spScale.setValue(this.spScale.getValue() * 0.96);
+          this.spRefr.setValue(1.24);
+        }
+      } else {
+        const quartile = Math.round(ratio * 4);
+        if (quartile !== this.lastQuartile) {
+          this.lastQuartile = quartile;
+          if (pulse && quartile > 0 && quartile < 4) {
+            this.spRefr.setValue(1.28);
+          }
+        }
+      }
+      this._updateLabelDisplay();
+      this._syncAria();
+      this.cfg.onChange(this.value);
+    }
+
+    if (emitCommit) {
+      this.cfg.onCommit(this.value);
     }
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // § 5  SPRING LOOP
+  // § 6  SPRING LOOP
   // ─────────────────────────────────────────────────────────────────────────
 
   private _kick(): void {
@@ -713,11 +914,11 @@ export class LiquidGlassSlider {
 
   private _loop(): void {
     const dt = Math.min(0.032, 1 / 60);
-    // Decay stretch smoothly back toward 0 when drag velocity drops
     if (!this.isPressed || performance.now() - this.lastPointerTs > 36) {
       this.spStretch.setTarget(0);
     }
 
+    const posRatio = this.spPos.update(dt);
     const sc = this.spScale.update(dt);
     const bo = this.spBrightness.update(dt);
     const sr = this.spRefr.update(dt);
@@ -726,14 +927,16 @@ export class LiquidGlassSlider {
     const sx = sc * (1 + stretch);
     const sy = sc * (1 - stretch * 0.45);
 
-    // Scale + squash/stretch + brightness applied directly on the thumb element
     this.thumb.style.transform = `scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
     this.thumb.style.backgroundColor = `rgba(255,255,255,${bo.toFixed(3)})`;
+    this.thumb.style.boxShadow = this.isPressed
+      ? "0 4px 18px rgba(0,0,0,0.20), inset 2px 6px 20px rgba(0,0,0,0.09), inset -2px -6px 20px rgba(255,255,255,0.16)"
+      : "0 8px 24px rgba(0,0,0,0.36), 0 1px 3px rgba(0,0,0,0.22), inset 0 1px 1px rgba(255,255,255,0.65)";
 
-    // Clone opacity is the inverse of the thumb's white fill
     this.thumbClone.style.opacity = (1 - bo).toFixed(3);
 
-    // Dynamic refraction scale + subtle per-channel prism dispersion
+    this._renderPosition(posRatio);
+
     if (this.filter) {
       const maxSafe = this.filter.maxSafeScale;
       const softClamp = (raw: number) => maxSafe * Math.tanh(raw / maxSafe);
@@ -749,6 +952,7 @@ export class LiquidGlassSlider {
     }
 
     const settled =
+      this.spPos.isSettled() &&
       this.spScale.isSettled() &&
       this.spBrightness.isSettled() &&
       this.spRefr.isSettled() &&
@@ -761,13 +965,11 @@ export class LiquidGlassSlider {
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // § 6  POINTER EVENTS
+  // § 7  POINTER & KEYBOARD EVENTS
   // ─────────────────────────────────────────────────────────────────────────
 
   private _bindEvents(): void {
-    const { trackWidth, thumbWidth, thumbHeight } = this.cfg;
-    const restScale = thumbHeight / thumbWidth;
-    const pressScale = this.cfg.pressScale;
+    const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
 
     const applyRestTargets = () => {
       this.spScale.setTarget(restScale);
@@ -776,41 +978,43 @@ export class LiquidGlassSlider {
       this.spStretch.setTarget(0);
     };
 
-    // ── Down ─────────────────────────────────────────────────────────────
-    const onDown = (clientX: number) => {
+    const beginPress = (clientX: number) => {
       if (this.isDestroyed) return;
       this.isPressed = true;
       this.lastPointerX = clientX;
       this.lastPointerTs = performance.now();
       this.thumb.style.cursor = "grabbing";
-      this.spScale.setTarget(pressScale);
+      this.spScale.setTarget(this.cfg.pressScale);
       this.spBrightness.setTarget(0.06);
       this.spRefr.setTarget(1.1);
       this._kick();
     };
 
-    // ── Move ─────────────────────────────────────────────────────────────
-    const onMove = (clientX: number) => {
+    const dragTo = (clientX: number, glideSpring: boolean) => {
       if (!this.isPressed || this.isDestroyed) return;
       const now = performance.now();
       const dtMs = Math.max(4, now - this.lastPointerTs);
-      const vx = Math.abs(clientX - this.lastPointerX) / dtMs; // px/ms
+      const vx = Math.abs(clientX - this.lastPointerX) / dtMs;
       this.lastPointerX = clientX;
       this.lastPointerTs = now;
       this.spStretch.setTarget(Math.min(0.16, vx * 0.08));
 
-      const scaledW = thumbWidth * restScale;
-      const trackRect = this.track.getBoundingClientRect();
-      const x0 = trackRect.left + scaledW / 2;
-      const usableW = trackWidth - scaledW;
-      const clamped = Math.max(x0, Math.min(x0 + usableW, clientX));
-      this.value = ((clamped - x0) / usableW) * 100;
-      this._updatePosition();
+      const rawRatio = this._clientXToRatio(clientX);
+      const snappedVal = this._ratioToValue(rawRatio);
+      const targetRatio = this._valueToRatio(snappedVal);
+
+      if (glideSpring) {
+        this.spPos.setTarget(targetRatio);
+      } else {
+        this.spPos.setValue(targetRatio);
+        this.spPos.setTarget(targetRatio);
+      }
+
+      this._commitValue(snappedVal, false, true);
       this._kick();
     };
 
-    // ── Up ───────────────────────────────────────────────────────────────
-    const onUp = () => {
+    const endPress = () => {
       if (!this.isPressed || this.isDestroyed) return;
       this.isPressed = false;
       this.thumb.style.cursor = "grab";
@@ -837,33 +1041,198 @@ export class LiquidGlassSlider {
       }
     });
 
-    // Pointer events — capture on thumb, global move/up
+    // Thumb pointer capture
     this.thumb.addEventListener("pointerdown", (e) => {
       e.preventDefault();
+      e.stopPropagation();
+      this.track.focus({ preventScroll: true });
       this.thumb.setPointerCapture(e.pointerId);
-      onDown(e.clientX);
+      beginPress(e.clientX);
     });
-    this.thumb.addEventListener("pointermove", (e) => onMove(e.clientX));
-    this.thumb.addEventListener("pointerup", () => onUp());
-    this.thumb.addEventListener("pointercancel", () => onUp());
+    this.thumb.addEventListener("pointermove", (e) => dragTo(e.clientX, false));
+    this.thumb.addEventListener("pointerup", () => endPress());
+    this.thumb.addEventListener("pointercancel", () => endPress());
+
+    // Track click-anywhere & scrub
+    this.track.addEventListener("pointerdown", (e) => {
+      if (this.isDestroyed) return;
+      e.preventDefault();
+      this.track.focus({ preventScroll: true });
+      this.track.setPointerCapture(e.pointerId);
+      this.trackDragStartX = e.clientX;
+      this.trackDragMoved = false;
+      beginPress(e.clientX);
+
+      const targetVal = this._ratioToValue(this._clientXToRatio(e.clientX));
+      const targetRatio = this._valueToRatio(targetVal);
+      this.spPos.setTarget(targetRatio);
+      this._commitValue(targetVal, false, true);
+      this._kick();
+    });
+    this.track.addEventListener("pointermove", (e) => {
+      if (!this.isPressed) return;
+      if (Math.abs(e.clientX - this.trackDragStartX) >= 4) {
+        this.trackDragMoved = true;
+      }
+      dragTo(e.clientX, !this.trackDragMoved);
+    });
+    this.track.addEventListener("pointerup", () => endPress());
+    this.track.addEventListener("pointercancel", () => endPress());
+
+    // Keyboard navigation
+    this.track.addEventListener("keydown", (e) => {
+      if (this.isDestroyed) return;
+      const span = this.cfg.max - this.cfg.min;
+      const baseStep = this.cfg.step > 0 ? this.cfg.step : span / 100;
+      const mult = e.shiftKey ? 10 : 1;
+      let next: number | null = null;
+
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+        next = this.value + baseStep * mult;
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+        next = this.value - baseStep * mult;
+      } else if (e.key === "PageUp") {
+        next = this.value + span / 10;
+      } else if (e.key === "PageDown") {
+        next = this.value - span / 10;
+      } else if (e.key === "Home") {
+        next = this.cfg.min;
+      } else if (e.key === "End") {
+        next = this.cfg.max;
+      }
+
+      if (next !== null) {
+        e.preventDefault();
+        const snapped = this._snapValue(next);
+        this.spPos.setTarget(this._valueToRatio(snapped));
+        this.spRefr.setValue(1.24);
+        this._commitValue(snapped, true, false);
+        this._kick();
+      }
+    });
 
     window.addEventListener("resize", this.onResizeBound);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  // § 7  PUBLIC API
+  // § 8  PUBLIC API
   // ─────────────────────────────────────────────────────────────────────────
 
-  /** Set value 0–100 programmatically. Does not trigger onCommit. */
-  setValue(v: number): void {
+  /** Set value programmatically within [min, max]. Does not trigger onCommit. */
+  setValue(v: number, animate = true): void {
     if (this.isDestroyed) return;
-    this.value = Math.max(0, Math.min(100, v));
-    this._updatePosition();
+    const snapped = this._snapValue(v);
+    const ratio = this._valueToRatio(snapped);
+    if (animate) {
+      this.spPos.setTarget(ratio);
+    } else {
+      this.spPos.setValue(ratio);
+      this.spPos.setTarget(ratio);
+    }
+    this._commitValue(snapped, false, false);
+    this._kick();
   }
 
   /** Read the current value. */
   getValue(): number {
     return this.value;
+  }
+
+  /**
+   * Update visual, range, label, and optical options in place without tearing
+   * down the DOM or rebuilding the displacement map.
+   */
+  updateOptions(partial: Partial<SliderOptions>): void {
+    if (this.isDestroyed) return;
+    let rebuildLabel = false;
+    let rebuildTicks = false;
+
+    if (partial.trackFill !== undefined) {
+      this.cfg.trackFill = partial.trackFill;
+      this.fill.style.background = partial.trackFill;
+      const glow = inferGlowColor(partial.trackFill, this.cfg.trackGlowColor);
+      this.fill.style.boxShadow = `0 0 12px ${glow}`;
+    }
+    if (partial.trackGlowColor !== undefined) {
+      this.cfg.trackGlowColor = partial.trackGlowColor;
+      const glow = inferGlowColor(this.cfg.trackFill, partial.trackGlowColor);
+      this.fill.style.boxShadow = `0 0 12px ${glow}`;
+    }
+    if (partial.trackBackground !== undefined) {
+      this.cfg.trackBackground = partial.trackBackground;
+      this.track.style.background = partial.trackBackground;
+    }
+    if (partial.pressScale !== undefined) {
+      this.cfg.pressScale = partial.pressScale;
+      if (this.isPressed) this.spScale.setTarget(partial.pressScale);
+    }
+    if (partial.refractionScale !== undefined) {
+      this.cfg.refractionScale = partial.refractionScale;
+    }
+    if (partial.specularAlpha !== undefined) {
+      this.cfg.specularAlpha = partial.specularAlpha;
+      this.specAlphaEl?.setAttribute("slope", String(partial.specularAlpha));
+    }
+    if (partial.ariaLabel !== undefined) {
+      this.cfg.ariaLabel = partial.ariaLabel;
+      this.track.setAttribute("aria-label", partial.ariaLabel);
+    }
+    if (partial.min !== undefined || partial.max !== undefined) {
+      const nextMin = partial.min ?? this.cfg.min;
+      const nextMax = partial.max ?? this.cfg.max;
+      this.cfg.min = Math.min(nextMin, nextMax);
+      this.cfg.max = Math.max(nextMin, nextMax);
+      rebuildTicks = true;
+    }
+    if (partial.step !== undefined) {
+      this.cfg.step = Math.max(0, partial.step);
+      rebuildTicks = true;
+    }
+    if (partial.showTicks !== undefined && partial.showTicks !== this.cfg.showTicks) {
+      this.cfg.showTicks = partial.showTicks;
+      rebuildTicks = true;
+    }
+    if ("labelPosition" in partial) {
+      this.cfg.labelPosition = partial.labelPosition;
+      rebuildLabel = true;
+    }
+    if (partial.labelSticky !== undefined) {
+      this.cfg.labelSticky = partial.labelSticky;
+      rebuildLabel = true;
+    }
+    if (partial.labelDecimals !== undefined) {
+      this.cfg.labelDecimals = partial.labelDecimals;
+      rebuildLabel = true;
+    }
+    if (partial.labelFont !== undefined) {
+      this.cfg.labelFont = partial.labelFont;
+      if (this.labelEl) this.labelEl.style.font = partial.labelFont;
+    }
+    if (partial.labelColor !== undefined) {
+      this.cfg.labelColor = partial.labelColor;
+      if (this.labelEl) this.labelEl.style.color = partial.labelColor;
+    }
+    if (partial.labelGap !== undefined) {
+      this.cfg.labelGap = partial.labelGap;
+      rebuildLabel = true;
+    }
+    if (partial.labelFormatter !== undefined) {
+      this.cfg.labelFormatter = partial.labelFormatter;
+      rebuildLabel = true;
+    }
+
+    if (rebuildTicks) this._buildTicks();
+    if (rebuildLabel) this._buildLabel();
+
+    const targetVal = partial.value !== undefined ? partial.value : this.value;
+    const snapped = this._snapValue(targetVal);
+    const ratio = this._valueToRatio(snapped);
+    this.value = snapped;
+    this.spPos.setTarget(ratio);
+    this._updateLabelDisplay();
+    this._syncAria();
+    this._renderPosition(this.spPos.getValue());
+    this._kick();
   }
 
   /** Tear down: cancel rAF, remove SVG filter, clear DOM. */

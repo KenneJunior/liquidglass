@@ -12,6 +12,7 @@ import type {
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
 import { MathUtils } from "../core/Mathutils.ts";
+import { sharedOpticalWorker } from "../core/OpticalWorker.ts";
 
 interface BakedOpticalMaps {
   dispURL: string;
@@ -49,6 +50,24 @@ function getDefaultCurvature(shape: ConcreteGlassShape): number {
     case "card":
       return 4.0;
   }
+}
+
+/**
+ * Compute an SVG 4x5 feColorMatrix string that decodes our normal-encoded
+ * directional specular basis (R = fresnel*(0.5+0.5*onx), G = fresnel*(0.5+0.5*ony),
+ * B = fresnel, A = op) for an arbitrary unit light vector (lx, ly).
+ */
+function buildSpecularDirMatrix(lx: number, ly: number): string {
+  const len = Math.hypot(lx, ly) || 1;
+  const ux = lx / len;
+  const uy = ly / len;
+  const w = 0.68;
+  const amb = 0.32;
+  const cR = (2 * w * ux).toFixed(4);
+  const cG = (2 * w * uy).toFixed(4);
+  const cB = (amb - w * (ux + uy)).toFixed(4);
+  const row = `${cR} ${cG} ${cB} 0 0`;
+  return `${row} ${row} ${row} 0 0 0 1 0`;
 }
 
 /**
@@ -172,6 +191,7 @@ export class GlassFilterBuilder {
     const mapIdR = `${id}-map-r`;
     const mapIdG = `${id}-map-g`;
     const mapIdB = `${id}-map-b`;
+    const isChromatic = opts.aberration > 0.001;
 
     const svg = this.createSVGElement(
       id,
@@ -183,7 +203,8 @@ export class GlassFilterBuilder {
       dispURL,
       specURL,
       maxDisp,
-      opts
+      opts,
+      isChromatic
     );
     document.body.appendChild(svg);
 
@@ -191,6 +212,8 @@ export class GlassFilterBuilder {
     const dispImgEl = svg.querySelector<SVGFEImageElement>(`#${id}-disp-img`);
     const neutralFloodEl = svg.querySelector<SVGFEFloodElement>(`#${id}-neutral`);
     const specImgEl = svg.querySelector<SVGFEImageElement>(`#${id}-spec-img`);
+    const specDirEl = svg.querySelector<SVGFEColorMatrixElement>(`#${id}-spec-dir`);
+    const specAlphaEl = svg.querySelector<SVGFEFuncAElement>(`#${id}-spec-alpha`);
 
     const result: FilterCacheResult = {
       id,
@@ -201,6 +224,7 @@ export class GlassFilterBuilder {
       mapElB: svg.querySelector(`#${mapIdB}`),
       offsetR: svg.querySelector(`#${id}-offset-r`),
       offsetB: svg.querySelector(`#${id}-offset-b`),
+      isChromatic,
       svg,
       syncBounds: (nextW: number, nextH: number) => {
         const w = Math.max(1, Math.round(nextW));
@@ -217,13 +241,20 @@ export class GlassFilterBuilder {
         specImgEl?.setAttribute("height", hStr);
         result.maxSafeScale = Math.max(8, Math.min(w, h) * 0.88);
       },
+      setSpecularLight: (lx: number, ly: number) => {
+        specDirEl?.setAttribute("values", buildSpecularDirMatrix(lx, ly));
+      },
+      setSpecularAlpha: (alpha: number) => {
+        specAlphaEl?.setAttribute("slope", String(alpha));
+      },
     };
 
     return result;
   }
 
   /**
-   * Bake 1D/2D Snell displacement & dual-lobe specular highlight into PNG object URLs.
+   * Bake 1D/2D Snell displacement & directional specular basis into PNG object URLs.
+   * Offloads heavy math + PNG encoding to a Web Worker + OffscreenCanvas when available.
    */
   private async bakeOpticalMaps(
     el: HTMLElement,
@@ -236,6 +267,50 @@ export class GlassFilterBuilder {
     opts: ResolvedSurfaceFilterOptions,
     maskUrl: string | null
   ): Promise<BakedOpticalMaps> {
+    let maskImg: HTMLImageElement | null = null;
+    let maskBuffer: ArrayBuffer | undefined;
+
+    if (maskUrl) {
+      maskImg = await MathUtils.loadImage(maskUrl);
+      maskImg.width = W;
+      maskImg.height = H;
+      this.applyElementMask(el, maskUrl);
+
+      const c = document.createElement("canvas");
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      if (ctx) {
+        ctx.drawImage(maskImg, 0, 0, W, H);
+        const imgData = ctx.getImageData(0, 0, W, H);
+        maskBuffer = imgData.data.buffer;
+      }
+    }
+
+    const workerRes = await sharedOpticalWorker.bake({
+      W,
+      H,
+      R,
+      shape,
+      curvature,
+      cornerSmoothing,
+      glassThickness: opts.glassThickness,
+      bezelWidth: opts.bezelWidth,
+      refractiveIndex: opts.refractiveIndex,
+      maskBuffer,
+    });
+
+    if (workerRes) {
+      const dispURL = URL.createObjectURL(workerRes.dispBlob);
+      const specURL = URL.createObjectURL(workerRes.specBlob);
+      await Promise.all([
+        this.predecodeUrl(dispURL),
+        this.predecodeUrl(specURL),
+      ]);
+      return { dispURL, specURL, maxDisp: workerRes.maxDisp };
+    }
+
+    // Main-thread fallback when Worker or OffscreenCanvas is unavailable
     const profile = MathUtils.calculateDisplacementMap1D(
       opts.glassThickness,
       opts.bezelWidth,
@@ -252,20 +327,20 @@ export class GlassFilterBuilder {
     let dispData: ImageData;
     let specData: ImageData;
 
-    if (maskUrl) {
-      dispData = await this.createDisplacementFromMask(
-        el,
-        maskUrl,
+    if (maskImg) {
+      dispData = MathUtils.calculateDisplacementFromAlpha(
+        maskImg,
         W,
         H,
         opts.bezelWidth,
-        maxDisp
+        maxDisp,
+        profile
       );
-      specData = MathUtils.calculateCardSpecularHighlight(
+      specData = MathUtils.calculateAlphaMaskSpecularHighlight(
+        maskImg,
         W,
         H,
-        R,
-        cornerSmoothing
+        true
       );
     } else if (shape === "circle") {
       dispData = MathUtils.calculateCircleDisplacementMap2D(
@@ -277,7 +352,7 @@ export class GlassFilterBuilder {
         maxDisp,
         profile
       );
-      specData = MathUtils.calculateCircleSpecularHighlight(W, H);
+      specData = MathUtils.calculateCircleSpecularHighlight(W, H, true);
     } else if (shape === "pill") {
       dispData = MathUtils.calculatePillDisplacementMap2D(
         W,
@@ -288,7 +363,7 @@ export class GlassFilterBuilder {
         maxDisp,
         profile
       );
-      specData = MathUtils.calculatePillSpecularHighlight(W, H);
+      specData = MathUtils.calculatePillSpecularHighlight(W, H, true);
     } else {
       dispData = MathUtils.calculateCardDisplacementMap2D(
         W,
@@ -305,7 +380,8 @@ export class GlassFilterBuilder {
         W,
         H,
         R,
-        cornerSmoothing
+        cornerSmoothing,
+        true
       );
     }
 
@@ -340,34 +416,9 @@ export class GlassFilterBuilder {
   }
 
   /**
-   * Create displacement data from a custom mask image
-   */
-  private async createDisplacementFromMask(
-    el: HTMLElement,
-    maskUrl: string,
-    W: number,
-    H: number,
-    bezelWidth: number,
-    maxDisp: number
-  ): Promise<ImageData> {
-    const maskImg = await MathUtils.loadImage(maskUrl);
-    maskImg.width = W;
-    maskImg.height = H;
-
-    const dispData = MathUtils.calculateDisplacementFromAlpha(
-      maskImg,
-      W,
-      H,
-      bezelWidth,
-      maxDisp
-    );
-
-    this.applyElementMask(el, maskUrl);
-    return dispData;
-  }
-
-  /**
-   * Create the SVG element containing the filter definition
+   * Create the SVG element containing the filter definition.
+   * Automatically uses a fast single-pass displacement pipeline when aberration <= 0.001,
+   * and decodes the directional specular basis via a live-updatable feColorMatrix.
    */
   private createSVGElement(
     id: string,
@@ -379,7 +430,8 @@ export class GlassFilterBuilder {
     dispURL: string,
     specURL: string,
     maxDisp: number,
-    opts: ResolvedSurfaceFilterOptions
+    opts: ResolvedSurfaceFilterOptions,
+    isChromatic: boolean
   ): SVGSVGElement {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("aria-hidden", "true");
@@ -395,19 +447,14 @@ export class GlassFilterBuilder {
     const scaleR = baseScale * (1 - dispSpread);
     const scaleG = baseScale;
     const scaleB = softClamp(baseScale * (1 + dispSpread));
+    const defaultSpecMatrix = buildSpecularDirMatrix(0, -1);
 
-    svg.innerHTML = `
-    <defs>
-      <filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" color-interpolation-filters="sRGB">
-        <feGaussianBlur in="SourceGraphic" stdDeviation="${
-          opts.backdrop.blur
-        }" edgeMode="duplicate" result="blurred"/>
-        <feImage id="${id}-disp-img" href="${dispURL}" x="0" y="0" width="${W}" height="${H}" result="disp_map" preserveAspectRatio="none"/>
+    const displacementStage = isChromatic
+      ? `
         <feFlood id="${id}-neutral" flood-color="rgb(128,128,128)" flood-opacity="1" x="0" y="0" width="${W}" height="${H}" result="neutral_disp"/>
-
-        <feColorMatrix in="blurred" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="red_channel"/>
-        <feColorMatrix in="blurred" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="green_channel"/>
-        <feColorMatrix in="blurred" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="blue_channel"/>
+        <feColorMatrix in="brightened" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="red_channel"/>
+        <feColorMatrix in="brightened" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="green_channel"/>
+        <feColorMatrix in="brightened" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="blue_channel"/>
 
         <feOffset id="${id}-offset-r" in="disp_map" dx="0" dy="0" result="disp_map_r_raw"/>
         <feOffset id="${id}-offset-b" in="disp_map" dx="0" dy="0" result="disp_map_b_raw"/>
@@ -419,9 +466,17 @@ export class GlassFilterBuilder {
         <feDisplacementMap id="${mapIdB}" in="blue_channel" in2="disp_map_b" scale="${scaleB}" xChannelSelector="R" yChannelSelector="G" result="blue_disp"/>
 
         <feComposite in="red_disp" in2="green_disp" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="rg_combine"/>
-        <feComposite in="blue_disp" in2="rg_combine" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="displaced"/>
+        <feComposite in="blue_disp" in2="rg_combine" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="displaced"/>`
+      : `
+        <feDisplacementMap id="${mapIdG}" in="brightened" in2="disp_map" scale="${scaleG}" xChannelSelector="R" yChannelSelector="G" result="displaced"/>`;
 
-        <feColorMatrix in="displaced" type="saturate" values="${
+    svg.innerHTML = `
+    <defs>
+      <filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" color-interpolation-filters="sRGB">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="${
+          opts.backdrop.blur
+        }" edgeMode="duplicate" result="blurred"/>
+        <feColorMatrix in="blurred" type="saturate" values="${
           opts.backdrop.saturation
         }" result="saturated"/>
 
@@ -431,11 +486,15 @@ export class GlassFilterBuilder {
             <feFuncB type="linear" slope="${opts.backdrop.brightness}"/>
         </feComponentTransfer>
 
+        <feImage id="${id}-disp-img" href="${dispURL}" x="0" y="0" width="${W}" height="${H}" result="disp_map" preserveAspectRatio="none"/>
+        ${displacementStage}
+
         <feImage id="${id}-spec-img" href="${specURL}" x="0" y="0" width="${W}" height="${H}" result="specular" preserveAspectRatio="none"/>
-        <feComponentTransfer in="specular" result="spec_faded">
-          <feFuncA type="linear" slope="${opts.specularAlpha}"/>
+        <feColorMatrix id="${id}-spec-dir" in="specular" type="matrix" values="${defaultSpecMatrix}" result="specular_lit"/>
+        <feComponentTransfer in="specular_lit" result="spec_faded">
+          <feFuncA id="${id}-spec-alpha" type="linear" slope="${opts.specularAlpha}"/>
         </feComponentTransfer>
-        <feBlend in="spec_faded" in2="brightened" mode="screen"/>
+        <feBlend in="spec_faded" in2="displaced" mode="screen"/>
       </filter>
     </defs>`;
 

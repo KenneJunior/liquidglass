@@ -41,6 +41,11 @@ export { LiquidGlassSurface } from "./components/surface.ts";
 export { LiquidGlassCircle } from "./components/circle.ts";
 export { LiquidGlassPill } from "./components/pill.ts";
 export { LiquidGlassCard } from "./components/card.ts";
+export { LiquidGlassSegmented } from "./components/segmented.ts";
+export { LiquidGlassDock } from "./components/dock.ts";
+export { LiquidGlassMenu } from "./components/menu.ts";
+export { LiquidGlassInput } from "./components/input.ts";
+export { LiquidGlassKnob } from "./components/knob.ts";
 
 export {
   buildGlassFilterAsync,
@@ -58,6 +63,14 @@ export type {
   CardOptions,
   SliderOptions,
   SwitchOptions,
+  SegmentedItem,
+  SegmentedOptions,
+  DockItem,
+  DockOptions,
+  MenuItem,
+  MenuOptions,
+  InputOptions,
+  KnobOptions,
   RippleOptions,
   ShatterOptions,
 } from "./types/Types.ts";

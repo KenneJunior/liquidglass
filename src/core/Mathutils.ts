@@ -89,71 +89,210 @@ export class MathUtils {
     }
 
     /**
-     * Calculate displacement map from a mask image's alpha channel
-     *
-     * Extracts normal vectors from alpha gradients to create a displacement map.
-     * This allows custom mask shapes (via data-lg-mask attribute) to control
-     * where the glass effects is applied and how it distorts.
-     *
-     * @param maskImg Loaded mask image
-     * @param W Canvas width
-     * @param H Canvas height
-     * @param _bw Bezel width (for context)
-     * @param maxD Maximum displacement magnitude for scaling
-     * @return ImageData containing normalized displacement vectors (R=X, G=Y)
+     * Exact 1D Felzenszwalb-Huttenlocher squared Euclidean distance transform pass.
+     */
+    private static edt1D(
+        f: Float32Array,
+        out: Float32Array,
+        n: number,
+        v: Int32Array,
+        z: Float32Array
+    ): void {
+        const INF = 1e12;
+        let k = 0;
+        v[0] = 0;
+        z[0] = -INF;
+        z[1] = INF;
+
+        for (let q = 1; q < n; q++) {
+            const fq = f[q] + q * q;
+            let vk = v[k];
+            let s = (fq - (f[vk] + vk * vk)) / (2 * q - 2 * vk);
+            while (k > 0 && s <= z[k]) {
+                k--;
+                vk = v[k];
+                s = (fq - (f[vk] + vk * vk)) / (2 * q - 2 * vk);
+            }
+            k++;
+            v[k] = q;
+            z[k] = s;
+            z[k + 1] = INF;
+        }
+
+        k = 0;
+        for (let q = 0; q < n; q++) {
+            while (z[k + 1] < q) k++;
+            const dx = q - v[k];
+            out[q] = dx * dx + f[v[k]];
+        }
+    }
+
+    /**
+     * Compute a 2D Euclidean distance field (in px from mask boundary) from an RGBA pixel buffer.
+     */
+    public static computeAlphaDistanceField(
+        srcData: Uint8ClampedArray,
+        W: number,
+        H: number
+    ): Float32Array {
+        const INF = 1e12;
+        const size = W * H;
+        const dist = new Float32Array(size);
+
+        for (let i = 0; i < size; i++) {
+            const a = srcData[i * 4 + 3];
+            dist[i] = a >= 128 ? INF : 0;
+        }
+
+        const maxDim = Math.max(W, H);
+        const f = new Float32Array(maxDim);
+        const out = new Float32Array(maxDim);
+        const v = new Int32Array(maxDim);
+        const z = new Float32Array(maxDim + 1);
+
+        // Pass 1: columns
+        for (let x = 0; x < W; x++) {
+            for (let y = 0; y < H; y++) {
+                f[y] = dist[y * W + x];
+            }
+            this.edt1D(f, out, H, v, z);
+            for (let y = 0; y < H; y++) {
+                dist[y * W + x] = out[y];
+            }
+        }
+
+        // Pass 2: rows
+        for (let y = 0; y < H; y++) {
+            const rowOff = y * W;
+            for (let x = 0; x < W; x++) {
+                f[x] = dist[rowOff + x];
+            }
+            this.edt1D(f, out, W, v, z);
+            for (let x = 0; x < W; x++) {
+                const rawDist = Math.sqrt(out[x]);
+                const borderDist = Math.min(
+                    x + 0.5,
+                    W - x - 0.5,
+                    y + 0.5,
+                    H - y - 0.5
+                );
+                const a = srcData[(rowOff + x) * 4 + 3];
+                const subPixelBias = a > 0 && a < 255 ? (a / 255 - 0.5) * 0.65 : 0;
+                dist[rowOff + x] = Math.max(0, Math.min(rawDist, borderDist) + subPixelBias);
+            }
+        }
+
+        return dist;
+    }
+
+    /**
+     * Calculate displacement map from a mask image's alpha channel using a true 2D
+     * Euclidean Distance Field (EDT), giving custom shapes full `bezelWidth` dome
+     * refraction instead of a 1-pixel edge fringe.
      */
     public static calculateDisplacementFromAlpha(
         maskImg: HTMLImageElement,
         W: number,
         H: number,
-        _bw: number,
-        maxD: number
+        bw: number,
+        maxD: number,
+        profile?: Float32Array
     ): ImageData {
         const canvas = document.createElement("canvas");
         canvas.width = W;
         canvas.height = H;
-        const ctx = canvas.getContext("2d", {willReadFrequently: true});
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
         if (!ctx) return new ImageData(W, H);
 
-        // Draw the mask and extract pixel data
+        ctx.drawImage(maskImg, 0, 0, W, H);
+        const srcData = ctx.getImageData(0, 0, W, H).data;
+        const outImg = new ImageData(W, H);
+        new Uint32Array(outImg.data.buffer).fill(0xff808080);
+
+        const distField = this.computeAlphaDistanceField(srcData, W, H);
+        const safeBw = Math.max(1, bw || 24);
+        const safeMaxD = maxD || 1;
+        const outData = outImg.data;
+
+        for (let y = 1; y < H - 1; y++) {
+            for (let x = 1; x < W - 1; x++) {
+                const pIdx = y * W + x;
+                const alpha = srcData[pIdx * 4 + 3];
+                if (alpha === 0) continue;
+
+                const edgeDist = distField[pIdx];
+                if (edgeDist > safeBw) continue;
+
+                const gx = distField[pIdx + 1] - distField[pIdx - 1];
+                const gy = distField[pIdx + W] - distField[pIdx - W];
+                const gLen = Math.hypot(gx, gy);
+                if (gLen < 1e-5) continue;
+
+                const inx = gx / gLen;
+                const iny = gy / gLen;
+                const op = alpha / 255;
+
+                const dVal = profile
+                    ? this.sampleProfile(profile, edgeDist, safeBw)
+                    : safeMaxD * (1 - edgeDist / safeBw);
+
+                this.writeDispPixel(outData, pIdx * 4, inx, iny, dVal, safeMaxD, op, x, y);
+            }
+        }
+        return outImg;
+    }
+
+    /**
+     * Calculate rim specular highlight (or directional normal basis) for a custom alpha mask.
+     */
+    public static calculateAlphaMaskSpecularHighlight(
+        maskImg: HTMLImageElement,
+        W: number,
+        H: number,
+        directionalBasis = false
+    ): ImageData {
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return new ImageData(W, H);
+
         ctx.drawImage(maskImg, 0, 0, W, H);
         const srcData = ctx.getImageData(0, 0, W, H).data;
         const outImg = new ImageData(W, H);
         const outData = outImg.data;
+        const distField = this.computeAlphaDistanceField(srcData, W, H);
+        const rimWidth = Math.max(3, Math.min(11, Math.min(W, H) * 0.12));
 
-        // Initialize with neutral displacement (128 = no offset)
-        for (let i = 0; i < outData.length; i += 4) {
-            outData[i] = outData[i + 1] = 128;
-            outData[i + 3] = 255;
-        }
-
-        // Calculate displacement from alpha gradients using Sobel-like edge detection
         for (let y = 1; y < H - 1; y++) {
             for (let x = 1; x < W - 1; x++) {
-                const idx = (y * W + x) * 4;
-                const alpha = srcData[idx + 3];
+                const pIdx = y * W + x;
+                const alpha = srcData[pIdx * 4 + 3];
+                if (alpha === 0) continue;
 
-                if (alpha > 0) {
-                    // Sample neighbors
-                    const aTop = srcData[((y - 1) * W + x) * 4 + 3] || 0;
-                    const aBot = srcData[((y + 1) * W + x) * 4 + 3] || 0;
-                    const aLef = srcData[(y * W + (x - 1)) * 4 + 3] || 0;
-                    const aRig = srcData[(y * W + (x + 1)) * 4 + 3] || 0;
+                const edgeDist = distField[pIdx];
+                if (edgeDist > rimWidth) continue;
 
-                    // Compute gradients (normalized -1 to 1)
-                    const dX = (aLef - aRig) / 255;
-                    const dY = (aTop - aBot) / 255;
+                const gx = distField[pIdx + 1] - distField[pIdx - 1];
+                const gy = distField[pIdx + W] - distField[pIdx - W];
+                const gLen = Math.hypot(gx, gy);
+                if (gLen < 1e-5) continue;
 
-                    // Encode as normalized displacement (127 = -1, 128 = 0, 255 = +1)
-                    outData[idx] = Math.max(
-                        0,
-                        Math.min(255, 128 + dX * 127 * (maxD || 1))
-                    );
-                    outData[idx + 1] = Math.max(
-                        0,
-                        Math.min(255, 128 + dY * 127 * (maxD || 1))
-                    );
-                }
+                const onx = -gx / gLen;
+                const ony = -gy / gLen;
+                const op = alpha / 255;
+
+                this.writeSpecularPixel(
+                    outData,
+                    pIdx * 4,
+                    onx,
+                    ony,
+                    edgeDist,
+                    rimWidth,
+                    op,
+                    1,
+                    directionalBasis
+                );
             }
         }
         return outImg;
@@ -190,19 +329,16 @@ export class MathUtils {
     }
 
     /**
-     * Calculate 1D refraction profile using Snell's law
-     *
-     * Computes how much light refracts at each point along the glass surface,
-     * accounting for surface curvature, glass thickness, and refractive index.
-     * Includes a smooth Fresnel roll-off near the Total Internal Reflection (TIR)
-     * critical angle to avoid harsh banding at high refractive indices.
+     * Calculate 1D refraction profile using Snell's law with exact analytical
+     * surface derivative, Schlick Fresnel attenuation, and smooth TIR roll-off.
      *
      * @param gt Glass thickness at peak
      * @param bw Bezel (edge transition) width
      * @param ri Refractive index of glass
      * @param samples Number of sample points. Default: 128
+     * @param curvature Super-ellipse dome exponent. Default: 4
      * @return Float32Array of displacement values for contiguous memory mapping
-     * */
+     */
     public static calculateDisplacementMap1D(
         gt: number,
         bw: number,
@@ -213,27 +349,24 @@ export class MathUtils {
         const safeRi = Math.max(1, ri);
         const eta = 1 / safeRi;
         const etaSq = eta * eta;
+        const p = Math.max(1.2, curvature);
+        const f0 = Math.pow((safeRi - 1) / (safeRi + 1), 2);
 
         const result = new Float32Array(samples);
-        const dxOffset = 0.0001;
 
         for (let i = 0; i < samples; i++) {
             const x = i / samples;
-            const y = this.surfaceProfile(x, curvature);
+            if (x <= 1e-5) continue;
 
-            const xPlus = Math.min(1, x + dxOffset);
-            const xMinus = Math.max(0, x - dxOffset);
-            const actualDx = xPlus - xMinus;
+            const u = 1 - x;
+            const y = Math.pow(1 - Math.pow(u, p), 1 / p);
+            if (y <= 1e-5) continue;
 
-            if (actualDx <= 0) continue;
-
-            const dy =
-                (this.surfaceProfile(xPlus, curvature) -
-                    this.surfaceProfile(xMinus, curvature)) /
-                actualDx;
+            // Exact analytical derivative of (1 - (1 - x)^p)^(1/p): ((1 - x) / y)^(p - 1)
+            const dy = u <= 1e-6 ? 0 : Math.pow(u / Math.max(y, 1e-4), p - 1);
             const dySq = dy * dy;
 
-            // cos^2(i) is equivalent to ny^2 = 1 / (dy^2 + 1)
+            // cos^2(i) = ny^2 = 1 / (dy^2 + 1)
             const cosISq = 1 / (dySq + 1);
 
             // Snell's law discriminant: k = 1 - eta^2 * sin^2(i)
@@ -251,10 +384,19 @@ export class MathUtils {
                 const rf1 = eta - c * ny;
 
                 if (rf1 !== 0) {
+                    const cosI = 1 / mag;
+                    const fresnelReflect = f0 + (1 - f0) * Math.pow(1 - cosI, 5);
+                    const transmission = 1 - fresnelReflect * 0.55;
                     const tirFade = this.smoothstep(0, 0.085, k);
+                    const boundaryFeather = this.smoothstep(0, 0.035, x);
+
                     const rawDisp = rf0 * ((y * bw + gt) / rf1);
                     const maxAllowed = Math.max(gt * 1.5, bw * 1.5);
-                    result[i] = this.clamp(rawDisp, -maxAllowed, maxAllowed) * tirFade;
+                    result[i] =
+                        this.clamp(rawDisp, -maxAllowed, maxAllowed) *
+                        tirFade *
+                        transmission *
+                        boundaryFeather;
                 }
             }
         }
@@ -279,7 +421,19 @@ export class MathUtils {
     }
 
     /**
-     * Write normalized (dX, dY) displacement into RGBA ImageData.
+     * Interleaved Gradient Noise (triangular PDF in [-0.5, +0.5]) to eliminate
+     * 8-bit quantization banding in SVG feDisplacementMap ramps.
+     */
+    private static ignTriangular(x: number, y: number): number {
+        const f1 = (0.06711056 * x + 0.00583715 * y) % 1;
+        const n1 = (52.9829189 * f1) % 1;
+        const f2 = (0.06711056 * (x + 17) + 0.00583715 * (y + 31)) % 1;
+        const n2 = (52.9829189 * f2) % 1;
+        return (n1 + n2 - 1) * 0.5;
+    }
+
+    /**
+     * Write normalized (dX, dY) displacement into RGBA ImageData with optional IGN dithering.
      */
     private static writeDispPixel(
         data: Uint8ClampedArray,
@@ -288,17 +442,34 @@ export class MathUtils {
         iny: number,
         dVal: number,
         safeMaxD: number,
-        op: number
+        op: number,
+        px = 0,
+        py = 0
     ): void {
+        if (Math.abs(dVal) < 1e-4 || op <= 0) {
+            data[idx] = 128;
+            data[idx + 1] = 128;
+            return;
+        }
         const normDisp = dVal / safeMaxD;
         const dX = inx * normDisp;
         const dY = iny * normDisp;
-        data[idx] = Math.max(0, Math.min(255, Math.round(128 + dX * 127 * op)));
-        data[idx + 1] = Math.max(0, Math.min(255, Math.round(128 + dY * 127 * op)));
+        const dither = this.ignTriangular(px, py);
+        data[idx] = Math.max(
+            0,
+            Math.min(255, Math.round(128 + dX * 127 * op + dither))
+        );
+        data[idx + 1] = Math.max(
+            0,
+            Math.min(255, Math.round(128 + dY * 127 * op - dither))
+        );
     }
 
     /**
-     * Write dual-lobe specular + Fresnel intensity into RGBA ImageData.
+     * Write specular highlight into RGBA ImageData.
+     * - `directionalBasis = false`: baked dual-lobe grayscale+alpha rim catchlight
+     * - `directionalBasis = true`: normal-encoded RGB basis for real-time SVG feColorMatrix lighting
+     *   (R = fresnel*(0.5+0.5*onx), G = fresnel*(0.5+0.5*ony), B = fresnel, A = op)
      */
     private static writeSpecularPixel(
         data: Uint8ClampedArray,
@@ -308,12 +479,22 @@ export class MathUtils {
         edgeDist: number,
         rimWidth: number,
         op: number,
-        cornerBoost = 1
+        cornerBoost = 1,
+        directionalBasis = false
     ): void {
+        const t = this.clamp(1 - edgeDist / rimWidth, 0, 1);
+        const fresnel = Math.min(1, Math.pow(t, 2.25) * cornerBoost);
+
+        if (directionalBasis) {
+            data[idx] = Math.min(255, Math.round(255 * fresnel * (0.5 + 0.5 * onx)));
+            data[idx + 1] = Math.min(255, Math.round(255 * fresnel * (0.5 + 0.5 * ony)));
+            data[idx + 2] = Math.min(255, Math.round(255 * fresnel));
+            data[idx + 3] = Math.min(255, Math.round(255 * op));
+            return;
+        }
+
         const lightX = Math.cos(Math.PI / 3);
         const lightY = Math.sin(Math.PI / 3);
-        const t = this.clamp(1 - edgeDist / rimWidth, 0, 1);
-        const fresnel = Math.pow(t, 2.35);
 
         const dot = onx * lightX - ony * lightY;
         const primary = Math.pow(Math.max(0, -dot), 1.6);
@@ -322,7 +503,7 @@ export class MathUtils {
 
         const intensity = Math.min(
             1,
-            (primary * 0.9 + bounce + ambientRim) * fresnel * cornerBoost
+            (primary * 0.9 + bounce + ambientRim) * fresnel
         );
         const c = Math.min(255, Math.round(255 * intensity));
         const alpha = Math.min(255, Math.round(255 * intensity * op));
@@ -383,7 +564,7 @@ export class MathUtils {
 
                 const dVal = this.sampleProfile(profile, edgeDist, safeBw);
                 const idx = ((oY + y1) * cW + oX + x1) * 4;
-                this.writeDispPixel(data, idx, inx, iny, dVal, safeMaxD, op);
+                this.writeDispPixel(data, idx, inx, iny, dVal, safeMaxD, op, x1, y1);
             }
         }
         return img;
@@ -394,7 +575,8 @@ export class MathUtils {
      */
     public static calculateCircleSpecularHighlight(
         oW: number,
-        oH: number
+        oH: number,
+        directionalBasis = false
     ): ImageData {
         const img = new ImageData(oW, oH);
         const data = img.data;
@@ -426,7 +608,17 @@ export class MathUtils {
                 const ony = gLen > 1e-8 ? gy / gLen : 0;
 
                 const idx = (y1 * oW + x1) * 4;
-                this.writeSpecularPixel(data, idx, onx, ony, edgeDist, rimWidth, op);
+                this.writeSpecularPixel(
+                    data,
+                    idx,
+                    onx,
+                    ony,
+                    edgeDist,
+                    rimWidth,
+                    op,
+                    1,
+                    directionalBasis
+                );
             }
         }
         return img;
@@ -486,7 +678,7 @@ export class MathUtils {
 
                 const dVal = this.sampleProfile(profile, edgeDist, safeBw);
                 const idx = ((oY + y1) * cW + oX + x1) * 4;
-                this.writeDispPixel(data, idx, inx, iny, dVal, safeMaxD, op);
+                this.writeDispPixel(data, idx, inx, iny, dVal, safeMaxD, op, x1, y1);
             }
         }
         return img;
@@ -497,7 +689,8 @@ export class MathUtils {
      */
     public static calculatePillSpecularHighlight(
         oW: number,
-        oH: number
+        oH: number,
+        directionalBasis = false
     ): ImageData {
         const img = new ImageData(oW, oH);
         const data = img.data;
@@ -532,7 +725,17 @@ export class MathUtils {
                 const ony = dy * invLen;
 
                 const idx = (y1 * oW + x1) * 4;
-                this.writeSpecularPixel(data, idx, onx, ony, edgeDist, rimWidth, op);
+                this.writeSpecularPixel(
+                    data,
+                    idx,
+                    onx,
+                    ony,
+                    edgeDist,
+                    rimWidth,
+                    op,
+                    1,
+                    directionalBasis
+                );
             }
         }
         return img;
@@ -623,7 +826,7 @@ export class MathUtils {
 
                 const dVal = this.sampleProfile(profile, edgeDist, safeBw);
                 const idx = ((oY + y1) * cW + oX + x1) * 4;
-                this.writeDispPixel(data, idx, inx, iny, dVal, safeMaxD, op);
+                this.writeDispPixel(data, idx, inx, iny, dVal, safeMaxD, op, x1, y1);
             }
         }
         return img;
@@ -636,7 +839,8 @@ export class MathUtils {
         oW: number,
         oH: number,
         rad: number,
-        cornerSmoothing = 2
+        cornerSmoothing = 2,
+        directionalBasis = false
     ): ImageData {
         const img = new ImageData(oW, oH);
         const data = img.data;
@@ -705,7 +909,8 @@ export class MathUtils {
                     edgeDist,
                     rimWidth,
                     op,
-                    cornerBoost
+                    cornerBoost,
+                    directionalBasis
                 );
             }
         }
