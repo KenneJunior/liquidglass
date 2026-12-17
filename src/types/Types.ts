@@ -1,9 +1,33 @@
 /**
+ * Supported optical glass shape geometries.
+ * - `auto`: Infers circle / pill / card from element dimensions and border-radius
+ * - `circle`: Exact radial spherical/dome lens math
+ * - `pill`: Exact stadium/capsule spine SDF and continuous end-cap refraction
+ * - `card`: Architectural rounded-rect / continuous squircle SDF
+ */
+export type GlassShape = "auto" | "circle" | "pill" | "card";
+
+/**
  * Configuration options for LiquidGlass surfaces
  *
  * All properties are optional and will fall back to sensible defaults or CSS variables.
  */
 export interface LiquidGlassOptions {
+  /** Optical geometry preset. Default: 'auto' */
+  shape?: GlassShape;
+
+  /**
+   * Lens curvature exponent for surface profile (higher = sharper rim, flatter center).
+   * Circles/pills default to a smoother dome (~2.2–2.6); cards default to ~4.0.
+   */
+  domeCurvature?: number;
+
+  /**
+   * Continuous corner smoothing (squircle exponent >= 2) for cards.
+   * 2 = circular arc corners, 2.8–3.5 = iOS-style continuous squircle. Default: 2.6
+   */
+  cornerSmoothing?: number;
+
   /** Refractive index of the glass material (affects refraction intensity). Default: 1.6 */
   refractiveIndex?: number;
 
@@ -53,6 +77,49 @@ export interface LiquidGlassOptions {
   magneticPull?: number;
 }
 
+/** Configuration options tailored for LiquidGlassCircle */
+export interface CircleOptions extends Omit<LiquidGlassOptions, "shape"> {
+  /** Optional explicit diameter in px (sets element width/height if provided) */
+  diameter?: number;
+  /** Spherical dome curvature exponent. Default: 2.2 */
+  domeCurvature?: number;
+}
+
+/** Configuration options tailored for LiquidGlassPill */
+export interface PillOptions extends Omit<LiquidGlassOptions, "shape"> {
+  /** Balance 3D tilt across major/minor pill axes so wide pills don't over-pitch. Default: true */
+  axisTiltBalance?: boolean;
+  /** Capsule dome curvature exponent. Default: 2.5 */
+  domeCurvature?: number;
+}
+
+/** Configuration options tailored for LiquidGlassCard */
+export interface CardOptions extends Omit<LiquidGlassOptions, "shape"> {
+  /** Explicit corner radius in px (falls back to CSS border-radius) */
+  borderRadius?: number;
+  /** Continuous squircle corner exponent (2 = circular, 2.8 = continuous). Default: 2.8 */
+  cornerSmoothing?: number;
+}
+
+/**
+ * Normalized options accepted by GlassFilterBuilder and buildGlassFilterAsync
+ */
+export type ResolvedSurfaceFilterOptions = Required<
+  Omit<
+    LiquidGlassOptions,
+    | "enableOrb"
+    | "orbColor"
+    | "enableMobileSupport"
+    | "shape"
+    | "domeCurvature"
+    | "cornerSmoothing"
+  >
+> & {
+  shape?: GlassShape;
+  domeCurvature?: number;
+  cornerSmoothing?: number;
+};
+
 /**
  * Internal result of a built/cached glass filter
  * Used to track SVG filter elements and their properties
@@ -64,6 +131,9 @@ export interface FilterCacheResult {
   /** Maximum displacement magnitude from the displacement map */
   maxDisp: number;
 
+  /** Maximum safe SVG feDisplacementMap scale for the element's dimensions */
+  maxSafeScale: number;
+
   /** Reference to the feDisplacementMap element for runtime scale updates */
   mapElR: SVGFEDisplacementMapElement | null;
   mapElG: SVGFEDisplacementMapElement | null;
@@ -74,6 +144,9 @@ export interface FilterCacheResult {
 
   /** Reference to the SVG element containing the filter definition */
   svg: SVGSVGElement;
+
+  /** Synchronously resize SVG filter bounds & feImage boxes to match live element dimensions */
+  syncBounds: (width: number, height: number) => void;
 }
 
 

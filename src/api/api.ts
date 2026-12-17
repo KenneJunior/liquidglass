@@ -11,17 +11,25 @@
  */
 
 import type {
+  CardOptions,
+  CircleOptions,
   LiquidGlassOptions,
-  RippleOptions, ShatterOptions,
+  PillOptions,
+  RippleOptions,
+  ShatterOptions,
   SliderOptions,
   SwitchOptions,
 } from "../types/Types.ts";
 import { LiquidGlassSurface } from "../components/surface.ts";
+import { LiquidGlassCircle } from "../components/circle.ts";
+import { LiquidGlassPill } from "../components/pill.ts";
+import { LiquidGlassCard } from "../components/card.ts";
 import { LiquidGlassSlider } from "../components/slider.ts";
 import { LiquidGlassSwitch } from "../components/switch.ts";
-import {ShatterEngine} from "../effects/ShaterEngine.ts";
-import {MathUtils} from "../core/Mathutils.ts";
-import {Spring} from "../core/Spring.ts";
+import { sharedFilterBuilder } from "../components/filters.ts";
+import { ShatterEngine } from "../effects/ShaterEngine.ts";
+import { MathUtils } from "../core/Mathutils.ts";
+import { Spring } from "../core/Spring.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FEATURE OPTION TYPES
@@ -176,25 +184,62 @@ export class LiquidGlass {
    *
    */
   static init(selector: string, options?: LiquidGlassOptions): void;
-  /**
-   * Initialize glass effects on matching elements
-   *
-   * @param selectors Array of CSS selectors for elements to enhance
-   * @param options Configuration options (merged with CSS variables)
-   *
-   * @example
-   * LiquidGlass.init(['.glass-card-1','glass-card-2','glass-card-3'], {
-   *   refractiveIndex: 1.8,
-   *   maxTilt: 12,
-   *   enableOrb: true
-   * });
-   *
-   */
   static init(selectors: string[], options?: LiquidGlassOptions): void;
-  static init(selectorOrSelectors: string | string[], options: LiquidGlassOptions = {}) {
-    // support both single selector and array of selectors
+  static init(
+    selectorOrSelectors: string | string[],
+    options: LiquidGlassOptions = {}
+  ): void {
+    this.initSurfaceWithCtor(selectorOrSelectors, options, LiquidGlassSurface);
+  }
+
+  /**
+   * Initialize precision circular dome-lens glass on matching elements
+   */
+  static initCircle(selector: string, options?: CircleOptions): void;
+  static initCircle(selectors: string[], options?: CircleOptions): void;
+  static initCircle(
+    selectorOrSelectors: string | string[],
+    options: CircleOptions = {}
+  ): void {
+    this.initSurfaceWithCtor(selectorOrSelectors, options, LiquidGlassCircle);
+  }
+
+  /**
+   * Initialize precision stadium/capsule pill glass on matching elements
+   */
+  static initPill(selector: string, options?: PillOptions): void;
+  static initPill(selectors: string[], options?: PillOptions): void;
+  static initPill(
+    selectorOrSelectors: string | string[],
+    options: PillOptions = {}
+  ): void {
+    this.initSurfaceWithCtor(selectorOrSelectors, options, LiquidGlassPill);
+  }
+
+  /**
+   * Initialize precision architectural rounded-rect / squircle card glass on matching elements
+   */
+  static initCard(selector: string, options?: CardOptions): void;
+  static initCard(selectors: string[], options?: CardOptions): void;
+  static initCard(
+    selectorOrSelectors: string | string[],
+    options: CardOptions = {}
+  ): void {
+    this.initSurfaceWithCtor(selectorOrSelectors, options, LiquidGlassCard);
+  }
+
+  private static initSurfaceWithCtor<
+    TOpts extends LiquidGlassOptions,
+    TSurface extends LiquidGlassSurface
+  >(
+    selectorOrSelectors: string | string[],
+    options: TOpts,
+    SurfaceCtor: new (el: HTMLElement, opts: TOpts) => TSurface
+  ): void {
     if (Array.isArray(selectorOrSelectors)) {
-      selectorOrSelectors.forEach((sel) => this.init(sel, options));
+      selectorOrSelectors.forEach((sel) =>
+        this.initSurfaceWithCtor(sel, options, SurfaceCtor)
+      );
       return;
     }
 
@@ -202,13 +247,34 @@ export class LiquidGlass {
 
     this.injectBaseStyles();
     document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
-      if (!this.instances.has(el)) {
-        this.instances.set(el, new LiquidGlassSurface(el, options));
+      const existing = this.instances.get(el);
+      if (existing) {
+        if (existing.constructor === SurfaceCtor) {
+          existing.updateOptions(options);
+        } else {
+          const placeholder = existing.releaseForReplacement();
+          const next = new SurfaceCtor(el, options);
+          if (placeholder) next.adoptPlaceholderFilter(placeholder);
+          this.instances.set(el, next);
+        }
+      } else {
+        this.instances.set(el, new SurfaceCtor(el, options));
       }
     });
 
-    if (options.enableOrb !== false && !this.orb) {
-      this.createOrb(options.orbColor);
+    if (options.enableOrb === false) {
+      if (this.orb) {
+        this.orb.style.display = "none";
+      }
+    } else {
+      if (!this.orb) {
+        this.createOrb(options.orbColor);
+      } else {
+        this.orb.style.display = "";
+        if (options.orbColor) {
+          this.orb.style.background = `radial-gradient(circle, ${options.orbColor} 0%, transparent 70%)`;
+        }
+      }
     }
 
     // Set up pointer tracking only once globally
@@ -222,6 +288,36 @@ export class LiquidGlass {
       this.enableMobileSupport();
       this.isMobileTracking = true;
     }
+  }
+
+  /**
+   * Destroy initialized glass surfaces (all instances or matching a selector)
+   */
+  static destroy(selector?: string): void {
+    if (selector) {
+      document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+        const surface = this.instances.get(el);
+        if (surface) {
+          surface.destroy();
+          this.instances.delete(el);
+        }
+      });
+      return;
+    }
+
+    this.instances.forEach((surface) => surface.destroy());
+    this.instances.clear();
+    if (this.orb) {
+      this.orb.remove();
+      this.orb = null;
+    }
+  }
+
+  /**
+   * Clear the shared optical map cache and release object URLs
+   */
+  static clearFilterCache(): void {
+    sharedFilterBuilder.clearCache();
   }
 
   /**
@@ -251,11 +347,16 @@ export class LiquidGlass {
 
   /**
    * Bind global pointer move and leave events
-   * Updates all glass surfaces based on mouse position
+   * Updates all glass surfaces based on pointer position (mouse, pen, and touch)
    */
   static bindEvents() {
     const updateSurfaces = () => {
       this.instances.forEach((surface, el) => {
+        if (!el.isConnected) {
+          surface.destroy();
+          this.instances.delete(el);
+          return;
+        }
         const rect = el.getBoundingClientRect();
         const M = 100; // detection margin in pixels
         const near =
@@ -283,13 +384,11 @@ export class LiquidGlass {
       });
     };
 
-    // Track mouse movement (skip touch)
-    document.addEventListener("pointermove", (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
+    const handlePointer = (e: PointerEvent) => {
       this._lx = e.clientX;
       this._ly = e.clientY;
 
-      if (this.orb) {
+      if (this.orb && e.pointerType !== "touch") {
         this.orb.style.left = this._lx + "px";
         this.orb.style.top = this._ly + "px";
         this.orb.style.opacity = "1";
@@ -302,25 +401,37 @@ export class LiquidGlass {
           updateSurfaces();
         });
       }
-    });
+    };
 
-    // Hide orb and rest surfaces when pointer leaves
-    document.addEventListener("pointerleave", () => {
+    document.addEventListener("pointerdown", (e: PointerEvent) => {
+      if (e.pointerType === "touch") handlePointer(e);
+    });
+    document.addEventListener("pointermove", handlePointer);
+
+    const restAll = () => {
       if (this.orb) this.orb.style.opacity = "0";
       this.instances.forEach((s) => s.rest());
+    };
+
+    document.addEventListener("pointerup", (e: PointerEvent) => {
+      if (e.pointerType === "touch") restAll();
     });
+    document.addEventListener("pointercancel", (e: PointerEvent) => {
+      if (e.pointerType === "touch") restAll();
+    });
+    document.addEventListener("pointerleave", restAll);
   }
 
   /**
    * Enable mobile device orientation support (gyroscope)
-   * Allows glass effects to respond to device tilt
+   * Supports both standard browsers and iOS 13+ permission prompts.
    */
   static enableMobileSupport() {
-    window.addEventListener(
+    const attachListener = () => {
+      window.addEventListener(
         "deviceorientation",
         (e: DeviceOrientationEvent) => {
-          if (!e.gamma || !e.beta) return;
-          // Normalize gamma (-90..90) and beta (-180..180) to -1..1
+          if (e.gamma === null || e.beta === null) return;
           const nx = MathUtils.clamp(e.gamma / 45, -1, 1);
           const ny = MathUtils.clamp(e.beta / 45, -1, 1);
 
@@ -331,7 +442,26 @@ export class LiquidGlass {
             });
           }
         }
-    );
+      );
+    };
+
+    const devOrient = DeviceOrientationEvent as typeof DeviceOrientationEvent & {
+      requestPermission?: () => Promise<"granted" | "denied">;
+    };
+
+    if (typeof devOrient?.requestPermission === "function") {
+      const requestOnGesture = () => {
+        devOrient
+          .requestPermission!()
+          .then((state) => {
+            if (state === "granted") attachListener();
+          })
+          .catch(() => {});
+      };
+      window.addEventListener("pointerdown", requestOnGesture, { once: true });
+    } else {
+      attachListener();
+    }
   }
 
   /**

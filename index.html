@@ -55,11 +55,13 @@
             --lg-magnetic-pull: 5;
         }
 
+        html {
+            background-color: #05050a;
+        }
+
         body {
             font-family: var(--font);
-            background: radial-gradient(circle at 50% 0%, rgba(15, 15, 25, 0.4) 0%, var(--bg) 100%),
-                url('../liquidglass/src/wallpaper.jpg') center/cover fixed;
-            background-color: var(--bg);
+            background: transparent;
             color: var(--text);
 
             /* 1. Strict viewport boundaries */
@@ -75,6 +77,36 @@
             overflow: hidden;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: -12%;
+            z-index: -1;
+            pointer-events: none;
+            background: radial-gradient(circle at 50% 0%, rgba(15, 15, 25, 0.35) 0%, rgba(5, 5, 10, 0.15) 100%),
+                var(--lg-wallpaper, url('./src/wallpaper.jpg')) center/cover no-repeat;
+            will-change: transform;
+            animation: lg-bg-drift 18s ease-in-out infinite;
+        }
+
+        @keyframes lg-bg-drift {
+            0% {
+                transform: translate3d(-4%, -3%, 0) scale(1.02);
+            }
+            25% {
+                transform: translate3d(5%, -4%, 0) scale(1.04);
+            }
+            50% {
+                transform: translate3d(4%, 4%, 0) scale(1.02);
+            }
+            75% {
+                transform: translate3d(-5%, 3%, 0) scale(1.04);
+            }
+            100% {
+                transform: translate3d(-4%, -3%, 0) scale(1.02);
+            }
         }
 
         /* ── Universal Cross-Browser Scrollbars ────────────────── */
@@ -210,6 +242,46 @@
             opacity: 0.7;
         }
 
+        .fps-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 9999px;
+            border: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.25);
+            font: 500 11px/1 var(--mono);
+            font-variant-numeric: tabular-nums;
+            color: var(--text);
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        .fps-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #34D399;
+            box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
+            transition: background-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .fps-badge.warn .fps-dot {
+            background: #FBBF24;
+            box-shadow: 0 0 8px rgba(251, 191, 36, 0.65);
+        }
+
+        .fps-badge.low .fps-dot {
+            background: #F87171;
+            box-shadow: 0 0 8px rgba(248, 113, 113, 0.65);
+        }
+
+        .fps-badge .fps-unit {
+            color: var(--muted);
+            font-size: 10px;
+            letter-spacing: 0.04em;
+        }
+
         /* ── Interactive Viewport Canvas ───────────────────────── */
         #canvas {
             grid-area: canvas;
@@ -252,8 +324,8 @@
         .my-glass-card,
         .my-glass-card--circle,
         .my-glass-card--square {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: var(--lg-surface-bg, rgba(255, 255, 255, 0.03));
+            border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.15));
             box-shadow: 0 24px 40px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.1);
             color: #FFF;
             display: flex;
@@ -267,7 +339,7 @@
             user-select: none;
             will-change: transform;
             overflow: hidden;
-            transition: border-color 0.3s ease;
+            transition: border-color 0.3s ease, background-color 0.3s ease;
             max-width: 100%;
         }
 
@@ -293,10 +365,7 @@
             width: 220px;
             height: 220px;
             border-radius: 24px;
-            --lg-bezel-width: 15;
-            --lg-refraction-scale: 2;
             --lg-magnetic-pull: 0;
-            --lg-refractive-index: 2;
         }
 
         #my-container,
@@ -652,6 +721,33 @@
             background: rgba(0, 0, 0, 0.4);
         }
 
+        .ctrl select {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: #FFF;
+            font: 500 12px/1.2 var(--font);
+            padding: 9px 12px;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.2s ease, background-color 0.2s ease;
+        }
+
+        .ctrl select:hover {
+            border-color: var(--border-hi);
+            background: rgba(0, 0, 0, 0.42);
+        }
+
+        .ctrl select:focus {
+            border-color: var(--accent);
+        }
+
+        .ctrl select option {
+            background: #121218;
+            color: #FFF;
+        }
+
         /* ── Feedback Notifications ────────────────────────────── */
         #toast {
             position: fixed;
@@ -785,65 +881,86 @@
 
         @media (max-width: 768px) {
             body {
-                grid-template-columns: 1fr;
-                grid-template-rows: var(--topbar-h) auto 1fr;
+                grid-template-columns: minmax(0, 1fr);
+                grid-template-rows: auto auto minmax(0, 1fr);
                 grid-template-areas:
                     "topbar"
                     "panel"
                     "canvas";
+                height: auto;
+                min-height: 100vh;
+                width: 100%;
+                overflow-x: hidden;
                 overflow-y: auto;
             }
 
-            #canvas {
-                grid-area: canvas;
+            #topbar {
+                height: auto;
+                min-height: var(--topbar-h);
+                flex-wrap: wrap;
+                padding: 10px 14px;
+                gap: 8px;
+            }
 
-                /* 3. Force element to respect grid boundaries */
-                height: 100%;
-                min-height: 50rem;
-
-                overflow-y: auto;
-                overflow-x: hidden;
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-
-                /* 4. Use flex-start instead of center to prevent top-cutoff on overflowing content */
-                justify-content: flex-start;
-
-                gap: 64px;
-                padding: 64px 32px 120px 32px;
-                position: relative;
+            #topbar .sep {
+                display: none;
             }
 
             #panel {
                 grid-area: panel;
-
-                /* 5. Force element to respect grid boundaries */
-                height: 100%;
-                min-height: 20rem;
-
-                background: rgba(10, 10, 15, 0.7);
+                width: 100%;
+                max-width: 100%;
+                height: auto;
+                min-height: 190px;
+                max-height: 36vh;
+                position: relative;
+                z-index: 2;
+                background: rgba(10, 10, 15, 0.78);
                 -webkit-backdrop-filter: blur(15px) saturate(180%);
                 backdrop-filter: blur(15px) saturate(180%);
-                border-left: 1px solid var(--border);
+                border-left: none;
+                border-bottom: 1px solid var(--border);
                 overflow-y: auto;
                 overflow-x: hidden;
-                padding: 0 0 100px 0;
-                box-shadow: -10px 0 30px rgba(0, 0, 0, 0.3);
+                padding: 0 0 24px 0;
+                box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+            }
+
+            #canvas {
+                grid-area: canvas;
+                width: 100%;
+                min-width: 0;
+                height: auto;
+                min-height: 0;
+                position: relative;
+                z-index: 1;
+                overflow: visible;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 28px;
+                padding: 28px 16px 72px 16px;
+            }
+
+            .section-label {
+                margin-left: 0;
+                margin-bottom: -8px;
+            }
+
+            .my-glass-card {
+                width: min(360px, 100%);
+            }
+
+            .my-glass-card--circle,
+            .my-glass-card--square {
+                width: 170px;
+                height: 170px;
             }
 
             #console-bar {
                 right: 0;
                 width: 100%;
-            }
-
-            #topbar {
-                padding: 0 16px;
-            }
-
-            #topbar .logo span {
-                display: none;
-                /* Hide textual branding logo on tight viewports */
             }
         }
 
@@ -871,6 +988,11 @@
             <button class="tab-btn" data-tab="switch">Switch</button>
         </div>
         <div class="sep"></div>
+        <div class="fps-badge" id="fps-badge" title="Live rendering frame rate">
+            <span class="fps-dot"></span>
+            <span id="fps-value">--</span>
+            <span class="fps-unit">FPS</span>
+        </div>
         <button class="topbar-btn" id="btn-code">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
                 <polyline points="5 4 1 8 5 12" />
@@ -934,6 +1056,25 @@
         <div class="tab-content active" id="panel-surface">
 
             <div class="ps-head">
+                Optical Preset
+            </div>
+            <div class="ps-body">
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Style Preset</span>
+                    </div>
+                    <select id="surface-preset" aria-label="Optical style preset">
+                        <option value="default">Default Studio</option>
+                        <option value="diamond">Diamond Crystal</option>
+                        <option value="ocean">Deep Ocean</option>
+                        <option value="amber">Frosted Amber</option>
+                        <option value="mercury">Liquid Mercury</option>
+                        <option value="custom" disabled hidden>Custom</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">
                 Glass Optics
                 <button id="reset-optics">Reset</button>
             </div>
@@ -1309,7 +1450,9 @@
     </div>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script type="module">
-        import { LiquidGlass } from './src/index.js';
+        import { LiquidGlass } from './src/index.ts';
+        import wallpaperUrl from './src/wallpaper.jpg';
+        document.documentElement.style.setProperty('--lg-wallpaper', `url("${wallpaperUrl}")`);
 
 
         // ═══════════════════════════════════════════════════════════════
@@ -1378,18 +1521,19 @@
                 enableOrb: orbEnabled,
             };
 
-            LiquidGlass.init('.my-glass-card', { ...shared });
-            LiquidGlass.init('.my-glass-card--circle', { ...shared });
-            LiquidGlass.init('.my-glass-card--square', {
+            LiquidGlass.initPill('.my-glass-card', { ...shared });
+            LiquidGlass.initCircle('.my-glass-card--circle', { ...shared });
+            LiquidGlass.initCard('.my-glass-card--square', {
                 ...shared,
                 magneticPull: 0,
-                refractiveIndex: 2,
             });
 
 
             // Ripple
             document.querySelectorAll('.my-glass-card,.my-glass-card--circle,.my-glass-card--square')
                 .forEach(card => {
+                    if (card.dataset.lgBound) return;
+                    card.dataset.lgBound = '1';
                     card.addEventListener('click', e => {
                         LiquidGlass.addRipple(card, e, {
                             color: hexToRgba(rippleOpts.color, 0.7),
@@ -1490,6 +1634,113 @@
             rebuildTimers[key] = setTimeout(fn, delay);
         }
 
+        // Optical style presets
+        const OPTICAL_PRESETS = {
+            default: {
+                label: 'Default Studio',
+                vars: {
+                    '--lg-refractive-index': '1.9',
+                    '--lg-glass-thickness': '120',
+                    '--lg-bezel-width': '40',
+                    '--lg-refraction-scale': '1.6',
+                    '--lg-aberration': '0.8',
+                    '--lg-blur': '0',
+                    '--lg-saturation': '2.0',
+                    '--lg-brightness': '0.5',
+                },
+                surfaceBg: 'rgba(255, 255, 255, 0.03)',
+                surfaceBorder: 'rgba(255, 255, 255, 0.15)',
+            },
+            diamond: {
+                label: 'Diamond Crystal',
+                vars: {
+                    '--lg-refractive-index': '2.42',
+                    '--lg-glass-thickness': '165',
+                    '--lg-bezel-width': '34',
+                    '--lg-refraction-scale': '2.15',
+                    '--lg-aberration': '1.45',
+                    '--lg-blur': '0',
+                    '--lg-saturation': '2.4',
+                    '--lg-brightness': '0.85',
+                },
+                surfaceBg: 'rgba(235, 245, 255, 0.04)',
+                surfaceBorder: 'rgba(220, 238, 255, 0.28)',
+            },
+            ocean: {
+                label: 'Deep Ocean',
+                vars: {
+                    '--lg-refractive-index': '1.65',
+                    '--lg-glass-thickness': '210',
+                    '--lg-bezel-width': '58',
+                    '--lg-refraction-scale': '1.85',
+                    '--lg-aberration': '0.35',
+                    '--lg-blur': '3.5',
+                    '--lg-saturation': '2.65',
+                    '--lg-brightness': '0.72',
+                },
+                surfaceBg: 'rgba(38, 120, 215, 0.11)',
+                surfaceBorder: 'rgba(110, 195, 255, 0.26)',
+            },
+            amber: {
+                label: 'Frosted Amber',
+                vars: {
+                    '--lg-refractive-index': '1.48',
+                    '--lg-glass-thickness': '95',
+                    '--lg-bezel-width': '44',
+                    '--lg-refraction-scale': '1.25',
+                    '--lg-aberration': '0.15',
+                    '--lg-blur': '14',
+                    '--lg-saturation': '1.65',
+                    '--lg-brightness': '0.92',
+                },
+                surfaceBg: 'rgba(245, 165, 55, 0.12)',
+                surfaceBorder: 'rgba(255, 205, 120, 0.28)',
+            },
+            mercury: {
+                label: 'Liquid Mercury',
+                vars: {
+                    '--lg-refractive-index': '2.15',
+                    '--lg-glass-thickness': '140',
+                    '--lg-bezel-width': '26',
+                    '--lg-refraction-scale': '2.4',
+                    '--lg-aberration': '0.6',
+                    '--lg-blur': '0',
+                    '--lg-saturation': '0.45',
+                    '--lg-brightness': '1.15',
+                },
+                surfaceBg: 'rgba(225, 230, 240, 0.08)',
+                surfaceBorder: 'rgba(255, 255, 255, 0.34)',
+            },
+        };
+
+        const presetSelect = document.getElementById('surface-preset');
+
+        function applyOpticalPreset(key) {
+            const preset = OPTICAL_PRESETS[key];
+            if (!preset) return;
+
+            Object.entries(preset.vars).forEach(([cssVar, val]) => {
+                setVar(cssVar, val);
+                const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
+                if (ctrl) {
+                    const input = ctrl.querySelector('input[type=range]');
+                    const display = ctrl.querySelector('.ctrl-val');
+                    input.value = val;
+                    display.textContent = parseFloat(val).toFixed(input.step.includes('.') ? 2 : 0);
+                }
+            });
+
+            setVar('--lg-surface-bg', preset.surfaceBg);
+            setVar('--lg-surface-border', preset.surfaceBorder);
+            presetSelect.value = key;
+            initSurfaces();
+            log(`preset → ${preset.label}`, 'commit');
+        }
+
+        presetSelect.addEventListener('change', (e) => {
+            applyOpticalPreset(e.target.value);
+        });
+
         // Generic range slider wiring for CSS var controls (surface panel)
         document.querySelectorAll('#panel-surface .ctrl[data-css]').forEach(ctrl => {
             const cssVar = ctrl.dataset.css;
@@ -1499,6 +1750,7 @@
             input.addEventListener('input', () => {
                 display.textContent = parseFloat(input.value).toFixed(input.step.includes('.') ? 2 : 0);
                 setVar(cssVar, input.value);
+                presetSelect.value = 'custom';
                 debounce('surface', initSurfaces, 400);
             });
         });
@@ -1527,14 +1779,22 @@
 
         // Reset optics
         document.getElementById('reset-optics').addEventListener('click', () => {
-            document.querySelectorAll('#panel-surface .ctrl[data-css]').forEach(ctrl => {
+            applyOpticalPreset('default');
+        });
+
+        // Reset backdrop
+        document.getElementById('reset-backdrop')?.addEventListener('click', () => {
+            ['--lg-blur', '--lg-saturation', '--lg-brightness'].forEach(cssVar => {
+                const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
+                if (!ctrl) return;
                 const input = ctrl.querySelector('input[type=range]');
                 const def = ctrl.dataset.default;
                 if (!def) return;
                 input.value = def;
-                setVar(ctrl.dataset.css, def);
+                setVar(cssVar, def);
                 ctrl.querySelector('.ctrl-val').textContent = parseFloat(def).toFixed(input.step.includes('.') ? 2 : 0);
             });
+            presetSelect.value = 'custom';
             debounce('surface', initSurfaces, 200);
         });
 
@@ -1667,7 +1927,7 @@
 
         function buildCode() {
             if (activeTab === 'surface') {
-                return `LiquidGlass.init('.my-glass-card', {
+                return `const shared = {
   backdrop: {
     blur:       ${getVar('--lg-blur')},
     saturation: ${getVar('--lg-saturation')},
@@ -1681,7 +1941,11 @@
   aberration:      ${getVar('--lg-aberration')},
   magneticPull:    ${getVar('--lg-magnetic-pull')},
   enableOrb:       ${orbEnabled},
-});`;
+};
+
+LiquidGlass.initPill('.my-glass-card', shared);
+LiquidGlass.initCircle('.my-glass-card--circle', shared);
+LiquidGlass.initCard('.my-glass-card--square', shared);`;
             }
             if (activeTab === 'slider') {
                 const pos = sliderOpts.labelPosition;
@@ -1705,7 +1969,7 @@
             if (activeTab === 'switch') {
                 const hex = document.getElementById('sw-colorOn').value;
                 const rgb = hexToRgbArr(hex);
-                const lbl = document.getElementById('sw-label').value.trim();
+                const lbl = document.getElementById('sw-label')?.value?.trim() ?? '';
                 return `LiquidGlass.createSwitch('#toggle', {
   trackWidth:    ${switchOpts.trackWidth},
   trackHeight:   ${switchOpts.trackHeight},
@@ -1743,6 +2007,42 @@
         });
 
         // ═══════════════════════════════════════════════════════════════
+        // LIVE FPS MONITOR
+        // ═══════════════════════════════════════════════════════════════
+
+        function startFpsMonitor() {
+            const badge = document.getElementById('fps-badge');
+            const valEl = document.getElementById('fps-value');
+            if (!badge || !valEl) return;
+
+            let frames = 0;
+            let lastSample = performance.now();
+
+            const tick = (now) => {
+                frames++;
+                const elapsed = now - lastSample;
+                if (elapsed >= 500) {
+                    const fps = Math.round((frames * 1000) / elapsed);
+                    valEl.textContent = String(fps);
+                    badge.classList.toggle('warn', fps >= 30 && fps < 50);
+                    badge.classList.toggle('low', fps < 30);
+                    frames = 0;
+                    lastSample = now;
+                }
+                requestAnimationFrame(tick);
+            };
+
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    frames = 0;
+                    lastSample = performance.now();
+                }
+            });
+
+            requestAnimationFrame(tick);
+        }
+
+        // ═══════════════════════════════════════════════════════════════
         // BOOT
         // ═══════════════════════════════════════════════════════════════
 
@@ -1750,6 +2050,7 @@
             initSurfaces();
             initSlider();
             initSwitch();
+            startFpsMonitor();
             log('Playground ready', 'live');
         });
     </script>

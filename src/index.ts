@@ -38,7 +38,26 @@ export { LiquidGlass } from "./api/api.ts";
 export { LiquidGlassSlider } from "./components/slider.ts";
 export { LiquidGlassSwitch } from "./components/switch.ts";
 export { LiquidGlassSurface } from "./components/surface.ts";
+export { LiquidGlassCircle } from "./components/circle.ts";
+export { LiquidGlassPill } from "./components/pill.ts";
+export { LiquidGlassCard } from "./components/card.ts";
 
-export { buildGlassFilterAsync } from "./components/filters.ts";
-export {MathUtils} from "./core/Mathutils.ts";
-export {Spring} from "./core/Spring.ts";
+export {
+  buildGlassFilterAsync,
+  GlassFilterBuilder,
+  sharedFilterBuilder,
+} from "./components/filters.ts";
+export { MathUtils } from "./core/Mathutils.ts";
+export { Spring } from "./core/Spring.ts";
+
+export type {
+  GlassShape,
+  LiquidGlassOptions,
+  CircleOptions,
+  PillOptions,
+  CardOptions,
+  SliderOptions,
+  SwitchOptions,
+  RippleOptions,
+  ShatterOptions,
+} from "./types/Types.ts";

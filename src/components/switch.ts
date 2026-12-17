@@ -7,10 +7,11 @@
 import type {
   SwitchOptions,
   FilterCacheResult,
-  LiquidGlassOptions,
+  ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
 import { buildGlassFilterAsync } from "./filters.ts";
-import {Spring} from "../core/Spring.ts";
+import { MathUtils } from "../core/Mathutils.ts";
+import { Spring } from "../core/Spring.ts";
 
 /**
  * A physics-driven glass toggle switch.
@@ -48,9 +49,10 @@ import {Spring} from "../core/Spring.ts";
 // ─────────────────────────────────────────────────────────────────────────────
 const SP_POS = [1000, 80] as const; // xr  — thumb position
 const SP_SCALE = [2000, 80] as const; // sc  — scale squish
-const SP_BRIGHT = [2000, 80] as const; // bo  — brightness
+const SP_BRIGHT = [1400, 70] as const; // bo  — brightness
 const SP_COLOR = [1000, 80] as const; // tc  — track colour
-const SP_REFR = [100, 10] as const; // sr  — refraction pulse
+const SP_REFR = [140, 12] as const; // sr  — refraction pulse
+const SP_STRETCH = [700, 32] as const; // velocity squash & stretch
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -87,17 +89,21 @@ export class LiquidGlassSwitch {
   // ── State ─────────────────────────────────────────────────────────────────
   private checked: boolean;
   private isPressed = false;
+  private isHovered = false;
   private isDestroyed = false;
   private dragStartX = 0;
+  private lastPointerX = 0;
+  private lastPointerTs = 0;
   /** 0 = fully OFF, 1 = fully ON — updated continuously during drag */
   private thumbRatio: number;
 
   // ── Springs ───────────────────────────────────────────────────────────────
   private spXr: Spring; // thumb X position ratio 0–1
   private spSc: Spring; // scale squish
-  private spBo: Spring; // brightness (1 = white, 0 = transparent/glass)
+  private spBo: Spring; // brightness (translucent glass at rest → ultra-clear on press)
   private spTc: Spring; // track colour interpolation 0–1
   private spSr: Spring; // refraction displacement scale
+  private spStretch: Spring; // velocity-driven horizontal stretch
 
   // ── DOM refs ──────────────────────────────────────────────────────────────
   private track!: HTMLElement;
@@ -107,6 +113,7 @@ export class LiquidGlassSwitch {
   private cloneInner!: HTMLElement;
   private iconOffEl!: HTMLElement;
   private iconOnEl!: HTMLElement;
+  private readonly onResizeBound: () => void;
 
   // ── Filter ────────────────────────────────────────────────────────────────
   private filter?: FilterCacheResult;
@@ -161,16 +168,24 @@ export class LiquidGlassSwitch {
 
     const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
 
-    // Initialise all springs at their settled starting values so
-    // there is no entry animation on first paint
+    // Initialise all springs at translucent glass resting values so
+    // the refractive lens is visible immediately on first paint
     this.spXr = new Spring(this.thumbRatio, ...SP_POS);
     this.spSc = new Spring(restScale, ...SP_SCALE);
-    this.spBo = new Spring(1, ...SP_BRIGHT);
+    this.spBo = new Spring(0.24, ...SP_BRIGHT);
     this.spTc = new Spring(this.thumbRatio, ...SP_COLOR);
-    this.spSr = new Spring(0.4, ...SP_REFR);
+    this.spSr = new Spring(0.65, ...SP_REFR);
+    this.spStretch = new Spring(0, ...SP_STRETCH);
 
     this.spXr.setTarget(this.thumbRatio);
     this.spTc.setTarget(this.thumbRatio);
+
+    this.onResizeBound = () => {
+      if (!this.isDestroyed) {
+        this._computeGeo();
+        this._kick();
+      }
+    };
 
     this._buildDOM();
     this._computeGeo();
@@ -242,10 +257,10 @@ export class LiquidGlassSwitch {
               });
               transform-origin:center center;
               cursor:grab; touch-action:none; user-select:none;
-              background-color:rgba(255,255,255,1);
+              background-color:rgba(255,255,255,0.24);
               box-shadow:
-                0 10px 30px rgba(0,0,0,0.5),
-                inset 0 1px 0 rgba(255,255,255,0.6);
+                0 10px 30px rgba(0,0,0,0.42),
+                inset 0 1px 1px rgba(255,255,255,0.65);
               overflow:hidden;
               will-change:transform,left,background-color,box-shadow;
               z-index:10;
@@ -254,7 +269,7 @@ export class LiquidGlassSwitch {
               <div class="lg-switch-thumb-clone" style="
                 position:absolute; inset:0; box-sizing:border-box;
                 overflow:hidden; border-radius:inherit;
-                z-index:1; opacity:0; will-change:opacity;
+                z-index:1; opacity:0.76; will-change:opacity;
                 ${LiquidGlassSwitch.useBackdrop ? "display:none;" : ""}
               ">
                 <div class="lg-switch-thumb-clone-inner" style="
@@ -266,6 +281,7 @@ export class LiquidGlassSwitch {
               <div class="lg-switch-thumb-inner" style="
                 position:absolute; inset:0; box-sizing:border-box;
                 border-radius:inherit; z-index:3; pointer-events:none;
+                box-shadow:inset 0 1px 1px rgba(255,255,255,0.45), inset 0 -1px 1px rgba(0,0,0,0.12);
               "></div>
 
               <div class="lg-switch-icons" style="
@@ -273,6 +289,7 @@ export class LiquidGlassSwitch {
                 display:flex; align-items:center; justify-content:center;
                 z-index:20; pointer-events:none;
                 font-size:${iconSize}px; line-height:1;
+                text-shadow:0 1px 4px rgba(0,0,0,0.35);
               ">
                 <div class="lg-icon-off" style="
                   position:absolute;
@@ -349,20 +366,20 @@ export class LiquidGlassSwitch {
       specularAlpha,
     } = this.cfg;
 
-    const opts = {
+    const opts: ResolvedSurfaceFilterOptions = {
+      shape: "pill",
+      domeCurvature: 2.5,
       glassThickness,
       bezelWidth,
       refractiveIndex,
       refractionScale,
       specularAlpha,
-      backdrop: { blur: 0.2, saturation: 6, brightness: 1.0 },
+      backdrop: { blur: 0.4, saturation: 4.5, brightness: 1.02 },
       maxTilt: 0,
       reducedMotion: false,
-      aberration: 0,
+      aberration: 0.35,
       magneticPull: 0,
-    } as Required<
-      Omit<LiquidGlassOptions, "enableOrb" | "orbColor" | "enableMobileSupport">
-    >;
+    };
 
     const fakeEl = Object.assign(document.createElement("div"), {
       style: { borderRadius: `${R}px` },
@@ -403,9 +420,12 @@ export class LiquidGlassSwitch {
       (this.thumbInner.style as any).webkitBackdropFilter = ref;
     } else {
       this.cloneInner.style.filter = `url(#${this.filterId})`;
-      this.cloneInner.style.background = getComputedStyle(
-        this.container.parentElement ?? document.body
-      ).background;
+      this.cloneInner.style.background = MathUtils.resolveBackdropBackground(
+        this.container
+      );
+      this.thumbInner.style.backdropFilter = "blur(8px) saturate(160%)";
+      (this.thumbInner.style as any).webkitBackdropFilter =
+        "blur(8px) saturate(160%)";
     }
   }
 
@@ -425,11 +445,12 @@ export class LiquidGlassSwitch {
     const { thumbTravel, restOffset } = this.geo;
 
     // ── Spring targets ────────────────────────────────────────────────────
-    // Position and colour springs settle toward checked state when not dragging
     if (!this.isPressed) {
       this.spXr.setTarget(this.checked ? 1 : 0);
     }
-    // Track colour leads the thumb during drag; snaps to final state on release
+    if (!this.isPressed || performance.now() - this.lastPointerTs > 36) {
+      this.spStretch.setTarget(0);
+    }
     this.spTc.setTarget(
       this.isPressed ? (this.thumbRatio > 0.5 ? 1 : 0) : this.checked ? 1 : 0
     );
@@ -440,32 +461,31 @@ export class LiquidGlassSwitch {
     const bo = this.spBo.update(dt);
     const tc = this.spTc.update(dt);
     const sr = this.spSr.update(dt);
+    const stretch = this.spStretch.update(dt);
 
-    // ── Thumb position ────────────────────────────────────────────────────
-    // Ported from demo.html: tx = -ro + (th - h * restScale) / 2 + xr * tr
-    // sc drives transform:scale() only — never mixed into the left calculation
+    // ── Thumb position & squash/stretch ───────────────────────────────────
     const restScale = thumbHeight / thumbWidth;
     const tx =
       -restOffset +
       (trackHeight - thumbHeight * restScale) / 2 +
       xr * thumbTravel;
+    const sx = sc * (1 + stretch);
+    const sy = sc * (1 - stretch * 0.45);
 
     this.thumb.style.left = `${tx}px`;
-    this.thumb.style.transform = `translateY(-50%) scale(${sc.toFixed(4)})`;
+    this.thumb.style.transform = `translateY(-50%) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
     this.thumb.style.backgroundColor = `rgba(255,255,255,${bo.toFixed(3)})`;
     this.thumb.style.boxShadow = this.isPressed
-      ? "0 4px 22px rgba(0,0,0,0.10)," +
+      ? "0 4px 22px rgba(0,0,0,0.16)," +
         "inset 2px 7px 24px rgba(0,0,0,0.09)," +
-        "inset -2px -7px 24px rgba(255,255,255,0.09)"
-      : "0 10px 30px rgba(0,0,0,0.50)," +
-        "inset 0 1px 0 rgba(255,255,255,0.60)";
+        "inset -2px -7px 24px rgba(255,255,255,0.16)"
+      : "0 10px 30px rgba(0,0,0,0.42)," +
+        "inset 0 1px 1px rgba(255,255,255,0.65)";
 
     // ── Clone opacity — inverse of thumb brightness ────────────────────────
-    // bo=1 (opaque white) → clone invisible; bo=0 (glass) → clone fully visible
     this.thumbClone.style.opacity = (1 - bo).toFixed(3);
 
     // ── Track colour ──────────────────────────────────────────────────────
-    // Both off and on colours are full RGBA tuples — interpolated per channel
     const [offR, offG, offB, offA] = this.cfg.colorOff;
     const [onR, onG, onB, onA] = this.cfg.colorOn;
     const r = Math.round(offR + (onR - offR) * tc);
@@ -475,9 +495,6 @@ export class LiquidGlassSwitch {
     this.track.style.backgroundColor = `rgba(${r},${g},${b},${a})`;
 
     // ── Icon cross-fade ───────────────────────────────────────────────────
-    // OFF fades out / shrinks as tc → 1; ON fades in / grows as tc → 1
-    // The slight scale bounce (0.8 → 1.0) adds visual pop aligned with
-    // the spring overshoot so icons feel physically connected to the motion
     this.iconOffEl.style.opacity = (1 - tc).toFixed(3);
     this.iconOffEl.style.transform = `scale(${(0.8 + 0.2 * (1 - tc)).toFixed(
       3
@@ -485,12 +502,19 @@ export class LiquidGlassSwitch {
     this.iconOnEl.style.opacity = tc.toFixed(3);
     this.iconOnEl.style.transform = `scale(${(0.8 + 0.2 * tc).toFixed(3)})`;
 
-    // ── Refraction scale ──────────────────────────────────────────────────
+    // ── Refraction scale + per-channel dispersion ─────────────────────────
     if (this.filter) {
-      const scale = (this.maxDisp * this.cfg.refractionScale * sr).toFixed(3);
-      this.filter.mapElR?.setAttribute("scale", scale);
-      this.filter.mapElG?.setAttribute("scale", scale);
-      this.filter.mapElB?.setAttribute("scale", scale);
+      const maxSafe = this.filter.maxSafeScale;
+      const softClamp = (raw: number) => maxSafe * Math.tanh(raw / maxSafe);
+      const baseScale = softClamp(
+        this.maxDisp * this.cfg.refractionScale * sr
+      );
+      this.filter.mapElR?.setAttribute("scale", (baseScale * 0.94).toFixed(3));
+      this.filter.mapElG?.setAttribute("scale", baseScale.toFixed(3));
+      this.filter.mapElB?.setAttribute(
+        "scale",
+        softClamp(baseScale * 1.06).toFixed(3)
+      );
     }
 
     // ── Clone-world offset ────────────────────────────────────────────────
@@ -520,7 +544,8 @@ export class LiquidGlassSwitch {
       this.spSc.isSettled() &&
       this.spBo.isSettled() &&
       this.spTc.isSettled() &&
-      this.spSr.isSettled();
+      this.spSr.isSettled() &&
+      this.spStretch.isSettled();
 
     this.rafId =
       settled || this.isDestroyed
@@ -535,26 +560,41 @@ export class LiquidGlassSwitch {
   private _bindEvents(): void {
     const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
 
+    const applyRestTargets = () => {
+      this.spSc.setTarget(restScale);
+      this.spBo.setTarget(this.isHovered ? 0.15 : 0.24);
+      this.spSr.setTarget(this.isHovered ? 0.82 : 0.65);
+      this.spStretch.setTarget(0);
+    };
+
     // ── Down ─────────────────────────────────────────────────────────────
     const onDown = (clientX: number) => {
       if (this.isDestroyed) return;
       this.isPressed = true;
       this.dragStartX = clientX;
+      this.lastPointerX = clientX;
+      this.lastPointerTs = performance.now();
       this.thumbRatio = this.checked ? 1 : 0;
       this.thumb.style.cursor = "grabbing";
       this.spSc.setTarget(0.9);
-      this.spBo.setTarget(0.08);
-      this.spSr.setTarget(0.9);
+      this.spBo.setTarget(0.06);
+      this.spSr.setTarget(1.1);
       this._kick();
     };
 
     // ── Move ─────────────────────────────────────────────────────────────
     const onMove = (clientX: number) => {
       if (!this.isPressed || this.isDestroyed) return;
+      const now = performance.now();
+      const dtMs = Math.max(4, now - this.lastPointerTs);
+      const vx = Math.abs(clientX - this.lastPointerX) / dtMs;
+      this.lastPointerX = clientX;
+      this.lastPointerTs = now;
+      this.spStretch.setTarget(Math.min(0.16, vx * 0.08));
+
       const base = this.checked ? 1 : 0;
       const raw = base + (clientX - this.dragStartX) / this.geo.thumbTravel;
       const clamped = Math.min(1, Math.max(0, raw));
-      // Rubber-band: allow slight overshoot, compress exponentially
       const overshoot = raw < 0 ? -raw : raw > 1 ? raw - 1 : 0;
       this.thumbRatio = clamped + ((raw < 0 ? 1 : -1) * overshoot) / 22;
       this.spXr.setTarget(this.thumbRatio);
@@ -566,20 +606,32 @@ export class LiquidGlassSwitch {
       if (!this.isPressed || this.isDestroyed) return;
       this.isPressed = false;
       this.thumb.style.cursor = "grab";
-      // A drag < 4px is treated as a tap → simple toggle
       const wasDrag = Math.abs(clientX - this.dragStartX) >= 4;
       this.checked = wasDrag ? this.thumbRatio > 0.5 : !this.checked;
-      this.spSc.setTarget(restScale);
-      this.spBo.setTarget(1);
-      this.spSr.setTarget(0.4);
+      applyRestTargets();
       this.cfg.onChange(this.checked);
       this._kick();
     };
 
+    // Hover optics
+    this.thumb.addEventListener("pointerenter", () => {
+      if (this.isDestroyed) return;
+      this.isHovered = true;
+      if (!this.isPressed) {
+        applyRestTargets();
+        this._kick();
+      }
+    });
+    this.thumb.addEventListener("pointerleave", () => {
+      if (this.isDestroyed) return;
+      this.isHovered = false;
+      if (!this.isPressed) {
+        applyRestTargets();
+        this._kick();
+      }
+    });
+
     // ── Pointer events with capture ───────────────────────────────────────
-    // Using pointer events + setPointerCapture instead of global
-    // mouse/touch listeners so events are scoped to this thumb and
-    // automatically cleaned up on pointercancel/pointerup.
     this.thumb.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -591,12 +643,9 @@ export class LiquidGlassSwitch {
     this.thumb.addEventListener("pointercancel", (e) => onUp(e.clientX));
 
     // ── Track tap — toggle when clicking outside the thumb ────────────────
-    // Check composedPath so clicks that bubble up from track children
-    // (other than the thumb itself) are correctly handled
     this.track.addEventListener("click", (e) => {
       if (this.isDestroyed || this.isPressed) return;
       const path = e.composedPath() as EventTarget[];
-      // Only toggle if the click originated outside the thumb subtree
       if (!path.includes(this.thumb)) {
         this.checked = !this.checked;
         this.cfg.onChange(this.checked);
@@ -604,12 +653,7 @@ export class LiquidGlassSwitch {
       }
     });
 
-    window.addEventListener("resize", () => {
-      if (!this.isDestroyed) {
-        this._computeGeo();
-        this._kick();
-      }
-    });
+    window.addEventListener("resize", this.onResizeBound);
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -641,6 +685,7 @@ export class LiquidGlassSwitch {
   /** Tear down: cancel rAF, remove SVG filter, clear DOM. */
   destroy(): void {
     this.isDestroyed = true;
+    window.removeEventListener("resize", this.onResizeBound);
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
