@@ -14,7 +14,9 @@ dist-ssr
 
 # Editor directories and files
 .vscode/*
+/vscode/
 !.vscode/extensions.json
+.npm_recovery_codes.txt
 .idea
 .DS_Store
 *.suo
