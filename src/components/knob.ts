@@ -337,6 +337,8 @@ export class LiquidGlassKnob {
     }
 
     // Circular dome glass lens (LiquidGlassCircle radial refraction)
+    // backdrop-filter is applied directly onto domeEl (no isolation: isolate) so the
+    // lens samples and refracts elements behind the dome instead of its own fill.
     const domeEl = document.createElement("div");
     domeEl.className = "lg-knob-dome";
     css(domeEl, {
@@ -346,11 +348,10 @@ export class LiquidGlassKnob {
       borderRadius: "50%",
       zIndex: "2",
       overflow: "hidden",
-      isolation: "isolate",
       background:
-        "radial-gradient(circle at 50% 45%, rgba(255,255,255,0.12) 0%, rgba(16,18,32,0.22) 72%, rgba(255,255,255,0.08) 100%)",
+        "radial-gradient(circle at 50% 35%, rgba(255,255,255,0.085) 0%, rgba(255,255,255,0.015) 66%, rgba(255,255,255,0.06) 100%)",
       boxShadow:
-        "0 18px 42px rgba(0, 0, 0, 0.48), inset 0 1px 1.5px rgba(255, 255, 255, 0.55), inset 0 -2px 4px rgba(0, 0, 0, 0.25)",
+        "0 14px 36px rgba(0, 0, 0, 0.36), inset 0 1px 1.5px rgba(255, 255, 255, 0.55), inset 0 -2px 4px rgba(0, 0, 0, 0.14)",
       willChange: "transform",
     });
 
@@ -364,9 +365,9 @@ export class LiquidGlassKnob {
       zIndex: "1",
     });
     if (!LiquidGlassKnob.useBackdrop) {
-      lensEl.style.backdropFilter = "blur(8px) saturate(155%) brightness(1.08)";
-      (lensEl.style as any).webkitBackdropFilter =
-        "blur(8px) saturate(155%) brightness(1.08)";
+      domeEl.style.backdropFilter = "blur(8px) saturate(155%) brightness(1.12)";
+      (domeEl.style as any).webkitBackdropFilter =
+        "blur(8px) saturate(155%) brightness(1.12)";
     }
 
     const rimEl = document.createElement("div");
@@ -496,16 +497,17 @@ export class LiquidGlassKnob {
       refractiveIndex: this.cfg.refractiveIndex,
       refractionScale: this.cfg.refractionScale,
       specularAlpha: this.cfg.specularAlpha,
-      backdrop: { blur: 0.85, saturation: 1.45, brightness: 1.08 },
+      backdrop: { blur: 0.65, saturation: 1.5, brightness: 1.12 },
       maxTilt: 0,
       reducedMotion: false,
       aberration: this.cfg.aberration,
       magneticPull: 0,
     };
 
-    const fakeEl = Object.assign(document.createElement("div"), {
-      style: { borderRadius: "50%" },
-      getBoundingClientRect: () => ({
+    const fakeEl = document.createElement("div");
+    fakeEl.style.borderRadius = "50%";
+    Object.defineProperty(fakeEl, "getBoundingClientRect", {
+      value: () => ({
         width: size,
         height: size,
         top: 0,
@@ -516,8 +518,7 @@ export class LiquidGlassKnob {
         y: 0,
         toJSON: () => ({}),
       }),
-      getAttribute: () => null,
-    }) as unknown as HTMLElement;
+    });
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
@@ -534,8 +535,8 @@ export class LiquidGlassKnob {
 
     if (LiquidGlassKnob.useBackdrop) {
       const ref = `url(#${result.id})`;
-      this.lensEl.style.backdropFilter = ref;
-      (this.lensEl.style as any).webkitBackdropFilter = ref;
+      this.domeEl.style.backdropFilter = ref;
+      (this.domeEl.style as any).webkitBackdropFilter = ref;
     }
     this._applyVisualAngle(this.spAngle.getValue(), this.spPress.getValue());
     this._kick();

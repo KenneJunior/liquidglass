@@ -200,7 +200,7 @@ export class LiquidGlassSwitch {
     // the refractive lens is visible immediately on first paint
     this.spXr = new Spring(this.thumbRatio, ...SP_POS);
     this.spSc = new Spring(restScale, ...SP_SCALE);
-    this.spBo = new Spring(0.24, ...SP_BRIGHT);
+    this.spBo = new Spring(0.08, ...SP_BRIGHT);
     this.spTc = new Spring(this.thumbRatio, ...SP_COLOR);
     this.spSr = new Spring(0.65, ...SP_REFR);
     this.spStretch = new Spring(0, ...SP_STRETCH);
@@ -319,14 +319,13 @@ export class LiquidGlassSwitch {
               });
               transform-origin:center center;
               cursor:grab; touch-action:none; user-select:none;
-              background-color:rgba(255,255,255,0.24);
+              background-color:rgba(255,255,255,0.08);
               box-shadow:
                 0 10px 30px rgba(0,0,0,0.42),
                 inset 0 1px 1px rgba(255,255,255,0.65);
               overflow:hidden;
               will-change:transform,left,background-color,box-shadow;
               z-index:10;
-              isolation:isolate;
             ">
               <div class="lg-switch-thumb-clone" style="
                 position:absolute; inset:0; box-sizing:border-box;
@@ -443,16 +442,17 @@ export class LiquidGlassSwitch {
       refractiveIndex,
       refractionScale,
       specularAlpha,
-      backdrop: { blur: 0.4, saturation: 4.5, brightness: 1.02 },
+      backdrop: { blur: 0.4, saturation: 4.5, brightness: 1.08 },
       maxTilt: 0,
       reducedMotion: false,
       aberration: 0.35,
       magneticPull: 0,
     };
 
-    const fakeEl = Object.assign(document.createElement("div"), {
-      style: { borderRadius: `${R}px` },
-      getBoundingClientRect: () => ({
+    const fakeEl = document.createElement("div");
+    fakeEl.style.borderRadius = `${R}px`;
+    Object.defineProperty(fakeEl, "getBoundingClientRect", {
+      value: () => ({
         width: W,
         height: H,
         top: 0,
@@ -463,8 +463,7 @@ export class LiquidGlassSwitch {
         y: 0,
         toJSON: () => ({}),
       }),
-      getAttribute: () => null,
-    }) as unknown as HTMLElement;
+    });
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
 
@@ -488,8 +487,8 @@ export class LiquidGlassSwitch {
 
     if (LiquidGlassSwitch.useBackdrop) {
       const ref = `url(#${this.filterId})`;
-      this.thumbInner.style.backdropFilter = ref;
-      (this.thumbInner.style as any).webkitBackdropFilter = ref;
+      this.thumb.style.backdropFilter = ref;
+      (this.thumb.style as any).webkitBackdropFilter = ref;
     } else {
       this.cloneInner.style.filter = `url(#${this.filterId})`;
       this.cloneInner.style.background = MathUtils.resolveBackdropBackground(
@@ -660,8 +659,8 @@ export class LiquidGlassSwitch {
 
     const applyRestTargets = () => {
       this.spSc.setTarget(restScale);
-      this.spBo.setTarget(this.isHovered ? 0.15 : 0.24);
-      this.spSr.setTarget(this.isHovered ? 0.82 : 0.65);
+      this.spBo.setTarget(this.isHovered ? 0.04 : 0.08);
+      this.spSr.setTarget(this.isHovered ? 0.85 : 0.65);
       this.spStretch.setTarget(0);
     };
 
@@ -688,7 +687,7 @@ export class LiquidGlassSwitch {
       this.lastDetentSide = this.checked;
       this.thumb.style.cursor = "grabbing";
       this.spSc.setTarget(0.9);
-      this.spBo.setTarget(0.06);
+      this.spBo.setTarget(0.02);
       this.spSr.setTarget(1.1);
       this._kick();
     };
