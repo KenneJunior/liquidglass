@@ -71,7 +71,7 @@ if ([string]::IsNullOrWhiteSpace([string]$package.name)) {
 if ([string]::IsNullOrWhiteSpace([string]$package.version)) {
   Fail "package.json is missing version"
 }
-if ($package.private -eq $true) {
+if (($package.PSObject.Properties.Name -contains "private") -and $package.private -eq $true) {
   Fail "This package is marked private"
 }
 
