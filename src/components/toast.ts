@@ -2,9 +2,10 @@
  * LiquidGlassToast
  *
  * Refractive floating notification stack supporting multiple tones
- * ('info' | 'success' | 'warn' | 'error'), spring slide-in/out entrance,
- * chromatic rim highlights, action buttons, hover-pause countdown bar,
- * and automatic stack eviction.
+ * ('info' | 'success' | 'warn' | 'error'), underdamped spring slide-in/out,
+ * 3D perspective tilt, magnetic pointer pull, fluid press cushion squish,
+ * elastic swipe-to-dismiss gestures, dynamic RGB chromatic dispersion,
+ * action buttons, hover-pause countdown bar, and automatic stack eviction.
  */
 
 import type {
@@ -17,17 +18,19 @@ import type {
 } from "../types/Types.ts";
 import { buildGlassFilterAsync } from "./filters.ts";
 import {
+  TOAST_LIQUID_SPRINGS,
   computeToastEvictions,
+  computeToastStackTransition,
   resolveToastToneStyle,
 } from "../core/ComponentUtils.ts";
 import {
+  computeCardHoverGlow,
+  computeChromaticOffsetShift,
   computeChromaticScales,
+  computeFluidElasticDeform,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
 import { Spring } from "../core/Spring.ts";
-
-const SP_ENTER = [460, 34] as const;
-const SP_REFR = [190, 14] as const;
 
 function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
   Object.assign(el.style, props);
@@ -66,11 +69,33 @@ interface ActiveToastEntry {
   lensEl: HTMLElement;
   rimEl: HTMLElement;
   progressEl: HTMLElement;
+  toneAccent: string;
   spY: Spring;
+  spLayoutY: Spring;
+  spX: Spring;
   spScale: Spring;
   spOpacity: Spring;
   spRefr: Spring;
+  spTiltX: Spring;
+  spTiltY: Spring;
+  spTransX: Spring;
+  spTransY: Spring;
+  spHoverGlow: Spring;
+  spPressSquish: Spring;
+  spStretchX: Spring;
+  spStretchY: Spring;
+  aimNx: number;
+  aimNy: number;
+  isDragging: boolean;
+  dragStartClientX: number;
+  dragStartClientY: number;
+  lastDragClientX: number;
+  lastDragTs: number;
+  dragVelX: number;
   filter?: FilterCacheResult;
+  resizeObserver?: ResizeObserver;
+  lastW: number;
+  lastH: number;
   dismissing: boolean;
   duration: number;
   remainingMs: number;
@@ -84,6 +109,7 @@ export class LiquidGlassToast {
   private stackEl!: HTMLElement;
   private entries: ActiveToastEntry[] = [];
   private isDestroyed = false;
+  private reducedMotion = false;
   private seq = 0;
   private rafId: number | null = null;
   private static _useBackdrop: boolean | null = null;
@@ -107,13 +133,19 @@ export class LiquidGlassToast {
         isolation: isolate;
         pointer-events: auto;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        will-change: transform, opacity;
+        will-change: transform, opacity, box-shadow;
+        touch-action: pan-y;
+        user-select: none;
+        cursor: grab;
+      }
+      .lg-toast-card.is-dragging {
+        cursor: grabbing;
       }
       .lg-toast-action,
       .lg-toast-close {
         appearance: none;
         border: none;
-        background: rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.14);
         color: #FFFFFF;
         cursor: pointer;
         font-family: inherit;
@@ -121,11 +153,11 @@ export class LiquidGlassToast {
       }
       .lg-toast-action:hover,
       .lg-toast-close:hover {
-        background: rgba(255, 255, 255, 0.22);
+        background: rgba(255, 255, 255, 0.24);
       }
       .lg-toast-action:focus-visible,
       .lg-toast-close:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.82);
+        outline: 2px solid rgba(255, 255, 255, 0.85);
         outline-offset: 2px;
       }
       .lg-toast-icon svg {
@@ -149,13 +181,17 @@ export class LiquidGlassToast {
       width: options.width ?? 340,
       pauseOnHover: options.pauseOnHover ?? true,
       accentColor: options.accentColor ?? "#818cf8",
-      refractiveIndex: options.refractiveIndex ?? 1.65,
-      glassThickness: options.glassThickness ?? 88,
-      bezelWidth: options.bezelWidth ?? 24,
-      refractionScale: options.refractionScale ?? 1.3,
-      specularAlpha: options.specularAlpha ?? 0.6,
-      aberration: options.aberration ?? 0.45,
+      refractiveIndex: options.refractiveIndex ?? 1.7,
+      glassThickness: options.glassThickness ?? 96,
+      bezelWidth: options.bezelWidth ?? 26,
+      refractionScale: options.refractionScale ?? 1.4,
+      specularAlpha: options.specularAlpha ?? 0.65,
+      aberration: options.aberration ?? 0.55,
     };
+
+    this.reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
     LiquidGlassToast._injectStyles();
     this._buildStackContainer();
@@ -233,9 +269,9 @@ export class LiquidGlassToast {
       padding: "13px 15px",
       boxSizing: "border-box",
       background:
-        "linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(12,14,24,0.46) 100%)",
+        "linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(14,16,30,0.28) 100%)",
       boxShadow:
-        "0 18px 42px rgba(0, 0, 0, 0.44), inset 0 1px 1px rgba(255, 255, 255, 0.52), inset 0 -1px 1px rgba(0, 0, 0, 0.24)",
+        "0 18px 42px rgba(0, 0, 0, 0.4), inset 0 1px 1.5px rgba(255, 255, 255, 0.56), inset 0 -1px 1px rgba(0, 0, 0, 0.2)",
     });
 
     const lensEl = document.createElement("div");
@@ -248,9 +284,9 @@ export class LiquidGlassToast {
       zIndex: "1",
     });
     if (!LiquidGlassToast.useBackdrop) {
-      lensEl.style.backdropFilter = "blur(14px) saturate(165%) brightness(1.06)";
+      lensEl.style.backdropFilter = "blur(14px) saturate(175%) brightness(1.08)";
       (lensEl.style as unknown as Record<string, string>).webkitBackdropFilter =
-        "blur(14px) saturate(165%) brightness(1.06)";
+        "blur(14px) saturate(175%) brightness(1.08)";
     }
 
     const rimEl = document.createElement("div");
@@ -263,7 +299,7 @@ export class LiquidGlassToast {
       zIndex: "2",
       border: `1px solid ${toneStyle.border}`,
       background:
-        "radial-gradient(circle at 18% 0%, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.04) 48%, transparent 78%)",
+        "radial-gradient(circle at 18% 0%, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.05) 48%, transparent 78%)",
     });
 
     const row = document.createElement("div");
@@ -290,6 +326,7 @@ export class LiquidGlassToast {
       background: toneStyle.iconBg,
       color: toneStyle.accent,
       marginTop: "1px",
+      boxShadow: `inset 0 1px 0.5px rgba(255,255,255,0.28), 0 0 12px color-mix(in srgb, ${toneStyle.accent} 26%, transparent)`,
     });
 
     const body = document.createElement("div");
@@ -316,6 +353,7 @@ export class LiquidGlassToast {
       fontWeight: "600",
       lineHeight: "1.25",
       color: "#FFFFFF",
+      textShadow: "0 1px 6px rgba(0, 0, 0, 0.35)",
     });
     head.appendChild(titleEl);
 
@@ -341,7 +379,8 @@ export class LiquidGlassToast {
       css(detailEl, {
         fontSize: "12px",
         lineHeight: "1.4",
-        color: "rgba(255, 255, 255, 0.74)",
+        color: "rgba(255, 255, 255, 0.84)",
+        textShadow: "0 1px 4px rgba(0, 0, 0, 0.3)",
         wordBreak: "break-word",
       });
       body.appendChild(detailEl);
@@ -361,7 +400,8 @@ export class LiquidGlassToast {
         borderRadius: "8px",
         border: `1px solid ${toneStyle.border}`,
       });
-      actBtn.addEventListener("click", () => {
+      actBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
         item.onAction?.();
         this.dismiss(id);
       });
@@ -387,7 +427,10 @@ export class LiquidGlassToast {
         justifyContent: "center",
         flexShrink: "0",
       });
-      closeBtn.addEventListener("click", () => this.dismiss(id));
+      closeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.dismiss(id);
+      });
       row.appendChild(closeBtn);
     }
 
@@ -400,7 +443,8 @@ export class LiquidGlassToast {
       bottom: "0",
       height: "2px",
       background: toneStyle.accent,
-      opacity: duration > 0 ? "0.75" : "0",
+      boxShadow: `0 0 10px ${toneStyle.accent}`,
+      opacity: duration > 0 ? "0.8" : "0",
       transformOrigin: "left center",
       transform: "scaleX(1)",
       zIndex: "3",
@@ -419,19 +463,108 @@ export class LiquidGlassToast {
     });
 
     card.append(lensEl, rimEl, row, progressEl, placeholderSvg);
-    this.stackEl.appendChild(card);
 
     const isTop = this.cfg.position.startsWith("top");
+    const motionDiv = this.reducedMotion ? 40 : 1;
+    const enterSpec = computeToastStackTransition("enter", isTop);
+    const prevTops = this.reducedMotion ? null : this._captureLayoutTops();
+
+    card.style.opacity = this.reducedMotion ? "1" : "0";
+    if (!this.reducedMotion) {
+      card.style.transform = `perspective(900px) translate3d(0, ${enterSpec.initialY.toFixed(
+        2
+      )}px, 0) rotateX(${enterSpec.initialTiltX.toFixed(2)}deg) scale(${enterSpec.initialScale.toFixed(4)})`;
+    }
+
+    this.stackEl.appendChild(card);
+
     const entry: ActiveToastEntry = {
       id,
       el: card,
       lensEl,
       rimEl,
       progressEl,
-      spY: new Spring(isTop ? -22 : 22, ...SP_ENTER),
-      spScale: new Spring(0.92, ...SP_ENTER),
-      spOpacity: new Spring(0, ...SP_ENTER),
-      spRefr: new Spring(1.28, ...SP_REFR),
+      toneAccent: toneStyle.accent,
+      spY: new Spring(
+        this.reducedMotion ? enterSpec.targetY : enterSpec.initialY,
+        enterSpec.springY[0] / motionDiv,
+        enterSpec.springY[1]
+      ),
+      spLayoutY: new Spring(
+        0,
+        enterSpec.springLayoutY[0] / motionDiv,
+        enterSpec.springLayoutY[1]
+      ),
+      spX: new Spring(
+        0,
+        TOAST_LIQUID_SPRINGS.enterX[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.enterX[1]
+      ),
+      spScale: new Spring(
+        this.reducedMotion ? enterSpec.targetScale : enterSpec.initialScale,
+        enterSpec.springScale[0] / motionDiv,
+        enterSpec.springScale[1]
+      ),
+      spOpacity: new Spring(
+        this.reducedMotion ? 1 : enterSpec.initialOpacity,
+        enterSpec.springOpacity[0] / motionDiv,
+        enterSpec.springOpacity[1]
+      ),
+      spRefr: new Spring(
+        enterSpec.initialRefr,
+        TOAST_LIQUID_SPRINGS.refr[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.refr[1]
+      ),
+      spTiltX: new Spring(
+        this.reducedMotion ? 0 : enterSpec.initialTiltX,
+        TOAST_LIQUID_SPRINGS.tilt[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.tilt[1]
+      ),
+      spTiltY: new Spring(
+        0,
+        TOAST_LIQUID_SPRINGS.tilt[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.tilt[1]
+      ),
+      spTransX: new Spring(
+        0,
+        TOAST_LIQUID_SPRINGS.trans[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.trans[1]
+      ),
+      spTransY: new Spring(
+        0,
+        TOAST_LIQUID_SPRINGS.trans[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.trans[1]
+      ),
+      spHoverGlow: new Spring(
+        0,
+        TOAST_LIQUID_SPRINGS.glow[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.glow[1]
+      ),
+      spPressSquish: new Spring(
+        this.reducedMotion ? 0 : enterSpec.initialSquish,
+        TOAST_LIQUID_SPRINGS.squish[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.squish[1]
+      ),
+      spStretchX: new Spring(
+        0,
+        TOAST_LIQUID_SPRINGS.stretch[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.stretch[1]
+      ),
+      spStretchY: new Spring(
+        this.reducedMotion ? 0 : enterSpec.initialStretchY,
+        TOAST_LIQUID_SPRINGS.stretch[0] / motionDiv,
+        TOAST_LIQUID_SPRINGS.stretch[1]
+      ),
+      aimNx: 0,
+      aimNy: -0.25,
+      isDragging: false,
+      dragStartClientX: 0,
+      dragStartClientY: 0,
+      lastDragClientX: 0,
+      lastDragTs: 0,
+      dragVelX: 0,
+      lastW: 0,
+      lastH: 0,
       dismissing: false,
       duration,
       remainingMs: duration,
@@ -439,66 +572,221 @@ export class LiquidGlassToast {
       hovered: false,
       onDismiss: item.onDismiss,
     };
-    entry.spY.setTarget(0);
-    entry.spScale.setTarget(1);
-    entry.spOpacity.setTarget(1);
-    entry.spRefr.setTarget(0.85);
+    entry.spY.setTarget(enterSpec.targetY);
+    entry.spScale.setTarget(enterSpec.targetScale);
+    entry.spOpacity.setTarget(enterSpec.targetOpacity);
+    entry.spRefr.setTarget(enterSpec.targetRefr);
+    entry.spPressSquish.setTarget(enterSpec.targetSquish);
+    entry.spStretchY.setTarget(enterSpec.targetStretchY);
+    entry.spTiltX.setTarget(enterSpec.targetTiltX);
 
-    card.addEventListener("pointerenter", () => {
-      entry.hovered = true;
-      entry.spScale.setTarget(1.015);
-      entry.spRefr.setTarget(1.08);
-      this._kick();
-    });
-    card.addEventListener("pointerleave", () => {
-      entry.hovered = false;
-      entry.lastTickTs = performance.now();
-      if (!entry.dismissing) {
-        entry.spScale.setTarget(1);
-        entry.spRefr.setTarget(0.85);
-      }
-      this._kick();
-    });
-    card.addEventListener("pointermove", (e: PointerEvent) => {
-      const rect = card.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-      const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-      entry.filter?.setSpecularLight(nx * 0.85, ny * 0.7 - 0.25);
-      rimEl.style.background = `radial-gradient(circle at ${(
-        50 +
-        nx * 36
-      ).toFixed(1)}% ${(50 + ny * 32).toFixed(
-        1
-      )}%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.05) 48%, transparent 78%)`;
-    });
+    if (prevTops) {
+      this._applyFlipFrom(prevTops);
+    }
+
+    this._bindEntryEvents(entry);
+
+    if (typeof ResizeObserver !== "undefined") {
+      entry.resizeObserver = new ResizeObserver(() => {
+        if (this.isDestroyed || !entry.el.isConnected) return;
+        const rw = Math.round(entry.el.offsetWidth);
+        const rh = Math.round(entry.el.offsetHeight);
+        if (
+          rw > 0 &&
+          rh > 0 &&
+          (Math.abs(rw - entry.lastW) >= 2 || Math.abs(rh - entry.lastH) >= 2)
+        ) {
+          entry.lastW = rw;
+          entry.lastH = rh;
+          entry.filter?.syncBounds(rw, rh);
+        }
+      });
+      entry.resizeObserver.observe(card);
+    }
 
     this.entries.push(entry);
     this._buildFilterForEntry(entry);
 
-    // Evict oldest active toasts above maxVisible
+    // Evict oldest active toasts above maxVisible with fluid eviction physics
     const liveEntries = this.entries.filter((e) => !e.dismissing);
     const toEvict = computeToastEvictions(liveEntries, this.cfg.maxVisible);
-    toEvict.forEach((old) => this.dismiss(old.id));
+    toEvict.forEach((old) => this.dismiss(old.id, "evict"));
 
     this._kick();
     return id;
   }
 
+  private _bindEntryEvents(entry: ActiveToastEntry): void {
+    const { el: card, rimEl } = entry;
+
+    card.addEventListener("pointerenter", () => {
+      if (this.isDestroyed || entry.dismissing) return;
+      entry.hovered = true;
+      if (!this.reducedMotion) {
+        entry.spScale.setTarget(1.024);
+        entry.spHoverGlow.setTarget(1);
+        entry.spRefr.setTarget(1.18);
+      }
+      this._kick();
+    });
+
+    card.addEventListener("pointerleave", () => {
+      entry.hovered = false;
+      entry.lastTickTs = performance.now();
+      if (!entry.dismissing && !entry.isDragging) {
+        entry.aimNx = 0;
+        entry.aimNy = -0.25;
+        entry.spScale.setTarget(1);
+        entry.spHoverGlow.setTarget(0);
+        entry.spTiltX.setTarget(0);
+        entry.spTiltY.setTarget(0);
+        entry.spTransX.setTarget(0);
+        entry.spTransY.setTarget(0);
+        entry.spStretchX.setTarget(0);
+        entry.spStretchY.setTarget(0);
+        entry.spPressSquish.setTarget(0);
+        entry.spRefr.setTarget(0.95);
+        entry.filter?.setSpecularLight(0, -0.35);
+      }
+      this._kick();
+    });
+
+    card.addEventListener("pointerdown", (e: PointerEvent) => {
+      if (this.isDestroyed || entry.dismissing || e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("button")) return;
+
+      entry.isDragging = true;
+      entry.dragStartClientX = e.clientX;
+      entry.dragStartClientY = e.clientY;
+      entry.lastDragClientX = e.clientX;
+      entry.lastDragTs = performance.now();
+      entry.dragVelX = 0;
+      card.classList.add("is-dragging");
+      try {
+        card.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore synthetic pointer events
+      }
+
+      if (!this.reducedMotion) {
+        entry.spPressSquish.setTarget(0.85);
+        entry.spScale.setTarget(0.985);
+        entry.spRefr.setValue(1.36);
+        entry.spRefr.setTarget(1.22);
+      }
+      this._kick();
+    });
+
+    card.addEventListener("pointermove", (e: PointerEvent) => {
+      if (this.isDestroyed || entry.dismissing) return;
+      const rect = card.getBoundingClientRect();
+      const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2));
+      entry.aimNx = nx;
+      entry.aimNy = ny;
+
+      entry.filter?.setSpecularLight(nx * 0.9, ny * 0.75 - 0.25);
+      rimEl.style.background = `radial-gradient(circle at ${(
+        50 +
+        nx * 38
+      ).toFixed(1)}% ${(50 + ny * 34).toFixed(
+        1
+      )}%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 46%, transparent 78%)`;
+
+      if (!this.reducedMotion) {
+        entry.spTiltX.setTarget(ny * -5.2);
+        entry.spTiltY.setTarget(nx * 4.4);
+        entry.spTransX.setTarget(nx * 4.5);
+        entry.spTransY.setTarget(ny * 3.5);
+      }
+
+      if (entry.isDragging) {
+        const now = performance.now();
+        const dt = Math.max(0.008, (now - entry.lastDragTs) / 1000);
+        entry.dragVelX = (e.clientX - entry.lastDragClientX) / dt;
+        entry.lastDragClientX = e.clientX;
+        entry.lastDragTs = now;
+
+        const dx = e.clientX - entry.dragStartClientX;
+        const dy = (e.clientY - entry.dragStartClientY) * 0.22;
+        if (!this.reducedMotion) {
+          entry.spX.setTarget(dx);
+          entry.spTransY.setTarget(Math.max(-14, Math.min(14, dy)));
+          entry.spStretchX.setTarget(Math.max(-1.2, Math.min(1.2, dx / 90 + entry.dragVelX / 900)));
+          entry.spStretchY.setTarget(Math.max(-0.5, Math.min(0.5, dy / 45)));
+          entry.spOpacity.setTarget(Math.max(0.35, 1 - Math.abs(dx) / 260));
+        }
+      } else if (!this.reducedMotion) {
+        entry.spStretchX.setTarget(nx * 0.28);
+        entry.spStretchY.setTarget(ny * 0.24);
+      }
+      this._kick();
+    });
+
+    const endDrag = (e: PointerEvent) => {
+      if (!entry.isDragging) return;
+      entry.isDragging = false;
+      card.classList.remove("is-dragging");
+      try {
+        if (card.hasPointerCapture(e.pointerId)) {
+          card.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+
+      const dx = e.clientX - entry.dragStartClientX;
+      const shouldDismiss = Math.abs(dx) > 85 || Math.abs(entry.dragVelX) > 480;
+      if (shouldDismiss) {
+        const dir = (Math.abs(dx) > 10 ? dx : entry.dragVelX) >= 0 ? 1 : -1;
+        this._dismissWithDirection(entry, dir);
+        return;
+      }
+
+      entry.spX.setTarget(0);
+      entry.spPressSquish.setTarget(0);
+      entry.spStretchX.setTarget(0);
+      entry.spStretchY.setTarget(0);
+      entry.spOpacity.setTarget(1);
+      entry.spScale.setTarget(entry.hovered ? 1.024 : 1);
+      entry.spRefr.setTarget(entry.hovered ? 1.18 : 0.95);
+      this._kick();
+    };
+
+    card.addEventListener("pointerup", endDrag);
+    card.addEventListener("pointercancel", endDrag);
+  }
+
+  private _dismissWithDirection(entry: ActiveToastEntry, dirX: number): void {
+    if (entry.dismissing) return;
+    entry.dismissing = true;
+    entry.spX.setTarget(dirX * 320);
+    entry.spScale.setTarget(0.92);
+    entry.spOpacity.setTarget(0);
+    entry.spRefr.setTarget(1.35);
+    entry.spStretchX.setTarget(dirX * 0.85);
+    entry.onDismiss?.();
+    this._kick();
+  }
+
   private async _buildFilterForEntry(entry: ActiveToastEntry): Promise<void> {
     const rect = entry.el.getBoundingClientRect();
-    const W = Math.max(180, Math.round(rect.width || this.cfg.width));
-    const H = Math.max(54, Math.round(rect.height || 72));
+    const W = Math.max(180, Math.round(entry.el.offsetWidth || rect.width || this.cfg.width));
+    const H = Math.max(54, Math.round(entry.el.offsetHeight || rect.height || 72));
+    entry.lastW = W;
+    entry.lastH = H;
 
     const opts: ResolvedSurfaceFilterOptions = {
       shape: "card",
       cornerSmoothing: 2.8,
-      domeCurvature: 3.4,
+      domeCurvature: 3.2,
       glassThickness: this.cfg.glassThickness,
       bezelWidth: this.cfg.bezelWidth,
       refractiveIndex: this.cfg.refractiveIndex,
       refractionScale: this.cfg.refractionScale,
       specularAlpha: this.cfg.specularAlpha,
-      backdrop: { blur: 2.2, saturation: 1.8, brightness: 1.02 },
+      backdrop: { blur: 0.75, saturation: 1.9, brightness: 1.06 },
       maxTilt: 0,
       reducedMotion: false,
       aberration: this.cfg.aberration,
@@ -543,18 +831,104 @@ export class LiquidGlassToast {
     this._kick();
   }
 
-  dismiss(id?: string): void {
+  private _captureLayoutTops(): Map<string, number> {
+    const map = new Map<string, number>();
+    for (const entry of this.entries) {
+      if (entry.el.isConnected) {
+        map.set(entry.id, entry.el.getBoundingClientRect().top);
+      }
+    }
+    return map;
+  }
+
+  private _applyFlipFrom(prevTops: Map<string, number>): void {
+    const motionDiv = this.reducedMotion ? 40 : 1;
+    for (const entry of this.entries) {
+      const oldTop = prevTops.get(entry.id);
+      if (oldTop === undefined || !entry.el.isConnected) continue;
+      const newTop = entry.el.getBoundingClientRect().top;
+      const deltaY = oldTop - newTop;
+      if (Math.abs(deltaY) > 0.5 && Math.abs(deltaY) < 420) {
+        entry.spLayoutY.setPhysics(
+          TOAST_LIQUID_SPRINGS.layoutY[0] / motionDiv,
+          TOAST_LIQUID_SPRINGS.layoutY[1]
+        );
+        entry.spLayoutY.setValue(entry.spLayoutY.getValue() + deltaY);
+        entry.spLayoutY.setTarget(0);
+        this._renderEntryTransform(entry);
+      }
+    }
+  }
+
+  private _renderEntryTransform(entry: ActiveToastEntry): void {
+    const x = entry.spX.getValue();
+    const y = entry.spY.getValue() + entry.spLayoutY.getValue();
+    const sc = entry.spScale.getValue();
+    const rx = entry.spTiltX.getValue();
+    const ry = entry.spTiltY.getValue();
+    const tx = entry.spTransX.getValue();
+    const ty = entry.spTransY.getValue();
+    const squish = entry.spPressSquish.getValue();
+    const sx = entry.spStretchX.getValue();
+    const sy = entry.spStretchY.getValue();
+
+    const deform = computeFluidElasticDeform({
+      baseScale: sc,
+      pressDepth: squish,
+      stretchX: sx + entry.spX.getVelocity() * 0.0018,
+      stretchY:
+        sy +
+        entry.spY.getVelocity() * 0.0018 +
+        entry.spLayoutY.getVelocity() * 0.0022,
+      elasticity: 1.2,
+    });
+
+    const pressScaleStr =
+      Math.abs(deform.pressSx - 1) > 0.0004 || Math.abs(deform.pressSy - 1) > 0.0004
+        ? ` scale(${deform.pressSx.toFixed(4)}, ${deform.pressSy.toFixed(4)})`
+        : "";
+    const dragTransform =
+      Math.abs(deform.dragMajor - deform.dragMinor) > 0.0005
+        ? ` rotateZ(${deform.angleDeg.toFixed(2)}deg) scale(${deform.dragMajor.toFixed(
+            4
+          )}, ${deform.dragMinor.toFixed(4)}) rotateZ(${(-deform.angleDeg).toFixed(2)}deg)`
+        : ` scale(${deform.dragMajor.toFixed(4)})`;
+
+    entry.el.style.transform =
+      `perspective(900px) translate3d(${(x + tx).toFixed(2)}px, ${(y + ty).toFixed(
+        2
+      )}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)` +
+      pressScaleStr +
+      dragTransform;
+  }
+
+  dismiss(id?: string, reason: "manual" | "evict" = "manual"): void {
     const target = id
       ? this.entries.find((e) => e.id === id)
       : this.entries.find((e) => !e.dismissing);
     if (!target || target.dismissing) return;
 
     const isTop = this.cfg.position.startsWith("top");
+    const motionDiv = this.reducedMotion ? 40 : 1;
+    const spec = computeToastStackTransition(
+      reason === "evict" ? "evict" : "dismiss",
+      isTop
+    );
+
     target.dismissing = true;
-    target.spY.setTarget(isTop ? -18 : 18);
-    target.spScale.setTarget(0.92);
-    target.spOpacity.setTarget(0);
-    target.spRefr.setTarget(1.22);
+    target.el.style.pointerEvents = "none";
+    target.spY.setPhysics(spec.springY[0] / motionDiv, spec.springY[1]);
+    target.spScale.setPhysics(spec.springScale[0] / motionDiv, spec.springScale[1]);
+    target.spOpacity.setPhysics(spec.springOpacity[0] / motionDiv, spec.springOpacity[1]);
+
+    target.spY.setTarget(spec.targetY);
+    target.spScale.setTarget(spec.targetScale);
+    target.spOpacity.setTarget(spec.targetOpacity);
+    target.spRefr.setTarget(spec.targetRefr);
+    target.spPressSquish.setTarget(spec.targetSquish);
+    target.spStretchY.setTarget(spec.targetStretchY);
+    target.spTiltX.setTarget(spec.targetTiltX);
+    target.spHoverGlow.setTarget(0);
     target.onDismiss?.();
     this._kick();
   }
@@ -568,9 +942,15 @@ export class LiquidGlassToast {
   }
 
   private _removeImmediate(entry: ActiveToastEntry): void {
+    const prevTops = this.reducedMotion ? null : this._captureLayoutTops();
+    entry.resizeObserver?.disconnect();
     entry.filter?.svg.remove();
     entry.el.remove();
     this.entries = this.entries.filter((e) => e.id !== entry.id);
+    if (prevTops) {
+      this._applyFlipFrom(prevTops);
+      if (this.entries.length > 0) this._kick();
+    }
   }
 
   private _kick(): void {
@@ -587,17 +967,40 @@ export class LiquidGlassToast {
     const toRemove: ActiveToastEntry[] = [];
 
     for (const entry of this.entries) {
-      const y = entry.spY.update(dt);
-      const sc = entry.spScale.update(dt);
+      entry.spY.update(dt);
+      entry.spLayoutY.update(dt);
+      entry.spX.update(dt);
+      entry.spScale.update(dt);
       const op = Math.max(0, Math.min(1, entry.spOpacity.update(dt)));
       const refr = entry.spRefr.update(dt);
+      entry.spTiltX.update(dt);
+      entry.spTiltY.update(dt);
+      entry.spTransX.update(dt);
+      const ty = entry.spTransY.update(dt);
+      const hg = entry.spHoverGlow.update(dt);
+      entry.spPressSquish.update(dt);
+      entry.spStretchX.update(dt);
+      entry.spStretchY.update(dt);
 
-      entry.el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
+      this._renderEntryTransform(entry);
       entry.el.style.opacity = op.toFixed(3);
 
+      const glow = computeCardHoverGlow(
+        hg,
+        12 - ty * 0.5,
+        26 + hg * 14,
+        0.34,
+        this.cfg.specularAlpha,
+        1
+      );
+      entry.el.style.boxShadow = `${glow.boxShadow}, 0 0 24px color-mix(in srgb, ${entry.toneAccent} ${Math.round(
+        10 + hg * 22
+      )}%, transparent)`;
+
       if (entry.filter) {
+        entry.filter.setSpecularAlpha(glow.specularAlpha);
         const dispSpread = entry.filter.isChromatic
-          ? Math.min(0.06, this.cfg.aberration * 0.03)
+          ? Math.min(0.36, this.cfg.aberration * 0.14)
           : 0;
         const { scaleR, scaleG, scaleB } = computeChromaticScales(
           entry.filter.maxDisp * this.cfg.refractionScale * refr,
@@ -608,13 +1011,24 @@ export class LiquidGlassToast {
         if (entry.filter.isChromatic) {
           entry.filter.mapElR?.setAttribute("scale", scaleR.toFixed(3));
           entry.filter.mapElB?.setAttribute("scale", scaleB.toFixed(3));
+          const { dx, dy } = computeChromaticOffsetShift(
+            entry.aimNx + entry.spX.getVelocity() * 0.002,
+            entry.aimNy +
+              entry.spY.getVelocity() * 0.002 +
+              entry.spLayoutY.getVelocity() * 0.0025,
+            this.cfg.aberration
+          );
+          entry.filter.offsetR?.setAttribute("dx", (-dx).toFixed(2));
+          entry.filter.offsetR?.setAttribute("dy", (-dy).toFixed(2));
+          entry.filter.offsetB?.setAttribute("dx", dx.toFixed(2));
+          entry.filter.offsetB?.setAttribute("dy", dy.toFixed(2));
         }
       }
 
       if (!entry.dismissing && entry.duration > 0) {
         const elapsed = Math.min(100, now - entry.lastTickTs);
         entry.lastTickTs = now;
-        if (!(this.cfg.pauseOnHover && entry.hovered)) {
+        if (!(this.cfg.pauseOnHover && (entry.hovered || entry.isDragging))) {
           entry.remainingMs = Math.max(0, entry.remainingMs - elapsed);
           const pct = entry.remainingMs / entry.duration;
           entry.progressEl.style.transform = `scaleX(${pct.toFixed(4)})`;
@@ -627,9 +1041,19 @@ export class LiquidGlassToast {
 
       const settled =
         entry.spY.isSettled() &&
+        entry.spLayoutY.isSettled() &&
+        entry.spX.isSettled() &&
         entry.spScale.isSettled() &&
         entry.spOpacity.isSettled() &&
-        entry.spRefr.isSettled();
+        entry.spRefr.isSettled() &&
+        entry.spTiltX.isSettled() &&
+        entry.spTiltY.isSettled() &&
+        entry.spTransX.isSettled() &&
+        entry.spTransY.isSettled() &&
+        entry.spHoverGlow.isSettled() &&
+        entry.spPressSquish.isSettled() &&
+        entry.spStretchX.isSettled() &&
+        entry.spStretchY.isSettled();
 
       if (entry.dismissing && (settled || op <= 0.015)) {
         toRemove.push(entry);
@@ -707,7 +1131,10 @@ export class LiquidGlassToast {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.entries.forEach((e) => e.filter?.svg.remove());
+    this.entries.forEach((e) => {
+      e.resizeObserver?.disconnect();
+      e.filter?.svg.remove();
+    });
     this.entries = [];
     this.stackEl.remove();
   }
