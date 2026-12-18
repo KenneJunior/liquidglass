@@ -13,7 +13,6 @@ import type {
   SliderOptions,
   SwitchOptions,
 } from "../types/Types.ts";
-import type { LightSourceState } from "../core/CausticsUtils.ts";
 import type { LiquidGlassButton } from "../components/button.ts";
 import type { LiquidGlassDock } from "../components/dock.ts";
 import type { LiquidGlassInput } from "../components/input.ts";
@@ -57,9 +56,6 @@ export interface LiquidGlassRuntimeAdapter {
     el: HTMLElement,
     options?: MetaballClusterOptions
   ): LiquidGlassMetaballCluster;
-  setLightSource(light: Partial<LightSourceState> | null): LightSourceState;
-  getLightSource(): LightSourceState;
-  onLightSourceChange(cb: (light: LightSourceState) => void): () => void;
 }
 
 export function createSurfaceCleanupRef<
@@ -277,17 +273,5 @@ export function createLiquidGlassHooksWithRuntime(
         options,
         deps
       ),
-
-    useLightSource: (initial?: Partial<LightSourceState>) => {
-      const [light, setLight] = react.useState<LightSourceState>(() =>
-        initial ? runtime.setLightSource(initial) : runtime.getLightSource()
-      );
-      react.useEffect(() => {
-        return runtime.onLightSourceChange(setLight);
-      }, []);
-      const updateLight = (next: Partial<LightSourceState> | null) =>
-        runtime.setLightSource(next);
-      return [light, updateLight] as const;
-    },
   };
 }

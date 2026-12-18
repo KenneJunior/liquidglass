@@ -7,7 +7,6 @@ import {
   type LiquidGlassRuntimeAdapter,
   type ReactHooksApi,
 } from "../src/integrations/reactCore.ts";
-import { DEFAULT_LIGHT_SOURCE } from "../src/core/CausticsUtils.ts";
 
 function makeMockElement(attrs: Record<string, string>): Element {
   return {
@@ -28,7 +27,6 @@ test("parseSurfaceAttributes parses kebab-case custom element attrs and data-lg-
     "max-tilt": "12",
     "tilt-damping": "30",
     "magnetic-pull": "8",
-    caustics: "1.25",
     blur: "6",
     saturation: "1.75",
     brightness: "0.9",
@@ -46,7 +44,6 @@ test("parseSurfaceAttributes parses kebab-case custom element attrs and data-lg-
   assert.equal(opts.maxTilt, 12);
   assert.equal(opts.tiltDamping, 30);
   assert.equal(opts.magneticPull, 8);
-  assert.equal(opts.causticIntensity, 1.25);
   assert.deepEqual(opts.backdrop, {
     blur: 6,
     saturation: 1.75,
@@ -58,12 +55,10 @@ test("parseSurfaceAttributes parses kebab-case custom element attrs and data-lg-
   const div = makeMockElement({
     "data-lg": "pill",
     "data-lg-ri": "1.72",
-    "data-lg-caustics": "0.65",
   });
   const divOpts = parseSurfaceAttributes(div);
   assert.equal(divOpts.shape, "pill");
   assert.equal(divOpts.refractiveIndex, 1.72);
-  assert.equal(divOpts.causticIntensity, 0.65);
   assert.equal(divOpts.backdrop, undefined);
 });
 
@@ -85,9 +80,6 @@ test("React integration factory exposes typed hooks and SSR-safe null ref callba
     destroy: () => {
       destroyCalls++;
     },
-    getLightSource: () => ({ ...DEFAULT_LIGHT_SOURCE }),
-    setLightSource: (p) => ({ ...DEFAULT_LIGHT_SOURCE, ...(p || {}) }),
-    onLightSourceChange: () => () => {},
   } as unknown as LiquidGlassRuntimeAdapter;
 
   const hooks = createLiquidGlassHooksWithRuntime(mockReact, mockRuntime);
@@ -104,7 +96,6 @@ test("React integration factory exposes typed hooks and SSR-safe null ref callba
   assert.equal(typeof hooks.useLiquidGlassKnob, "function");
   assert.equal(typeof hooks.useLiquidGlassButton, "function");
   assert.equal(typeof hooks.useLiquidGlassMetaballs, "function");
-  assert.equal(typeof hooks.useLightSource, "function");
 
   const hookResult = hooks.useLiquidGlassCard({ refractiveIndex: 1.8 });
   assert.deepEqual(hookResult.ref, { current: null });

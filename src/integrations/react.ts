@@ -116,7 +116,7 @@ export function liquidGlassMetaballsRef<T extends HTMLElement = HTMLDivElement>(
 
 /**
  * Create a full suite of typed React hooks (`useLiquidGlass`, `useLiquidGlassCard`,
- * `useLiquidGlassSlider`, `useLiquidGlassMetaballs`, `useLightSource`, etc.)
+ * `useLiquidGlassSlider`, `useLiquidGlassMetaballs`, etc.)
  * bound to your app's React runtime.
  */
 export function createLiquidGlassHooks(react: ReactHooksApi) {
