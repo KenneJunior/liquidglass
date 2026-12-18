@@ -51,6 +51,8 @@
             --lg-specular-alpha: 0.75;
             --lg-corner-smoothing: 2.8;
             --lg-max-tilt: 8;
+            --lg-tilt-stiffness: 150;
+            --lg-tilt-damping: 25;
             --lg-blur: 0;
             --lg-saturation: 2.0;
             --lg-brightness: 0.5;
@@ -59,6 +61,7 @@
             --lg-magnetic-pull: 5;
             --lg-elasticity: 1;
             --lg-hover-glow: 1;
+            --lg-caustics: 0.85;
         }
 
         @supports (transition-timing-function: linear(0, 1)) {
@@ -105,6 +108,105 @@
                 var(--lg-wallpaper, url('./src/wallpaper.jpg')) center/cover no-repeat;
             will-change: transform;
             animation: lg-bg-drift 18s ease-in-out infinite;
+            transition: background 0.35s ease, filter 0.35s ease;
+        }
+
+        body[data-stage-backdrop="light"]::before {
+            background:
+                radial-gradient(circle at 22% 24%, rgba(99, 102, 241, 0.42) 0%, transparent 42%),
+                radial-gradient(circle at 78% 26%, rgba(14, 165, 233, 0.38) 0%, transparent 44%),
+                radial-gradient(circle at 60% 78%, rgba(244, 114, 182, 0.34) 0%, transparent 46%),
+                radial-gradient(circle at 25% 76%, rgba(16, 185, 129, 0.28) 0%, transparent 40%),
+                linear-gradient(135deg, #F8FAFC 0%, #E0E7FF 52%, #FCE7F3 100%);
+        }
+
+        body[data-stage-backdrop="text"]::before {
+            background:
+                radial-gradient(circle at 18% 22%, rgba(99, 102, 241, 0.26) 0%, transparent 45%),
+                radial-gradient(circle at 82% 76%, rgba(56, 189, 248, 0.22) 0%, transparent 45%),
+                linear-gradient(180deg, #090B14 0%, #0E1222 100%);
+            animation: none;
+            inset: 0;
+        }
+
+        body[data-stage-backdrop="image"]::before {
+            background:
+                radial-gradient(circle at 50% 0%, rgba(10, 12, 22, 0.2) 0%, rgba(5, 5, 12, 0.25) 100%),
+                var(--lg-custom-wallpaper, url('./assets/aistudio/image_5bcc96bd.png')) center/cover no-repeat;
+        }
+
+        body.panel-hidden {
+            grid-template-columns: minmax(0, 1fr) 0px;
+        }
+
+        body.panel-hidden #console-bar {
+            right: 0;
+        }
+
+        body.panel-hidden #backdrop-text-layer {
+            right: 0;
+        }
+
+        #backdrop-text-layer {
+            position: fixed;
+            top: var(--topbar-h);
+            left: 0;
+            right: var(--panel-w);
+            bottom: var(--console-h);
+            z-index: 0;
+            pointer-events: none;
+            display: none;
+            overflow: hidden;
+            padding: 36px 44px;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+            background-size: 36px 36px;
+        }
+
+        body[data-stage-backdrop="text"] #backdrop-text-layer {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 22px;
+        }
+
+        .backdrop-specimen-kicker {
+            font: 600 11px/1 var(--mono);
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: #A5B4FC;
+        }
+
+        .backdrop-specimen-headline {
+            font: 700 clamp(28px, 4.4vw, 56px)/1.04 var(--font);
+            letter-spacing: -0.03em;
+            color: rgba(255, 255, 255, 0.92);
+            max-width: 820px;
+        }
+
+        .backdrop-specimen-cols {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 24px;
+            max-width: 900px;
+            font: 500 13.5px/1.65 var(--font);
+            color: rgba(226, 232, 240, 0.72);
+        }
+
+        .backdrop-specimen-bars {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .backdrop-swatch {
+            height: 10px;
+            border-radius: 999px;
+            flex: 1;
+            min-width: 64px;
+            max-width: 160px;
         }
 
         @keyframes lg-bg-drift {
@@ -202,6 +304,8 @@
             border-radius: 100px;
             padding: 4px;
             box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+            flex: 0 1 auto;
+            min-width: 0;
             max-width: 100%;
             overflow-x: auto;
             scrollbar-width: none;
@@ -457,12 +561,121 @@
             margin: 0 2px;
         }
 
+        .my-glass-card[data-lg-mask],
+        .my-glass-card--circle[data-lg-mask],
+        .my-glass-card--square[data-lg-mask] {
+            border-color: transparent !important;
+            box-shadow: none !important;
+            color: transparent !important;
+            text-shadow: none !important;
+            background-color: var(--lg-surface-bg, rgba(255, 255, 255, 0.045));
+        }
+
+        .my-glass-card[data-lg-mask]:hover,
+        .my-glass-card--circle[data-lg-mask]:hover,
+        .my-glass-card--square[data-lg-mask]:hover {
+            border-color: transparent !important;
+            text-shadow: none !important;
+        }
+
+        .alpha-mask-banner {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            border-radius: 10px;
+            background: rgba(129, 140, 248, 0.12);
+            border: 1px solid rgba(129, 140, 248, 0.32);
+            color: #E0E7FF;
+            font: 500 11.5px/1.35 var(--font);
+            letter-spacing: 0.01em;
+            max-width: 100%;
+            text-align: center;
+        }
+
+        .alpha-mask-banner.visible {
+            display: inline-flex;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .mask-chip-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .mask-chip-btn {
+            appearance: none;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            border-radius: 7px;
+            color: var(--muted);
+            font: 500 11px/1.2 var(--font);
+            padding: 7px 6px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .mask-chip-btn:hover {
+            color: var(--text);
+            background: var(--surface-hover);
+            border-color: var(--border-hi);
+        }
+
+        .mask-chip-btn.active {
+            color: #FFF;
+            background: rgba(129, 140, 248, 0.22);
+            border-color: rgba(129, 140, 248, 0.55);
+            box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.2);
+        }
+
+        .mask-quick-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 6px;
+        }
+
+        .mask-mini-btn {
+            appearance: none;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--muted);
+            font: 600 10.5px/1 var(--mono);
+            padding: 5px 8px;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+
+        .mask-mini-btn:hover {
+            color: #FFF;
+            border-color: var(--border-hi);
+            background: var(--surface-hover);
+        }
+
+        .mask-upload-row {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 6px;
+            align-items: center;
+        }
+
         #my-container,
         #my-toggle,
         #my-segmented,
         #my-dock,
         #my-menu,
-        #my-input {
+        #my-input,
+        #my-button,
+        #my-toast,
+        #my-modal {
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -472,11 +685,436 @@
             width: 100%;
         }
 
+        .stage-backdrop-bar {
+            position: absolute;
+            top: 16px;
+            right: 24px;
+            z-index: 25;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 12px;
+            background: rgba(10, 11, 20, 0.62);
+            -webkit-backdrop-filter: blur(14px) saturate(160%);
+            backdrop-filter: blur(14px) saturate(160%);
+            border: 1px solid var(--border-hi);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+            max-width: calc(100% - 32px);
+            flex-wrap: wrap;
+        }
+
+        .stage-backdrop-label {
+            font: 600 10px/1 var(--font);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            padding: 0 4px;
+        }
+
+        .backdrop-btn {
+            appearance: none;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--muted);
+            font: 500 11.5px/1 var(--font);
+            padding: 6px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .backdrop-btn:hover {
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .backdrop-btn.active {
+            color: #FFF;
+            background: rgba(129, 140, 248, 0.24);
+            border-color: rgba(129, 140, 248, 0.48);
+        }
+
+        .backdrop-upload-btn {
+            border-left: 1px solid var(--border);
+            padding-left: 10px;
+            margin-left: 2px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        body[data-stage-backdrop="light"] .section-label {
+            color: #1E293B;
+            background: rgba(255, 255, 255, 0.72);
+            border-color: rgba(15, 23, 42, 0.14);
+        }
+
+        body[data-stage-backdrop="light"] .component-stage-hint {
+            color: rgba(15, 23, 42, 0.78);
+        }
+
+        body[data-stage-backdrop="light"] .stage-backdrop-bar {
+            background: rgba(255, 255, 255, 0.76);
+            border-color: rgba(15, 23, 42, 0.14);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+        }
+
+        body[data-stage-backdrop="light"] .stage-backdrop-label,
+        body[data-stage-backdrop="light"] .backdrop-btn {
+            color: #475569;
+        }
+
+        body[data-stage-backdrop="light"] .backdrop-btn:hover {
+            color: #0F172A;
+            background: rgba(15, 23, 42, 0.06);
+        }
+
+        body[data-stage-backdrop="light"] .backdrop-btn.active {
+            color: #312E81;
+            background: rgba(99, 102, 241, 0.16);
+            border-color: rgba(99, 102, 241, 0.35);
+        }
+
+        .stage-bar-sep {
+            width: 1px;
+            height: 16px;
+            background: var(--border);
+            margin: 0 2px;
+        }
+
+        .stage-chip-toggle.active {
+            color: #FDE68A;
+            background: rgba(245, 158, 11, 0.2);
+            border-color: rgba(251, 191, 36, 0.45);
+        }
+
+        #btn-split-compare.active {
+            color: #A5F3FC;
+            background: rgba(6, 182, 212, 0.22);
+            border-color: rgba(34, 211, 238, 0.5);
+        }
+
+        body[data-stage-backdrop="light"] .stage-chip-toggle.active {
+            color: #92400E;
+            background: rgba(245, 158, 11, 0.2);
+            border-color: rgba(217, 119, 6, 0.42);
+        }
+
+        body[data-stage-backdrop="light"] #btn-split-compare.active {
+            color: #0E7490;
+            background: rgba(6, 182, 212, 0.18);
+            border-color: rgba(8, 145, 178, 0.42);
+        }
+
+        /* ── Draggable Directional Sun Puck ────────────────────── */
+        #stage-light-puck {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            margin-left: -22px;
+            margin-top: -22px;
+            border-radius: 50%;
+            z-index: 32;
+            cursor: grab;
+            touch-action: none;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle, rgba(255, 248, 214, 0.96) 0%, rgba(251, 191, 36, 0.72) 44%, rgba(251, 191, 36, 0) 76%);
+            box-shadow:
+                0 0 26px rgba(251, 191, 36, 0.55),
+                0 0 60px rgba(253, 224, 71, 0.28),
+                inset 0 0 0 1.5px rgba(255, 255, 255, 0.75);
+            transition: transform 0.16s ease, box-shadow 0.2s ease;
+        }
+
+        #stage-light-puck[hidden] {
+            display: none !important;
+        }
+
+        #stage-light-puck:hover {
+            transform: scale(1.08);
+        }
+
+        #stage-light-puck.is-dragging {
+            cursor: grabbing;
+            transform: scale(1.14);
+            box-shadow:
+                0 0 34px rgba(251, 191, 36, 0.8),
+                0 0 78px rgba(253, 224, 71, 0.42),
+                inset 0 0 0 2px #FFF;
+        }
+
+        .light-puck-core {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #FFFBEB;
+            box-shadow: 0 0 12px #FDE68A;
+            pointer-events: none;
+        }
+
+        .light-puck-tag {
+            position: absolute;
+            top: 48px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 3px 7px;
+            border-radius: 6px;
+            background: rgba(10, 11, 20, 0.78);
+            border: 1px solid rgba(251, 191, 36, 0.4);
+            color: #FDE68A;
+            font: 600 10px/1.2 var(--mono);
+            white-space: nowrap;
+            pointer-events: none;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+        }
+
+        body[data-stage-backdrop="light"] .light-puck-tag {
+            background: rgba(255, 255, 255, 0.88);
+            color: #92400E;
+            border-color: rgba(217, 119, 6, 0.36);
+        }
+
+        /* ── Live CSS Blur vs Snell Split Comparison Overlay ───── */
+        #compare-css-overlay {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            z-index: 24;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        #compare-css-overlay[hidden],
+        #compare-divider[hidden] {
+            display: none !important;
+        }
+
+        .lg-compare-css-mirror {
+            position: absolute;
+            pointer-events: none;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            -webkit-backdrop-filter: blur(18px) saturate(135%);
+            backdrop-filter: blur(18px) saturate(135%);
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            box-shadow:
+                0 12px 32px rgba(0, 0, 0, 0.26),
+                inset 0 1px 0 rgba(255, 255, 255, 0.28);
+            color: rgba(255, 255, 255, 0.84);
+            font: 600 13px/1 var(--font);
+            letter-spacing: 0.01em;
+            transform-origin: center center;
+        }
+
+        body[data-stage-backdrop="light"] .lg-compare-css-mirror {
+            background: rgba(255, 255, 255, 0.38);
+            border-color: rgba(15, 23, 42, 0.14);
+            color: rgba(15, 23, 42, 0.82);
+            box-shadow:
+                0 12px 28px rgba(15, 23, 42, 0.12),
+                inset 0 1px 0 rgba(255, 255, 255, 0.8);
+        }
+
+        #compare-divider {
+            position: absolute;
+            width: 34px;
+            margin-left: -17px;
+            z-index: 30;
+            cursor: ew-resize;
+            touch-action: none;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .compare-divider-line {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 2px;
+            transform: translateX(-50%);
+            background: linear-gradient(180deg, rgba(34, 211, 238, 0.2), rgba(255, 255, 255, 0.92) 30%, rgba(129, 140, 248, 0.95) 70%, rgba(129, 140, 248, 0.2));
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+            pointer-events: none;
+        }
+
+        .compare-divider-handle {
+            position: relative;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: rgba(15, 17, 29, 0.86);
+            border: 1.5px solid rgba(255, 255, 255, 0.72);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(56, 189, 248, 0.4);
+            color: #FFF;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            transition: transform 0.14s ease;
+        }
+
+        #compare-divider:hover .compare-divider-handle,
+        #compare-divider.is-dragging .compare-divider-handle {
+            transform: scale(1.1);
+            border-color: #67E8F9;
+        }
+
+        .compare-badge {
+            position: absolute;
+            bottom: 22px;
+            padding: 5px 10px;
+            border-radius: 8px;
+            font: 600 10.5px/1 var(--font);
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            white-space: nowrap;
+            pointer-events: none;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+        }
+
+        .compare-badge-left {
+            right: 26px;
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.38);
+            color: #CBD5E1;
+        }
+
+        .compare-badge-right {
+            left: 26px;
+            background: rgba(30, 27, 75, 0.82);
+            border: 1px solid rgba(129, 140, 248, 0.55);
+            color: #E0E7FF;
+        }
+
+        body[data-stage-backdrop="light"] .compare-badge-left {
+            background: rgba(255, 255, 255, 0.86);
+            color: #334155;
+            border-color: rgba(15, 23, 42, 0.18);
+        }
+
+        body[data-stage-backdrop="light"] .compare-badge-right {
+            background: rgba(238, 242, 255, 0.92);
+            color: #312E81;
+            border-color: rgba(99, 102, 241, 0.4);
+        }
+
+        .panel-mini-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .panel-mini-btn {
+            flex: 1;
+            appearance: none;
+            border: 1px solid var(--border-hi);
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text);
+            font: 500 11px/1 var(--font);
+            padding: 7px 8px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.16s ease, border-color 0.16s ease;
+        }
+
+        .panel-mini-btn:hover {
+            background: rgba(129, 140, 248, 0.16);
+            border-color: rgba(129, 140, 248, 0.45);
+        }
+
+        body[data-stage-backdrop="light"] .input-results-row {
+            color: rgba(15, 23, 42, 0.75);
+        }
+
+        body[data-stage-backdrop="light"] .input-result-link {
+            color: #4338CA;
+        }
+
         .component-stage-hint {
             font: 400 12.5px/1.5 var(--font);
             color: rgba(237, 237, 240, 0.62);
             text-align: center;
-            max-width: 440px;
+            max-width: 460px;
+        }
+
+        .stage-action-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .stage-chip-btn {
+            appearance: none;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(12, 14, 24, 0.52);
+            -webkit-backdrop-filter: blur(12px);
+            backdrop-filter: blur(12px);
+            color: #E2E8F0;
+            font: 500 12px/1 var(--font);
+            padding: 8px 13px;
+            border-radius: 10px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.18s ease;
+        }
+
+        .stage-chip-btn:hover {
+            border-color: rgba(129, 140, 248, 0.55);
+            background: rgba(129, 140, 248, 0.18);
+            color: #FFFFFF;
+        }
+
+        .toast-stage-frame {
+            width: min(560px, 100%);
+            min-height: 230px;
+            padding: 18px;
+            border-radius: 20px;
+            border: 1px dashed rgba(255, 255, 255, 0.16);
+            background: rgba(8, 10, 18, 0.24);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+        }
+
+        .modal-stage-backdrop-sample {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            width: min(460px, 100%);
+        }
+
+        .modal-sample-tile {
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: rgba(15, 18, 32, 0.42);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: rgba(255, 255, 255, 0.84);
+            font: 500 12.5px/1.45 var(--font);
+        }
+
+        .modal-sample-tile strong {
+            display: block;
+            font-size: 13px;
+            color: #FFFFFF;
+            margin-bottom: 4px;
         }
 
         .input-results-row {
@@ -488,6 +1126,224 @@
             min-height: 24px;
             font: 500 12px/1.4 var(--font);
             color: rgba(237, 237, 240, 0.72);
+        }
+
+        /* ── Glass OS Full Composition Stage ─────────────────────── */
+        #tab-os {
+            width: 100%;
+            max-width: 1040px;
+            margin: 0 auto;
+            position: relative;
+            padding: 12px 12px 24px;
+            gap: 20px;
+        }
+
+        .os-desktop-shell {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            position: relative;
+        }
+
+        .os-topbar-pill {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            padding: 10px 14px;
+            border-radius: 20px;
+            background: var(--lg-surface-bg, rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.16));
+        }
+
+        .os-topbar-left,
+        .os-topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .os-status-clock {
+            font: 600 12.5px/1 var(--mono);
+            color: rgba(248, 250, 252, 0.9);
+            padding: 0 6px;
+        }
+
+        .os-spotlight-row {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+        }
+
+        .os-spotlight-status {
+            font: 500 11.5px/1.3 var(--font);
+            color: rgba(226, 232, 240, 0.72);
+            min-height: 16px;
+            text-align: center;
+        }
+
+        .os-bento-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr);
+            gap: 18px;
+            width: 100%;
+            align-items: stretch;
+        }
+
+        .os-glass-card {
+            position: relative;
+            border-radius: 26px;
+            padding: 18px 20px;
+            background-color: var(--lg-surface-bg, rgba(255, 255, 255, 0.04));
+            border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.15));
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            overflow: hidden;
+        }
+
+        .os-card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            position: relative;
+            z-index: 3;
+        }
+
+        .os-card-heading {
+            font: 600 14px/1.2 var(--font);
+            color: #F8FAFC;
+            letter-spacing: -0.01em;
+        }
+
+        .os-card-sub {
+            font: 500 11.5px/1.2 var(--font);
+            color: rgba(226, 232, 240, 0.68);
+        }
+
+        .os-control-center-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            position: relative;
+            z-index: 3;
+        }
+
+        .os-switches-col {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
+            min-width: 170px;
+        }
+
+        .os-switch-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .os-switch-label {
+            font: 500 12px/1.2 var(--font);
+            color: rgba(241, 245, 249, 0.86);
+        }
+
+        .os-slider-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            position: relative;
+            z-index: 3;
+            padding: 8px 0 2px;
+        }
+
+        .os-actions-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            position: relative;
+            z-index: 3;
+            margin-top: auto;
+        }
+
+        .os-metaball-arena-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            position: relative;
+            z-index: 3;
+        }
+
+        #os-metaball-mount {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        .os-metaball-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+            position: relative;
+            z-index: 3;
+        }
+
+        .os-metaball-modes {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .os-droplet-meta {
+            font: 500 11px/1.2 var(--mono);
+            color: rgba(226, 232, 240, 0.72);
+        }
+
+        .os-dock-row {
+            display: flex;
+            justify-content: center;
+            padding-top: 4px;
+            position: relative;
+            z-index: 4;
+        }
+
+        #os-toast-mount {
+            position: relative;
+            min-height: 0;
+            z-index: 20;
+        }
+
+        body[data-stage-backdrop="light"] .os-status-clock,
+        body[data-stage-backdrop="light"] .os-card-heading,
+        body[data-stage-backdrop="light"] .os-switch-label {
+            color: #0F172A;
+        }
+
+        body[data-stage-backdrop="light"] .os-card-sub,
+        body[data-stage-backdrop="light"] .os-spotlight-status,
+        body[data-stage-backdrop="light"] .os-droplet-meta {
+            color: #475569;
+        }
+
+        @media (max-width: 980px) {
+            .os-bento-grid {
+                grid-template-columns: 1fr;
+            }
         }
 
         .input-result-link {
@@ -589,7 +1445,7 @@
         #panel {
             grid-area: panel;
             position: relative;
-            z-index: 20;
+            z-index: 10;
             background: rgba(10, 10, 15, 0.7);
             -webkit-backdrop-filter: blur(15px) saturate(180%);
             backdrop-filter: blur(15px) saturate(180%);
@@ -1788,6 +2644,18 @@
         }
 
         /* ── Responsive Layout Overrides ──────────────────────── */
+        @media (max-width: 1240px) {
+            #topbar {
+                padding: 0 14px;
+                gap: 10px;
+            }
+
+            .topbar-btn {
+                padding: 7px 10px;
+                gap: 6px;
+            }
+        }
+
         @media (max-width: 1024px) {
             :root {
                 --panel-w: 290px;
@@ -1795,6 +2663,10 @@
 
             .glass-row {
                 gap: 24px;
+            }
+
+            .backdrop-specimen-cols {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
         }
 
@@ -1813,6 +2685,10 @@
                 overflow-y: auto;
             }
 
+            body.panel-hidden {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
             #topbar {
                 height: auto;
                 min-height: var(--topbar-h);
@@ -1821,8 +2697,28 @@
                 gap: 8px;
             }
 
+            #topbar .logo {
+                margin-right: auto;
+            }
+
+            #topbar .tab-bar {
+                order: 3;
+                width: 100%;
+                flex-basis: 100%;
+            }
+
             #topbar .sep {
                 display: none;
+            }
+
+            #backdrop-text-layer {
+                right: 0;
+                padding: 20px 18px;
+            }
+
+            .backdrop-specimen-cols {
+                grid-template-columns: 1fr;
+                gap: 12px;
             }
 
             #panel {
@@ -1831,7 +2727,7 @@
                 max-width: 100%;
                 height: auto;
                 min-height: 190px;
-                max-height: 36vh;
+                max-height: 38vh;
                 position: relative;
                 z-index: 2;
                 background: rgba(10, 10, 15, 0.78);
@@ -1850,7 +2746,7 @@
                 width: 100%;
                 min-width: 0;
                 height: auto;
-                min-height: 0;
+                min-height: 380px;
                 position: relative;
                 z-index: 1;
                 overflow: visible;
@@ -1858,8 +2754,31 @@
                 flex-direction: column;
                 align-items: center;
                 justify-content: flex-start;
-                gap: 28px;
-                padding: 28px 16px 72px 16px;
+                gap: 24px;
+                padding: 20px 14px 72px 14px;
+            }
+
+            .stage-backdrop-bar {
+                position: static;
+                align-self: center;
+                justify-content: center;
+                margin-bottom: 4px;
+            }
+
+            #my-container,
+            #my-toggle,
+            #my-segmented,
+            #my-dock,
+            #my-menu,
+            #my-input,
+            #my-button,
+            #my-toast,
+            #my-modal {
+                padding: 24px 12px !important;
+            }
+
+            .modal-stage-backdrop-sample {
+                grid-template-columns: 1fr;
             }
 
             .section-label {
@@ -1903,6 +2822,7 @@
         <div class="sep"></div>
         <div class="tab-bar" id="main-tabs">
             <button class="tab-btn active" data-tab="surface">Surface</button>
+            <button class="tab-btn" data-tab="os">Glass OS</button>
             <button class="tab-btn" data-tab="slider">Slider</button>
             <button class="tab-btn" data-tab="switch">Switch</button>
             <button class="tab-btn" data-tab="segmented">Segmented</button>
@@ -1910,6 +2830,9 @@
             <button class="tab-btn" data-tab="menu">Menu</button>
             <button class="tab-btn" data-tab="input">Input</button>
             <button class="tab-btn" data-tab="knob">Knob</button>
+            <button class="tab-btn" data-tab="button">Button</button>
+            <button class="tab-btn" data-tab="toast">Toast</button>
+            <button class="tab-btn" data-tab="modal">Modal</button>
         </div>
         <div class="sep"></div>
         <div class="fps-badge" id="fps-badge" title="Live rendering frame rate">
@@ -1940,8 +2863,51 @@
         </button>
     </header>
 
+    <!-- ── Text Refraction Specimen Backdrop Layer ─────────────── -->
+    <div id="backdrop-text-layer" aria-hidden="true">
+        <span class="backdrop-specimen-kicker">Snell's Law · n₁ sin θ₁ = n₂ sin θ₂ · Optical Refraction Grid</span>
+        <div class="backdrop-specimen-headline">
+            Curved dielectric lenses magnify, compress, and bend high-contrast typography at every bezel rim.
+        </div>
+        <div class="backdrop-specimen-cols">
+            <p>Drag glass capsules, dials, and buttons over crisp editorial letterforms to inspect chromatic RGB dispersion and Fresnel edge luminance.</p>
+            <p>Adjust Refractive Index from 1.2 crown glass up to 2.8 synthetic diamond while testing legibility across light, dark, and dense text canvases.</p>
+            <p>Continuous squircle SDF curvature balances flat central clarity with steep perimeter ray displacement for hardware-grade depth.</p>
+        </div>
+        <div class="backdrop-specimen-bars">
+            <span class="backdrop-swatch" style="background:linear-gradient(90deg,#6366F1,#38BDF8)"></span>
+            <span class="backdrop-swatch" style="background:linear-gradient(90deg,#F472B6,#FBBF24)"></span>
+            <span class="backdrop-swatch" style="background:linear-gradient(90deg,#34D399,#2DD4BF)"></span>
+        </div>
+    </div>
+
     <!-- ── Canvas ─────────────────────────────────────────────── -->
     <main id="canvas">
+        <div class="stage-backdrop-bar" id="stage-backdrop-bar" role="group" aria-label="Stage backdrop switcher">
+            <span class="stage-backdrop-label">Backdrop</span>
+            <button type="button" class="backdrop-btn active" data-backdrop="dark">Dark</button>
+            <button type="button" class="backdrop-btn" data-backdrop="light">Light</button>
+            <button type="button" class="backdrop-btn" data-backdrop="text">Text</button>
+            <button type="button" class="backdrop-btn" data-backdrop="image">Image</button>
+            <button type="button" class="backdrop-btn backdrop-upload-btn" id="btn-backdrop-upload" title="Upload custom background image">Upload</button>
+            <input type="file" id="backdrop-image-file" accept="image/*" hidden>
+            <span class="stage-bar-sep" aria-hidden="true"></span>
+            <button type="button" class="backdrop-btn stage-chip-toggle" id="btn-light-puck" aria-pressed="false" title="Toggle draggable directional sun light source for caustics & specular rim"><i class="fa-solid fa-sun"></i> Sun Light</button>
+            <button type="button" class="backdrop-btn stage-chip-toggle" id="btn-split-compare" aria-pressed="false" title="Compare standard CSS backdrop-filter: blur() vs Snell Optical Pipeline"><i class="fa-solid fa-columns"></i> Compare</button>
+        </div>
+
+        <div id="stage-light-puck" hidden role="slider" tabindex="0" aria-label="Draggable directional light source (double-click to reset)">
+            <span class="light-puck-core"></span>
+            <span class="light-puck-tag" id="light-puck-tag">-60° · 48°</span>
+        </div>
+
+        <div id="compare-css-overlay" hidden aria-hidden="true"></div>
+        <div id="compare-divider" hidden role="separator" aria-orientation="vertical" aria-label="CSS blur vs Snell optical split comparison slider" tabindex="0">
+            <div class="compare-divider-line"></div>
+            <div class="compare-divider-handle"><i class="fa-solid fa-arrows-left-right"></i></div>
+            <span class="compare-badge compare-badge-left">CSS backdrop-filter</span>
+            <span class="compare-badge compare-badge-right">Snell Liquid Glass</span>
+        </div>
 
         <!-- Surface tab content -->
         <div class="tab-content active" id="tab-surface">
@@ -1951,6 +2917,9 @@
                 <button class="my-glass-card--circle" id="card-circle">Circle</button>
                 <button class="my-glass-card--square" id="card-square">Square</button>
             </div>
+            <div class="alpha-mask-banner" id="alpha-mask-banner" aria-live="polite">
+                <span><strong>2D EDT Active</strong> (<code>data-lg-mask</code>) — Typography · Icon · Badge</span>
+            </div>
             <div class="surface-morph-bar" id="surface-morph-bar" aria-label="Shape and geometry morph presets">
                 <span class="morph-label">Geometry</span>
                 <button class="morph-btn active" data-size="default">Default</button>
@@ -1959,7 +2928,98 @@
                 <button class="morph-btn" data-size="tall">Tall</button>
                 <div class="morph-sep"></div>
                 <button class="morph-btn" id="btn-cycle-shapes">Cycle Shapes</button>
+                <button class="morph-btn" id="btn-alpha-mask" aria-pressed="false" title="Toggle 2D Euclidean Distance Transform Alpha-Mask Emblem Mode">Alpha Mask</button>
             </div>
+        </div>
+
+        <!-- Glass OS Full Composition tab content -->
+        <div class="tab-content" id="tab-os">
+            <div class="section-label">Glass OS — Live Composition &amp; Liquid Metaballs</div>
+            <div class="os-desktop-shell">
+                <div class="os-topbar-pill" id="os-topbar-surface">
+                    <div class="os-topbar-left">
+                        <div id="os-menu-mount"></div>
+                        <span class="os-status-clock" id="os-clock">16:55</span>
+                    </div>
+                    <div class="os-topbar-right">
+                        <div id="os-segmented-mount"></div>
+                        <button type="button" class="stage-chip-btn" id="btn-os-stage-fullscreen" title="Toggle Full-Page Glass OS mode">Full-Screen OS</button>
+                    </div>
+                </div>
+
+                <div class="os-spotlight-row">
+                    <div id="os-input-mount"></div>
+                    <div class="os-spotlight-status" id="os-spotlight-status">Spotlight ready — try typing "droplets", "toast", "modal", or "orbit"</div>
+                </div>
+
+                <div class="os-bento-grid">
+                    <section class="os-glass-card" id="os-control-card">
+                        <div class="os-card-head">
+                            <div>
+                                <div class="os-card-heading">Control Center</div>
+                                <div class="os-card-sub">Live refraction sliders, switches &amp; rotary gain</div>
+                            </div>
+                        </div>
+
+                        <div class="os-control-center-row">
+                            <div id="os-knob-mount"></div>
+                            <div class="os-switches-col">
+                                <div class="os-switch-item">
+                                    <span class="os-switch-label">Ambient Orb</span>
+                                    <div id="os-switch-orb-mount"></div>
+                                </div>
+                                <div class="os-switch-item">
+                                    <span class="os-switch-label">Orbiting Rim</span>
+                                    <div id="os-switch-rim-mount"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="os-slider-wrap">
+                            <div id="os-slider-mount"></div>
+                        </div>
+
+                        <div class="os-actions-row">
+                            <div id="os-btn-toast-mount"></div>
+                            <div id="os-btn-modal-mount"></div>
+                        </div>
+                    </section>
+
+                    <section class="os-glass-card" id="os-metaball-card">
+                        <div class="os-card-head">
+                            <div>
+                                <div class="os-card-heading">Liquid Droplet Merge</div>
+                                <div class="os-card-sub">Drag droplets close to fuse Snell meniscus necks</div>
+                            </div>
+                            <span class="os-droplet-meta" id="os-metaball-meta">3 droplets · 1 group</span>
+                        </div>
+
+                        <div class="os-metaball-arena-wrap">
+                            <div id="os-metaball-mount"></div>
+                        </div>
+
+                        <div class="os-metaball-bar">
+                            <div class="os-metaball-modes" id="os-metaball-mode-group">
+                                <button type="button" class="stage-chip-btn active" data-meta-mode="free">Free Drag</button>
+                                <button type="button" class="stage-chip-btn" data-meta-mode="orbit">Orbit</button>
+                                <button type="button" class="stage-chip-btn" data-meta-mode="coalesce">Merge</button>
+                                <button type="button" class="stage-chip-btn" data-meta-mode="scatter">Split</button>
+                            </div>
+                            <div class="os-metaball-modes">
+                                <button type="button" class="stage-chip-btn" id="btn-os-add-droplet">+ Droplet</button>
+                                <button type="button" class="stage-chip-btn" id="btn-os-remove-droplet">- Drop</button>
+                                <button type="button" class="stage-chip-btn" id="btn-os-reset-droplets">Reset</button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="os-dock-row">
+                    <div id="os-dock-mount"></div>
+                </div>
+            </div>
+            <div id="os-toast-mount"></div>
+            <div id="os-modal-mount"></div>
         </div>
 
         <!-- Slider tab content -->
@@ -2017,6 +3077,51 @@
             <div id="my-knob" style="padding:52px 40px;display:flex;flex-direction:column;align-items:center;gap:14px;">
                 <div id="knob-mount"></div>
                 <p class="component-stage-hint">Drag radially around the circular dome lens (or scroll / use arrow keys) to refract the tick marks underneath while the rim highlight tracks the angle.</p>
+            </div>
+        </div>
+
+        <!-- Button tab content -->
+        <div class="tab-content" id="tab-button">
+            <div class="section-label">Liquid Glass Button</div>
+            <div id="my-button" style="padding:56px 40px;">
+                <div id="button-mount"></div>
+                <div class="stage-action-row">
+                    <button type="button" class="stage-chip-btn" id="btn-stage-ripple">Trigger Ripple</button>
+                    <button type="button" class="stage-chip-btn" id="btn-stage-loading">Toggle Loading (1.8s)</button>
+                </div>
+                <p class="component-stage-hint">Hover, press, or click to trigger elastic squish, specular rim tracking, and optical pressure ripples.</p>
+            </div>
+        </div>
+
+        <!-- Toast tab content -->
+        <div class="tab-content" id="tab-toast">
+            <div class="section-label">Liquid Glass Toast</div>
+            <div id="my-toast" style="padding:40px;">
+                <div class="stage-action-row">
+                    <button type="button" class="stage-chip-btn" data-spawn-tone="info">Spawn Info</button>
+                    <button type="button" class="stage-chip-btn" data-spawn-tone="success">Spawn Success</button>
+                    <button type="button" class="stage-chip-btn" data-spawn-tone="warn">Spawn Warning</button>
+                    <button type="button" class="stage-chip-btn" data-spawn-tone="error">Spawn Error</button>
+                    <button type="button" class="stage-chip-btn" id="btn-toast-clear">Clear Stack</button>
+                </div>
+                <div class="toast-stage-frame">
+                    <div id="toast-mount"></div>
+                </div>
+                <p class="component-stage-hint">Spawn multiple refractive notifications to inspect spring stack entrance, hover timer pause, and oldest-toast eviction.</p>
+            </div>
+        </div>
+
+        <!-- Modal tab content -->
+        <div class="tab-content" id="tab-modal">
+            <div class="section-label">Liquid Glass Modal</div>
+            <div id="my-modal" style="padding:48px 40px;position:relative;min-height:360px;">
+                <div class="modal-stage-backdrop-sample">
+                    <div class="modal-sample-tile"><strong>Index η = 1.75</strong><span>Curved edge dispersion layer behind dialog surface.</span></div>
+                    <div class="modal-sample-tile"><strong>Spring Entry</strong><span>Velocity-driven scale &amp; blur scrim fade-in.</span></div>
+                </div>
+                <div id="modal-trigger-mount"></div>
+                <div id="modal-mount"></div>
+                <p class="component-stage-hint">Open the refractive dialog to preview blurred scrim layering, Escape/backdrop dismiss, and live optical rim tracking.</p>
             </div>
         </div>
 
@@ -2135,6 +3240,66 @@
                         <button type="button" class="preset-btn" id="btn-import-presets"
                             title="Import custom optical presets from a JSON file">Import JSON</button>
                         <input type="file" id="preset-import-file" accept=".json,application/json" hidden>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">
+                Alpha Mask (2D EDT)
+            </div>
+            <div class="ps-body">
+                <div class="ctrl-row">
+                    <span class="ctrl-label">
+                        Enable <code>data-lg-mask</code>
+                        <span class="tip"
+                            data-tip="Turns SVG icons, badges, bold typography, or uploaded PNG/SVG alpha silhouettes into 3D refractive glass via 2D Euclidean Distance Transform">?</span>
+                    </span>
+                    <button type="button" class="ctrl-toggle" id="toggle-alpha-mask" role="switch"
+                        aria-checked="false" aria-label="Toggle Alpha Mask Emblem Mode"></button>
+                </div>
+
+                <div id="alpha-mask-options" class="ctrl-subpanel is-disabled">
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">SVG Icons (Center Emblem)</span></div>
+                        <div class="mask-chip-grid" id="alpha-mask-icon-grid">
+                            <button type="button" class="mask-chip-btn active" data-mask-icon="star">★ Star</button>
+                            <button type="button" class="mask-chip-btn" data-mask-icon="bolt">⚡ Bolt</button>
+                            <button type="button" class="mask-chip-btn" data-mask-icon="gem">◆ Gem</button>
+                            <button type="button" class="mask-chip-btn" data-mask-icon="heart">♥ Heart</button>
+                            <button type="button" class="mask-chip-btn" data-mask-icon="clover">♣ Clover</button>
+                        </div>
+                    </div>
+
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">SVG Badges (Right Emblem)</span></div>
+                        <div class="mask-chip-grid" id="alpha-mask-badge-grid">
+                            <button type="button" class="mask-chip-btn active" data-mask-badge="shield">🛡 Shield</button>
+                            <button type="button" class="mask-chip-btn" data-mask-badge="seal">✹ Seal</button>
+                            <button type="button" class="mask-chip-btn" data-mask-badge="hexagon">⬡ Hex</button>
+                            <button type="button" class="mask-chip-btn" data-mask-badge="crown">♛ Crown</button>
+                        </div>
+                    </div>
+
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Bold Typography (Left Emblem)</span></div>
+                        <input type="text" id="alpha-mask-text-input" value="GLASS" maxlength="12"
+                            placeholder="Monogram or word..." aria-label="Bold typography alpha mask text">
+                        <div class="mask-quick-row" id="alpha-mask-text-presets">
+                            <button type="button" class="mask-mini-btn" data-mask-text="GLASS">GLASS</button>
+                            <button type="button" class="mask-mini-btn" data-mask-text="LG">LG</button>
+                            <button type="button" class="mask-mini-btn" data-mask-text="3D">3D</button>
+                            <button type="button" class="mask-mini-btn" data-mask-text="α">α</button>
+                            <button type="button" class="mask-mini-btn" data-mask-text="26">26</button>
+                        </div>
+                    </div>
+
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Custom SVG / PNG Upload</span></div>
+                        <div class="mask-upload-row">
+                            <button type="button" class="preset-btn" id="btn-upload-alpha-mask">Upload SVG / PNG</button>
+                            <button type="button" class="preset-btn" id="btn-clear-custom-mask" hidden>Clear</button>
+                        </div>
+                        <input type="file" id="alpha-mask-file-input" accept=".svg,image/svg+xml,image/png,image/webp" hidden>
                     </div>
                 </div>
             </div>
@@ -2384,6 +3549,16 @@
                         </div>
                         <input type="range" min="0" max="22" step="0.5" value="5">
                     </div>
+
+                    <div class="ctrl" data-css="--lg-tilt-damping" data-min="10" data-max="44" data-step="1"
+                        data-default="25">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Tilt Damping <span class="tip"
+                                    data-tip="Spring damping for smooth hover tilt entry and cushioned settle">?</span></span>
+                            <span class="ctrl-val">25</span>
+                        </div>
+                        <input type="range" min="10" max="44" step="1" value="25">
+                    </div>
                 </div>
 
                 <div class="ctrl-row" style="margin-top:4px">
@@ -2428,32 +3603,38 @@
                         aria-checked="true" aria-label="Toggle Ambient Orb"></button>
                 </div>
 
-                <div id="orb-options" class="ctrl-subpanel">
-                    <div class="ctrl">
+                <div class="ctrl-row" style="margin-top:4px">
+                    <span class="ctrl-label">
+                        Directional Caustics
+                        <span class="tip" data-tip="Transmitted light focus arcs cast behind convex glass surfaces opposite the directional light source">?</span>
+                    </span>
+                    <button type="button" class="ctrl-toggle on" id="toggle-caustics" role="switch"
+                        aria-checked="true" aria-label="Toggle Directional Caustic Projections"></button>
+                </div>
+
+                <div id="caustics-options" class="ctrl-subpanel">
+                    <div class="ctrl" data-css="--lg-caustics" data-min="0" data-max="2" data-step="0.05"
+                        data-default="0.85">
                         <div class="ctrl-row">
-                            <span class="ctrl-label">Orb Colour</span>
-                            <input type="color" id="orb-color" value="#7c8cff" aria-label="Ambient Orb colour">
+                            <span class="ctrl-label">Caustics ×</span>
+                            <span class="ctrl-val">0.85</span>
                         </div>
+                        <input type="range" min="0" max="2" step="0.05" value="0.85">
                     </div>
 
-                    <div class="ctrl" id="orb-intensity-ctrl" data-min="0.2" data-max="2.4" data-step="0.05"
-                        data-default="1">
+                    <div class="ctrl" id="light-elevation-ctrl" data-min="15" data-max="85" data-step="1"
+                        data-default="48">
                         <div class="ctrl-row">
-                            <span class="ctrl-label">Orb Brightness × <span class="tip"
-                                    data-tip="Luminance of the cursor-following ambient light source refracted by glass">?</span></span>
-                            <span class="ctrl-val">1.00</span>
+                            <span class="ctrl-label">Sun Elevation ° <span class="tip"
+                                    data-tip="Angle of the light source above the glass plane (lower = longer caustic cast)">?</span></span>
+                            <span class="ctrl-val">48</span>
                         </div>
-                        <input type="range" min="0.2" max="2.4" step="0.05" value="1">
+                        <input type="range" min="15" max="85" step="1" value="48">
                     </div>
 
-                    <div class="ctrl" id="orb-size-ctrl" data-min="200" data-max="720" data-step="10"
-                        data-default="480">
-                        <div class="ctrl-row">
-                            <span class="ctrl-label">Orb Size px <span class="tip"
-                                    data-tip="Diameter of the ambient light halo behind glass surfaces">?</span></span>
-                            <span class="ctrl-val">480</span>
-                        </div>
-                        <input type="range" min="200" max="720" step="10" value="480">
+                    <div class="panel-mini-actions">
+                        <button type="button" class="panel-mini-btn" id="btn-toggle-sun-puck">Show Sun Puck</button>
+                        <button type="button" class="panel-mini-btn" id="btn-reset-sun">Reset Sun (-60°)</button>
                     </div>
                 </div>
 
@@ -3124,6 +4305,325 @@
             </div>
         </div>
 
+        <!-- ═══ BUTTON PANEL ════════════════════════════════════════ -->
+        <div class="tab-content" id="panel-button">
+            <div class="ps-head">Button Styling &amp; State</div>
+            <div class="ps-body">
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Label</span></div>
+                    <input type="text" id="bt-label" value="Launch Refraction" maxlength="28">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Variant</span></div>
+                    <div class="seg-group" id="bt-variant">
+                        <button type="button" class="seg-btn active" data-val="glass">Glass</button>
+                        <button type="button" class="seg-btn" data-val="primary">Primary</button>
+                        <button type="button" class="seg-btn" data-val="accent">Accent</button>
+                        <button type="button" class="seg-btn" data-val="danger">Danger</button>
+                    </div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Size</span></div>
+                    <div class="seg-group" id="bt-size">
+                        <button type="button" class="seg-btn" data-val="sm">SM</button>
+                        <button type="button" class="seg-btn active" data-val="md">MD</button>
+                        <button type="button" class="seg-btn" data-val="lg">LG</button>
+                    </div>
+                </div>
+                <div class="ctrl" id="bt-pressScale" data-min="0.86" data-max="1" data-step="0.01" data-default="0.94">
+                    <div class="ctrl-row"><span class="ctrl-label">Press Scale</span><span class="ctrl-val">0.94</span></div>
+                    <input type="range" min="0.86" max="1" step="0.01" value="0.94">
+                </div>
+                <div class="ctrl" id="bt-hoverScale" data-min="1" data-max="1.08" data-step="0.01" data-default="1.03">
+                    <div class="ctrl-row"><span class="ctrl-label">Hover Scale</span><span class="ctrl-val">1.03</span></div>
+                    <input type="range" min="1" max="1.08" step="0.01" value="1.03">
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Pill Capsule</span>
+                    <div class="ctrl-toggle on" id="bt-pill"></div>
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Click Ripple</span>
+                    <div class="ctrl-toggle on" id="bt-ripple"></div>
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Loading Spinner</span>
+                    <div class="ctrl-toggle" id="bt-loading"></div>
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Disabled</span>
+                    <div class="ctrl-toggle" id="bt-disabled"></div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Accent Color</span>
+                        <input type="color" id="bt-accentColor" value="#818cf8">
+                    </div>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">Glass Optics</div>
+            <div class="ps-body">
+                <div class="ctrl" id="bt-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.7">
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.70</span></div>
+                    <input type="range" min="1" max="3" step="0.01" value="1.7">
+                </div>
+                <div class="ctrl" id="bt-glassThickness" data-min="20" data-max="200" data-step="1" data-default="90">
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">90</span></div>
+                    <input type="range" min="20" max="200" step="1" value="90">
+                </div>
+                <div class="ctrl" id="bt-bezelWidth" data-min="4" data-max="52" data-step="1" data-default="22">
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width</span><span class="ctrl-val">22</span></div>
+                    <input type="range" min="4" max="52" step="1" value="22">
+                </div>
+                <div class="ctrl" id="bt-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.4">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.40</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.4">
+                </div>
+                <div class="ctrl" id="bt-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.65">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span class="ctrl-val">0.65</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.65">
+                </div>
+                <div class="ctrl" id="bt-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.45">
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.45</span></div>
+                    <input type="range" min="0" max="2" step="0.05" value="0.45">
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ TOAST PANEL ═════════════════════════════════════════ -->
+        <div class="tab-content" id="panel-toast">
+            <div class="ps-head">Toast Stack</div>
+            <div class="ps-body">
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Title</span></div>
+                    <input type="text" id="ts-title" value="Optics Synchronized" maxlength="40">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Detail</span></div>
+                    <input type="text" id="ts-detail" value="Snell displacement map baked cleanly." maxlength="80">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Badge</span></div>
+                    <input type="text" id="ts-badge" value="60 FPS" maxlength="16">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Placement</span></div>
+                    <div class="seg-group" id="ts-placement">
+                        <button type="button" class="seg-btn active" data-val="contained">Stage</button>
+                        <button type="button" class="seg-btn" data-val="fixed">Viewport</button>
+                    </div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Position</span></div>
+                    <div class="seg-group" id="ts-position">
+                        <button type="button" class="seg-btn active" data-val="bottom-right">BR</button>
+                        <button type="button" class="seg-btn" data-val="bottom-center">BC</button>
+                        <button type="button" class="seg-btn" data-val="top-right">TR</button>
+                        <button type="button" class="seg-btn" data-val="top-center">TC</button>
+                    </div>
+                </div>
+                <div class="ctrl" id="ts-maxVisible" data-min="1" data-max="5" data-step="1" data-default="3">
+                    <div class="ctrl-row"><span class="ctrl-label">Max Visible</span><span class="ctrl-val">3</span></div>
+                    <input type="range" min="1" max="5" step="1" value="3">
+                </div>
+                <div class="ctrl" id="ts-duration" data-min="0" data-max="8000" data-step="250" data-default="4500">
+                    <div class="ctrl-row"><span class="ctrl-label">Duration ms</span><span class="ctrl-val">4500</span></div>
+                    <input type="range" min="0" max="8000" step="250" value="4500">
+                </div>
+                <div class="ctrl" id="ts-width" data-min="260" data-max="420" data-step="10" data-default="340">
+                    <div class="ctrl-row"><span class="ctrl-label">Width px</span><span class="ctrl-val">340</span></div>
+                    <input type="range" min="260" max="420" step="10" value="340">
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Pause On Hover</span>
+                    <div class="ctrl-toggle on" id="ts-pauseOnHover"></div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Accent Color</span>
+                        <input type="color" id="ts-accentColor" value="#818cf8">
+                    </div>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">Glass Optics</div>
+            <div class="ps-body">
+                <div class="ctrl" id="ts-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.65">
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.65</span></div>
+                    <input type="range" min="1" max="3" step="0.01" value="1.65">
+                </div>
+                <div class="ctrl" id="ts-glassThickness" data-min="20" data-max="200" data-step="1" data-default="88">
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">88</span></div>
+                    <input type="range" min="20" max="200" step="1" value="88">
+                </div>
+                <div class="ctrl" id="ts-bezelWidth" data-min="4" data-max="52" data-step="1" data-default="24">
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width</span><span class="ctrl-val">24</span></div>
+                    <input type="range" min="4" max="52" step="1" value="24">
+                </div>
+                <div class="ctrl" id="ts-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.3">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.30</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.3">
+                </div>
+                <div class="ctrl" id="ts-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.6">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span class="ctrl-val">0.60</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.6">
+                </div>
+                <div class="ctrl" id="ts-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.45">
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.45</span></div>
+                    <input type="range" min="0" max="2" step="0.05" value="0.45">
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ MODAL PANEL ═════════════════════════════════════════ -->
+        <div class="tab-content" id="panel-modal">
+            <div class="ps-head">Modal Dialog</div>
+            <div class="ps-body">
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Open Dialog</span>
+                    <div class="ctrl-toggle" id="md-open"></div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Title</span></div>
+                    <input type="text" id="md-title" value="Optical Calibration" maxlength="40">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Badge</span></div>
+                    <input type="text" id="md-badge" value="Liquid Glass" maxlength="20">
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Size</span></div>
+                    <div class="seg-group" id="md-size">
+                        <button type="button" class="seg-btn" data-val="sm">SM</button>
+                        <button type="button" class="seg-btn active" data-val="md">MD</button>
+                        <button type="button" class="seg-btn" data-val="lg">LG</button>
+                    </div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Placement</span></div>
+                    <div class="seg-group" id="md-placement">
+                        <button type="button" class="seg-btn" data-val="fixed">Viewport</button>
+                        <button type="button" class="seg-btn active" data-val="contained">Stage</button>
+                    </div>
+                </div>
+                <div class="ctrl" id="md-scrimOpacity" data-min="0" data-max="0.85" data-step="0.05" data-default="0.52">
+                    <div class="ctrl-row"><span class="ctrl-label">Scrim Opacity</span><span class="ctrl-val">0.52</span></div>
+                    <input type="range" min="0" max="0.85" step="0.05" value="0.52">
+                </div>
+                <div class="ctrl" id="md-borderRadius" data-min="12" data-max="40" data-step="1" data-default="26">
+                    <div class="ctrl-row"><span class="ctrl-label">Corner Radius</span><span class="ctrl-val">26</span></div>
+                    <input type="range" min="12" max="40" step="1" value="26">
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Close On Backdrop</span>
+                    <div class="ctrl-toggle on" id="md-closeOnBackdrop"></div>
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Close On Escape</span>
+                    <div class="ctrl-toggle on" id="md-closeOnEscape"></div>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Accent Color</span>
+                        <input type="color" id="md-accentColor" value="#818cf8">
+                    </div>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">Glass Optics</div>
+            <div class="ps-body">
+                <div class="ctrl" id="md-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.75">
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.75</span></div>
+                    <input type="range" min="1" max="3" step="0.01" value="1.75">
+                </div>
+                <div class="ctrl" id="md-glassThickness" data-min="20" data-max="220" data-step="1" data-default="110">
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">110</span></div>
+                    <input type="range" min="20" max="220" step="1" value="110">
+                </div>
+                <div class="ctrl" id="md-bezelWidth" data-min="4" data-max="56" data-step="1" data-default="28">
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width</span><span class="ctrl-val">28</span></div>
+                    <input type="range" min="4" max="56" step="1" value="28">
+                </div>
+                <div class="ctrl" id="md-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.45">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.45</span></div>
+                    <input type="range" min="0.2" max="3" step="0.05" value="1.45">
+                </div>
+                <div class="ctrl" id="md-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.7">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span class="ctrl-val">0.70</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.7">
+                </div>
+                <div class="ctrl" id="md-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.55">
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.55</span></div>
+                    <input type="range" min="0" max="2" step="0.05" value="0.55">
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ GLASS OS PANEL ══════════════════════════════════════ -->
+        <div class="tab-content" id="panel-os">
+            <div class="ps-head">Glass OS Workspace</div>
+            <div class="ps-body">
+                <div class="intensity-actions-row">
+                    <button type="button" class="preset-btn primary" id="btn-os-fullscreen">Full-Screen OS</button>
+                    <button type="button" class="preset-btn" id="btn-os-spawn-toast">Spawn OS Toast</button>
+                </div>
+                <div class="intensity-actions-row">
+                    <button type="button" class="preset-btn" id="btn-os-open-modal">Open OS Modal</button>
+                    <button type="button" class="preset-btn" id="btn-os-reset-scene">Reset Layout</button>
+                </div>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Desktop Mode</span></div>
+                    <div class="seg-group" id="os-panel-focus-mode">
+                        <button type="button" class="seg-btn active" data-val="studio">Studio</button>
+                        <button type="button" class="seg-btn" data-val="focus">Focus</button>
+                        <button type="button" class="seg-btn" data-val="zen">Zen</button>
+                    </div>
+                </div>
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Orbiting Rim on OS Cards</span>
+                    <button type="button" class="ctrl-toggle" id="os-panel-rim-toggle" role="switch" aria-checked="false"></button>
+                </div>
+            </div>
+
+            <div class="ps-head" style="margin-top:2px">Liquid Metaball Cluster</div>
+            <div class="ps-body">
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Droplet Motion</span></div>
+                    <div class="seg-group" id="os-panel-meta-mode">
+                        <button type="button" class="seg-btn active" data-val="free">Free</button>
+                        <button type="button" class="seg-btn" data-val="orbit">Orbit</button>
+                        <button type="button" class="seg-btn" data-val="coalesce">Merge</button>
+                        <button type="button" class="seg-btn" data-val="scatter">Split</button>
+                    </div>
+                </div>
+                <div class="ctrl" id="os-meta-smoothK" data-min="10" data-max="64" data-step="1" data-default="34">
+                    <div class="ctrl-row"><span class="ctrl-label">Meniscus Blend (k)</span><span class="ctrl-val">34</span></div>
+                    <input type="range" min="10" max="64" step="1" value="34">
+                </div>
+                <div class="ctrl" id="os-meta-cohesion" data-min="0" data-max="1" data-step="0.05" data-default="0.4">
+                    <div class="ctrl-row"><span class="ctrl-label">Surface Cohesion</span><span class="ctrl-val">0.40</span></div>
+                    <input type="range" min="0" max="1" step="0.05" value="0.4">
+                </div>
+                <div class="ctrl" id="os-meta-refractiveIndex" data-min="1.1" data-max="2.6" data-step="0.05" data-default="1.85">
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.85</span></div>
+                    <input type="range" min="1.1" max="2.6" step="0.05" value="1.85">
+                </div>
+                <div class="ctrl" id="os-meta-refractionScale" data-min="0.2" data-max="3.2" data-step="0.05" data-default="1.65">
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.65</span></div>
+                    <input type="range" min="0.2" max="3.2" step="0.05" value="1.65">
+                </div>
+                <div class="ctrl" id="os-meta-specularAlpha" data-min="0" data-max="1.35" data-step="0.05" data-default="0.8">
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Rim</span><span class="ctrl-val">0.80</span></div>
+                    <input type="range" min="0" max="1.35" step="0.05" value="0.8">
+                </div>
+                <div class="ctrl" id="os-meta-aberration" data-min="0" data-max="2.5" data-step="0.05" data-default="0.75">
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.75</span></div>
+                    <input type="range" min="0" max="2.5" step="0.05" value="0.75">
+                </div>
+            </div>
+        </div>
+
     </aside>
 
     <!-- ── Toast ────────────────────────────────────────────────── -->
@@ -3152,12 +4652,18 @@
         import {
             LiquidGlass,
             DEFAULT_PRESET_CATEGORY,
+            STAGE_BACKDROP_PRESETS,
             normalizePresetCategory,
+            normalizeStageBackdropMode,
             parsePresetTags,
             collectPresetCategoryCounts,
             collectPresetTagCounts,
             filterCustomPresetEntries,
             computeIntensityProfile,
+            createPresetMaskUrl,
+            createTypographyMaskUrl,
+            normalizeSvgMaskMarkup,
+            svgToMaskDataUrl,
         } from './src/index.ts';
         import wallpaperUrl from './src/wallpaper.jpg';
         document.documentElement.style.setProperty('--lg-wallpaper', `url("${wallpaperUrl}")`);
@@ -3174,6 +4680,12 @@
         let menuInstance = null;
         let inputInstance = null;
         let knobInstance = null;
+        let buttonInstance = null;
+        let toastInstance = null;
+        let modalTriggerBtn = null;
+        let modalInstance = null;
+        let stageBackdropMode = 'dark';
+        let customBackdropObjectUrl = null;
         let activeTab = 'surface';
         let refractionEnabled = true;
         let aberrationEnabled = true;
@@ -3183,6 +4695,7 @@
         let colorGradeEnabled = true;
         let grainEnabled = false;
         let orbEnabled = true;
+        let causticsEnabled = true;
         let tiltEnabled = true;
         let elasticityEnabled = true;
         let hoverGlowEnabled = true;
@@ -3191,8 +4704,15 @@
         let glowPulseEnabled = false;
         let glowPulseHandles = [];
         const glowPulseOpts = { intensity: 1.05, period: 4.5 };
-        const orbOpts = { color: '#7c8cff', intensity: 1.0, size: 480 };
         let shapeOffset = 0;
+        let alphaMaskEnabled = false;
+        const alphaMaskState = {
+            iconId: 'star',
+            badgeId: 'shield',
+            text: 'GLASS',
+            customUploadUrl: null,
+            customUploadName: null,
+        };
 
         const defaultIconOff = '<i class="fa-solid fa-moon"></i>';
         const defaultIconOn = '<i class="fa-solid fa-sun"></i>';
@@ -3479,17 +4999,6 @@
             card: 'Square Card',
         };
 
-        function getCanvasCenterAnchor() {
-            const canvas = document.getElementById('canvas');
-            if (!canvas) return undefined;
-            const rect = canvas.getBoundingClientRect();
-            if (rect.width <= 0 || rect.height <= 0) return undefined;
-            return {
-                x: Math.round(rect.left + rect.width / 2),
-                y: Math.round(rect.top + rect.height / 2),
-            };
-        }
-
         function initSurfaces() {
             const shared = {
                 backdrop: {
@@ -3505,14 +5014,14 @@
                 specularAlpha: parseFloat(getVar('--lg-specular-alpha')),
                 cornerSmoothing: parseFloat(getVar('--lg-corner-smoothing')),
                 maxTilt: parseFloat(getVar('--lg-max-tilt')),
+                tiltStiffness: parseFloat(getVar('--lg-tilt-stiffness') || '150'),
+                tiltDamping: parseFloat(getVar('--lg-tilt-damping') || '25'),
                 aberration: parseFloat(getVar('--lg-aberration')),
                 magneticPull: parseFloat(getVar('--lg-magnetic-pull')),
                 elasticity: parseFloat(getVar('--lg-elasticity') || '1'),
                 hoverGlow: parseFloat(getVar('--lg-hover-glow') || '1'),
+                causticIntensity: causticsEnabled ? parseFloat(getVar('--lg-caustics') || '0.85') : 0,
                 enableOrb: orbEnabled,
-                orbColor: orbOpts.color,
-                orbSize: orbOpts.size,
-                orbIntensity: orbOpts.intensity,
             };
 
             SURFACE_ELEMENTS.forEach(({ selector, baseShape }) => {
@@ -3538,9 +5047,11 @@
                 // Update label text node without removing .liquid-glass-inner
                 const textNode = Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
                 if (textNode) {
-                    textNode.textContent = SHAPE_LABELS[shape];
+                    textNode.textContent = alphaMaskEnabled ? '' : SHAPE_LABELS[shape];
                 }
             });
+
+            syncAlphaMaskStage();
 
             syncGlowPulse(glowPulseEnabled);
 
@@ -3639,6 +5150,159 @@
             const mount = document.getElementById('knob-mount');
             if (!mount) return;
             knobInstance = LiquidGlass.createKnob(mount, { ...knobOpts });
+        }
+
+        const buttonOpts = {
+            label: 'Launch Refraction',
+            icon: '<i class="fa-solid fa-wand-magic-sparkles"></i>',
+            iconPosition: 'left',
+            variant: 'glass',
+            size: 'md',
+            pill: true,
+            loading: false,
+            disabled: false,
+            ripple: true,
+            accentColor: '#818cf8',
+            pressScale: 0.94,
+            hoverScale: 1.03,
+            refractiveIndex: 1.7,
+            glassThickness: 90,
+            bezelWidth: 22,
+            refractionScale: 1.4,
+            specularAlpha: 0.65,
+            aberration: 0.45,
+            onClick: () => {
+                log(`button click → "${buttonOpts.label}" (${buttonOpts.variant})`, 'commit');
+            },
+        };
+
+        const toastOpts = {
+            position: 'bottom-right',
+            placement: 'contained',
+            maxVisible: 3,
+            duration: 4500,
+            width: 340,
+            pauseOnHover: true,
+            accentColor: '#818cf8',
+            refractiveIndex: 1.65,
+            glassThickness: 88,
+            bezelWidth: 24,
+            refractionScale: 1.3,
+            specularAlpha: 0.6,
+            aberration: 0.45,
+        };
+
+        const toastCopyOpts = {
+            title: 'Optics Synchronized',
+            detail: 'Snell displacement map baked cleanly.',
+            badge: '60 FPS',
+            tone: 'success',
+        };
+
+        const modalOpts = {
+            title: 'Optical Calibration',
+            badge: 'Liquid Glass',
+            content: 'Real-time Snell refraction bends typography, gradients, and motion layers beneath the modal shell.',
+            open: false,
+            size: 'md',
+            borderRadius: 26,
+            placement: 'contained',
+            scrimOpacity: 0.52,
+            closeOnBackdrop: true,
+            closeOnEscape: true,
+            confirmLabel: 'Apply Optics',
+            cancelLabel: 'Cancel',
+            accentColor: '#818cf8',
+            refractiveIndex: 1.75,
+            glassThickness: 110,
+            bezelWidth: 28,
+            refractionScale: 1.45,
+            specularAlpha: 0.7,
+            aberration: 0.55,
+            onConfirm: () => {
+                log('modal → confirmed', 'commit');
+                showToast({
+                    tone: 'success',
+                    title: 'Calibration Applied',
+                    badge: `η ${modalOpts.refractiveIndex.toFixed(2)}`,
+                    detail: 'Modal optical settings committed.',
+                });
+            },
+            onCancel: () => {
+                log('modal → dismissed', 'warn');
+            },
+            onOpenChange: (isOpen) => {
+                modalOpts.open = isOpen;
+                document.getElementById('md-open')?.classList.toggle('on', isOpen);
+                log(`modal → ${isOpen ? 'OPEN' : 'CLOSED'}`, 'live');
+            },
+        };
+
+        function initButton() {
+            buttonInstance?.destroy?.();
+            const mount = document.getElementById('button-mount');
+            if (!mount) return;
+            buttonInstance = LiquidGlass.createButton(mount, { ...buttonOpts });
+        }
+
+        function spawnDemoToast(tone = toastCopyOpts.tone) {
+            if (!toastInstance) return;
+            toastCopyOpts.tone = tone;
+            const toneBadge =
+                tone === 'warn' ? 'Check' : tone === 'error' ? 'Alert' : toastCopyOpts.badge;
+            toastInstance.show({
+                title: toastCopyOpts.title || 'Optical Event',
+                detail: toastCopyOpts.detail || undefined,
+                badge: toneBadge || undefined,
+                tone,
+                actionLabel: tone === 'warn' ? 'Inspect' : undefined,
+                onAction: () => log(`toast action → ${tone}`, 'commit'),
+            });
+            log(`toast spawned → ${tone}`, 'commit');
+        }
+
+        function initToast() {
+            toastInstance?.destroy?.();
+            const mount = document.getElementById('toast-mount');
+            if (!mount) return;
+            toastInstance = LiquidGlass.createToast(mount, { ...toastOpts });
+            spawnDemoToast('success');
+        }
+
+        function initModal() {
+            modalInstance?.destroy?.();
+            const triggerMount = document.getElementById('modal-trigger-mount');
+            if (triggerMount && !modalTriggerBtn) {
+                modalTriggerBtn = LiquidGlass.createButton(triggerMount, {
+                    label: 'Open Glass Modal',
+                    icon: '<i class="fa-solid fa-up-right-from-square"></i>',
+                    variant: 'primary',
+                    size: 'md',
+                    onClick: () => modalInstance?.open(),
+                });
+            }
+            const host =
+                modalOpts.placement === 'fixed'
+                    ? document.body
+                    : document.getElementById('my-modal') || document.body;
+            modalInstance = LiquidGlass.createModal(host, { ...modalOpts });
+        }
+
+        function setStageBackdrop(mode, { silent = false } = {}) {
+            const next = normalizeStageBackdropMode(mode);
+            stageBackdropMode = next;
+            if (next === 'dark') {
+                document.body.removeAttribute('data-stage-backdrop');
+            } else {
+                document.body.setAttribute('data-stage-backdrop', next);
+            }
+            document.querySelectorAll('#stage-backdrop-bar .backdrop-btn[data-backdrop]').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.backdrop === next);
+            });
+            if (!silent) {
+                const meta = STAGE_BACKDROP_PRESETS[next];
+                log(`backdrop → ${meta.label}`, 'commit');
+            }
         }
 
         // ═══════════════════════════════════════════════════════════════
@@ -3849,9 +5513,11 @@
             '--lg-brightness',
             '--lg-grain',
             '--lg-max-tilt',
+            '--lg-tilt-damping',
             '--lg-magnetic-pull',
             '--lg-elasticity',
             '--lg-hover-glow',
+            '--lg-caustics',
         ];
 
         function loadCustomPresetsFromStorage() {
@@ -4377,6 +6043,7 @@
                 tilt: tiltEnabled,
                 elasticity: elasticityEnabled,
                 hoverGlow: hoverGlowEnabled,
+                caustics: causticsEnabled,
                 orb: orbEnabled,
                 ripple: rippleEnabled,
                 shatter: shatterEnabled,
@@ -4796,13 +6463,30 @@
                     break;
                 }
                 case 'orb': {
+                    const prev = orbEnabled;
                     orbEnabled = enabled;
-                    setToggleControlState('toggle-orb', 'orb-options', enabled);
-                    if (refresh) {
-                        LiquidGlass.setOrbEnabled(enabled, enabled ? getCanvasCenterAnchor() : undefined);
-                        LiquidGlass.setOrbOptions(orbOpts);
+                    setToggleControlState('toggle-orb', null, enabled);
+                    if (refresh && prev !== enabled) {
+                        LiquidGlass.setOrbEnabled(enabled);
+                        return;
                     }
-                    return;
+                    break;
+                }
+                case 'caustics': {
+                    causticsEnabled = enabled;
+                    setToggleControlState('toggle-caustics', 'caustics-options', enabled);
+                    if (enabled) {
+                        let v = readCtrlValue('--lg-caustics', 0.85);
+                        if (autoBumpZero && v <= 0.01) {
+                            v = 0.85;
+                            setCtrlSliderAndVar('--lg-caustics', v, true);
+                        } else {
+                            setVar('--lg-caustics', String(v));
+                        }
+                    } else {
+                        setVar('--lg-caustics', '0');
+                    }
+                    break;
                 }
                 case 'ripple': {
                     rippleEnabled = enabled;
@@ -4836,6 +6520,7 @@
                 tilt: tiltEnabled,
                 elasticity: parseFloat(getVar('--lg-elasticity') || '1') > 0.01,
                 hoverGlow: parseFloat(getVar('--lg-hover-glow') || '1') > 0.01,
+                caustics: parseFloat(getVar('--lg-caustics') || '0.85') > 0.01,
             };
 
             setFeatureEnabled('refraction', flags.refraction ?? true, { autoBumpZero: false, refresh: false });
@@ -4848,6 +6533,7 @@
             setFeatureEnabled('tilt', flags.tilt ?? true, { autoBumpZero: false, refresh: false });
             setFeatureEnabled('elasticity', flags.elasticity ?? true, { autoBumpZero: false, refresh: false });
             setFeatureEnabled('hoverGlow', flags.hoverGlow ?? true, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('caustics', flags.caustics ?? true, { autoBumpZero: false, refresh: false });
             if (typeof flags.orb === 'boolean') setFeatureEnabled('orb', flags.orb, { refresh: false });
             if (typeof flags.ripple === 'boolean') setFeatureEnabled('ripple', flags.ripple, { refresh: false });
             if (typeof flags.shatter === 'boolean') setFeatureEnabled('shatter', flags.shatter, { refresh: false });
@@ -4866,6 +6552,7 @@
         }
 
         function applyMasterIntensity(percent, { bump = true, forceAllEffects = false } = {}) {
+            const prevOrb = orbEnabled;
             const profile = computeIntensityProfile(percent);
             const masterCtrl = document.getElementById('master-intensity-ctrl');
             if (masterCtrl) syncCtrlUI(masterCtrl, percent, bump);
@@ -4878,10 +6565,8 @@
             if (forceAllEffects) {
                 glowPulseOpts.intensity = 1.45;
                 glowPulseOpts.period = 3.0;
-                orbOpts.intensity = 1.75;
                 syncCtrlUI(document.getElementById('glow-pulse-intensity-ctrl'), glowPulseOpts.intensity, false);
                 syncCtrlUI(document.getElementById('glow-pulse-period-ctrl'), glowPulseOpts.period, false);
-                syncCtrlUI(document.getElementById('orb-intensity-ctrl'), orbOpts.intensity, false);
                 syncFeatureTogglesFromVars({
                     refraction: true,
                     aberration: true,
@@ -4893,6 +6578,7 @@
                     tilt: true,
                     elasticity: true,
                     hoverGlow: true,
+                    caustics: true,
                     orb: true,
                     ripple: true,
                     shatter: true,
@@ -4900,17 +6586,16 @@
                 });
             } else {
                 glowPulseOpts.intensity = profile.glowPulseIntensity;
-                orbOpts.intensity = profile.orbIntensity;
                 syncCtrlUI(document.getElementById('glow-pulse-intensity-ctrl'), glowPulseOpts.intensity, false);
-                syncCtrlUI(document.getElementById('orb-intensity-ctrl'), orbOpts.intensity, false);
                 syncFeatureTogglesFromVars(profile.featureFlags);
             }
 
             presetSelect.value = 'custom';
             activeCustomPresetKey = null;
             updateActiveChipHighlight();
-            LiquidGlass.setOrbOptions(orbOpts);
-            LiquidGlass.setOrbEnabled(orbEnabled, orbEnabled ? getCanvasCenterAnchor() : undefined);
+            if (orbEnabled !== prevOrb) {
+                LiquidGlass.setOrbEnabled(orbEnabled);
+            }
             syncGlowPulse(glowPulseEnabled);
             LiquidGlass.refreshLive();
         }
@@ -5045,6 +6730,7 @@
             setFeatureEnabled('blur', false, { autoBumpZero: false, refresh: false });
             setFeatureEnabled('grain', false, { autoBumpZero: false, refresh: false });
             setFeatureEnabled('orb', false, { refresh: false });
+            setFeatureEnabled('caustics', false, { autoBumpZero: false, refresh: false });
             setFeatureEnabled('shatter', false, { refresh: false });
             setFeatureEnabled('glowPulse', false, { refresh: false });
             initSurfaces();
@@ -5067,9 +6753,12 @@
             '--lg-brightness',
             '--lg-grain',
             '--lg-max-tilt',
+            '--lg-tilt-stiffness',
+            '--lg-tilt-damping',
             '--lg-magnetic-pull',
             '--lg-elasticity',
             '--lg-hover-glow',
+            '--lg-caustics',
         ]);
 
         document.querySelectorAll('#panel-surface .ctrl[data-css]').forEach(ctrl => {
@@ -5098,6 +6787,13 @@
                 } else if (cssVar === '--lg-aberration' && v <= 0.01 && aberrationEnabled) {
                     aberrationEnabled = false;
                     setToggleControlState('toggle-aberration', 'aberration-options', false);
+                }
+                if (cssVar === '--lg-caustics' && v > 0.01 && !causticsEnabled) {
+                    causticsEnabled = true;
+                    setToggleControlState('toggle-caustics', 'caustics-options', true);
+                } else if (cssVar === '--lg-caustics' && v <= 0.01 && causticsEnabled) {
+                    causticsEnabled = false;
+                    setToggleControlState('toggle-caustics', 'caustics-options', false);
                 }
                 if (!tiltEnabled && (cssVar === '--lg-max-tilt' || cssVar === '--lg-magnetic-pull')) {
                     return;
@@ -5152,6 +6848,7 @@
                 applySize('card-rect', preset.rect);
                 applySize('card-circle', preset.circle);
                 applySize('card-square', preset.square);
+                if (alphaMaskEnabled) syncAlphaMaskStage();
                 log(`geometry → ${btn.dataset.size}`, 'commit');
             });
         });
@@ -5160,6 +6857,206 @@
             shapeOffset = (shapeOffset + 1) % SHAPE_CYCLE.length;
             initSurfaces();
             log('cycled surface shapes', 'commit');
+        });
+
+        function syncAlphaMaskStage() {
+            const rectEl = document.getElementById('card-rect');
+            const circleEl = document.getElementById('card-circle');
+            const squareEl = document.getElementById('card-square');
+            const stageBtn = document.getElementById('btn-alpha-mask');
+            const banner = document.getElementById('alpha-mask-banner');
+            const clearCustomBtn = document.getElementById('btn-clear-custom-mask');
+
+            setToggleControlState('toggle-alpha-mask', 'alpha-mask-options', alphaMaskEnabled);
+            if (stageBtn) {
+                stageBtn.classList.toggle('active', alphaMaskEnabled);
+                stageBtn.setAttribute('aria-pressed', String(alphaMaskEnabled));
+            }
+            if (banner) {
+                banner.classList.toggle('visible', alphaMaskEnabled);
+                if (alphaMaskEnabled) {
+                    const rightLabel = alphaMaskState.customUploadName
+                        ? `Custom (${alphaMaskState.customUploadName})`
+                        : `Badge (${alphaMaskState.badgeId})`;
+                    banner.replaceChildren();
+                    const span = document.createElement('span');
+                    const strong = document.createElement('strong');
+                    strong.textContent = '2D EDT Active';
+                    const code = document.createElement('code');
+                    code.textContent = 'data-lg-mask';
+                    span.append(
+                        strong,
+                        ' (',
+                        code,
+                        `) — Type ("${alphaMaskState.text || 'GLASS'}") · Icon (${alphaMaskState.iconId}) · ${rightLabel}`
+                    );
+                    banner.appendChild(span);
+                }
+            }
+            if (clearCustomBtn) {
+                clearCustomBtn.hidden = !alphaMaskState.customUploadUrl;
+            }
+
+            if (!rectEl || !circleEl || !squareEl) return;
+
+            const activeSizeBtn = document.querySelector('#surface-morph-bar .morph-btn[data-size].active');
+            const sizeKey = activeSizeBtn?.dataset.size || 'default';
+            const sizePreset = SURFACE_SIZE_PRESETS[sizeKey];
+
+            if (!alphaMaskEnabled) {
+                [rectEl, circleEl, squareEl].forEach((card) => {
+                    card.removeAttribute('data-lg-mask');
+                });
+                if (sizePreset) {
+                    rectEl.style.width = sizePreset.rect[0];
+                    rectEl.style.height = sizePreset.rect[1];
+                }
+                SURFACE_ELEMENTS.forEach(({ selector, baseShape }) => {
+                    const el = document.querySelector(selector);
+                    if (!el) return;
+                    const idx = (SHAPE_CYCLE.indexOf(baseShape) + shapeOffset) % SHAPE_CYCLE.length;
+                    const shape = SHAPE_CYCLE[idx];
+                    const textNode = Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
+                    if (textNode) textNode.textContent = SHAPE_LABELS[shape];
+                });
+                return;
+            }
+
+            // Ensure generous vertical room for typography wordmark in default geometry
+            let rectW = sizePreset ? parseInt(sizePreset.rect[0], 10) : Math.round(rectEl.offsetWidth || 360);
+            let rectH = sizePreset ? parseInt(sizePreset.rect[1], 10) : Math.round(rectEl.offsetHeight || 144);
+            if (sizeKey === 'default') {
+                rectW = 360;
+                rectH = 144;
+                rectEl.style.width = '360px';
+                rectEl.style.height = '144px';
+            }
+
+            const typeUrl = createTypographyMaskUrl(alphaMaskState.text || 'GLASS', {
+                width: rectW,
+                height: rectH,
+                fontWeight: 900,
+            });
+            const iconUrl = createPresetMaskUrl(alphaMaskState.iconId, 240);
+            const badgeUrl = alphaMaskState.customUploadUrl || createPresetMaskUrl(alphaMaskState.badgeId, 240);
+
+            rectEl.setAttribute('data-lg-mask', typeUrl);
+            circleEl.setAttribute('data-lg-mask', iconUrl);
+            squareEl.setAttribute('data-lg-mask', badgeUrl);
+
+            [rectEl, circleEl, squareEl].forEach((el) => {
+                const textNode = Array.from(el.childNodes).find(n => n.nodeType === Node.TEXT_NODE);
+                if (textNode) textNode.textContent = '';
+            });
+        }
+
+        function setAlphaMaskEnabled(enabled) {
+            alphaMaskEnabled = Boolean(enabled);
+            syncAlphaMaskStage();
+            log(`alpha mask (data-lg-mask) → ${alphaMaskEnabled ? 'ON' : 'OFF'}`, 'commit');
+        }
+
+        document.getElementById('btn-alpha-mask')?.addEventListener('click', () => {
+            setAlphaMaskEnabled(!alphaMaskEnabled);
+        });
+        document.getElementById('toggle-alpha-mask')?.addEventListener('click', () => {
+            setAlphaMaskEnabled(!alphaMaskEnabled);
+        });
+
+        document.getElementById('alpha-mask-icon-grid')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('.mask-chip-btn[data-mask-icon]');
+            if (!btn) return;
+            alphaMaskState.iconId = btn.dataset.maskIcon;
+            document.querySelectorAll('#alpha-mask-icon-grid .mask-chip-btn').forEach(b => {
+                b.classList.toggle('active', b === btn);
+            });
+            alphaMaskEnabled = true;
+            syncAlphaMaskStage();
+            log(`alpha mask icon → ${alphaMaskState.iconId}`, 'commit');
+        });
+
+        document.getElementById('alpha-mask-badge-grid')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('.mask-chip-btn[data-mask-badge]');
+            if (!btn) return;
+            alphaMaskState.badgeId = btn.dataset.maskBadge;
+            alphaMaskState.customUploadUrl = null;
+            alphaMaskState.customUploadName = null;
+            document.querySelectorAll('#alpha-mask-badge-grid .mask-chip-btn').forEach(b => {
+                b.classList.toggle('active', b === btn);
+            });
+            alphaMaskEnabled = true;
+            syncAlphaMaskStage();
+            log(`alpha mask badge → ${alphaMaskState.badgeId}`, 'commit');
+        });
+
+        const alphaMaskTextInput = document.getElementById('alpha-mask-text-input');
+        alphaMaskTextInput?.addEventListener('input', () => {
+            alphaMaskState.text = alphaMaskTextInput.value || 'GLASS';
+            if (!alphaMaskEnabled) alphaMaskEnabled = true;
+            debounce('alphaMaskText', () => {
+                syncAlphaMaskStage();
+                log(`alpha mask text → "${alphaMaskState.text}"`, 'live');
+            }, 90);
+        });
+
+        document.getElementById('alpha-mask-text-presets')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('.mask-mini-btn[data-mask-text]');
+            if (!btn) return;
+            const txt = btn.dataset.maskText || 'GLASS';
+            alphaMaskState.text = txt;
+            if (alphaMaskTextInput) alphaMaskTextInput.value = txt;
+            alphaMaskEnabled = true;
+            syncAlphaMaskStage();
+            log(`alpha mask text → "${txt}"`, 'commit');
+        });
+
+        const alphaMaskFileInput = document.getElementById('alpha-mask-file-input');
+        document.getElementById('btn-upload-alpha-mask')?.addEventListener('click', () => {
+            alphaMaskFileInput?.click();
+        });
+        document.getElementById('btn-clear-custom-mask')?.addEventListener('click', () => {
+            alphaMaskState.customUploadUrl = null;
+            alphaMaskState.customUploadName = null;
+            syncAlphaMaskStage();
+            log('cleared custom uploaded alpha mask', 'commit');
+        });
+        alphaMaskFileInput?.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
+                    const rawSvg = await file.text();
+                    const normalized = normalizeSvgMaskMarkup(rawSvg, 240);
+                    alphaMaskState.customUploadUrl = svgToMaskDataUrl(normalized);
+                } else {
+                    const dataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(String(reader.result || ''));
+                        reader.onerror = reject;
+                        reader.readAsDataURL(file);
+                    });
+                    alphaMaskState.customUploadUrl = dataUrl;
+                }
+                alphaMaskState.customUploadName = file.name.slice(0, 22);
+                document.querySelectorAll('#alpha-mask-badge-grid .mask-chip-btn').forEach(b => b.classList.remove('active'));
+                alphaMaskEnabled = true;
+                syncAlphaMaskStage();
+                showToast({
+                    tone: 'success',
+                    title: 'Alpha Mask Loaded',
+                    badge: '2D EDT',
+                    detail: `Baked refractive glass bezel for "${file.name}".`,
+                });
+                log(`uploaded alpha mask → ${file.name}`, 'commit');
+            } catch {
+                showToast({
+                    tone: 'error',
+                    title: 'Invalid Alpha Mask',
+                    badge: 'Upload Error',
+                    detail: 'Please select a valid SVG, PNG, or WebP file with transparency.',
+                });
+            }
+            e.target.value = '';
         });
 
         function syncGlowPulse(enabled) {
@@ -5189,6 +7086,7 @@
             ['toggle-elasticity', 'elasticity', () => elasticityEnabled, 'fluid elasticity'],
             ['toggle-hover-glow', 'hoverGlow', () => hoverGlowEnabled, 'hover glow halo'],
             ['toggle-orb', 'orb', () => orbEnabled, 'ambient orb'],
+            ['toggle-caustics', 'caustics', () => causticsEnabled, 'directional caustics'],
             ['toggle-ripple', 'ripple', () => rippleEnabled, 'ripple effect'],
             ['toggle-shatter', 'shatter', () => shatterEnabled, 'shatter effect'],
             ['toggle-glow-pulse', 'glowPulse', () => glowPulseEnabled, 'orbiting specular rim'],
@@ -5202,23 +7100,7 @@
             });
         });
 
-        // Ambient Orb, Ripple & Orbiting Rim non-CSS-var controls
-        document.getElementById('orb-color')?.addEventListener('input', function () {
-            orbOpts.color = this.value;
-            LiquidGlass.setOrbOptions(orbOpts);
-            if (orbEnabled) LiquidGlass.setOrbEnabled(true, getCanvasCenterAnchor());
-        });
-        document.querySelector('#orb-intensity-ctrl input[type=range]')?.addEventListener('input', function () {
-            orbOpts.intensity = parseFloat(this.value);
-            LiquidGlass.setOrbOptions(orbOpts);
-            if (orbEnabled) LiquidGlass.setOrbEnabled(true, getCanvasCenterAnchor());
-        });
-        document.querySelector('#orb-size-ctrl input[type=range]')?.addEventListener('input', function () {
-            orbOpts.size = parseInt(this.value, 10);
-            LiquidGlass.setOrbOptions(orbOpts);
-            if (orbEnabled) LiquidGlass.setOrbEnabled(true, getCanvasCenterAnchor());
-        });
-
+        // Ripple & Orbiting Rim non-CSS-var sliders
         const rippleSizeCtrl = document.getElementById('ripple-size-ctrl');
         rippleSizeCtrl.querySelector('input[type=range]').addEventListener('input', function () {
             rippleOpts.sizeMultiplier = parseFloat(this.value);
@@ -5600,11 +7482,723 @@
             knobInstance?.updateOptions({ accentColor: this.value });
         });
 
+        // ── Button controls ──────────────────────────────────────────
+        wireComponentRange('bt-pressScale', buttonOpts, () => buttonInstance, initButton, 'button', 'pressScale', true);
+        wireComponentRange('bt-hoverScale', buttonOpts, () => buttonInstance, initButton, 'button', 'hoverScale', true);
+        wireComponentRange('bt-refractiveIndex', buttonOpts, () => buttonInstance, initButton, 'button', 'refractiveIndex', true);
+        wireComponentRange('bt-glassThickness', buttonOpts, () => buttonInstance, initButton, 'button', 'glassThickness', true);
+        wireComponentRange('bt-bezelWidth', buttonOpts, () => buttonInstance, initButton, 'button', 'bezelWidth', true);
+        wireComponentRange('bt-refractionScale', buttonOpts, () => buttonInstance, initButton, 'button', 'refractionScale', true);
+        wireComponentRange('bt-specularAlpha', buttonOpts, () => buttonInstance, initButton, 'button', 'specularAlpha', true);
+        wireComponentRange('bt-aberration', buttonOpts, () => buttonInstance, initButton, 'button', 'aberration', true);
+
+        document.getElementById('bt-label')?.addEventListener('input', function () {
+            buttonOpts.label = this.value || 'Refract';
+            buttonInstance?.setLabel(buttonOpts.label);
+        });
+        document.getElementById('bt-variant')?.querySelectorAll('.seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('bt-variant').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                buttonOpts.variant = btn.dataset.val;
+                buttonInstance?.updateOptions({ variant: buttonOpts.variant });
+            });
+        });
+        document.getElementById('bt-size')?.querySelectorAll('.seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('bt-size').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                buttonOpts.size = btn.dataset.val;
+                buttonInstance?.updateOptions({ size: buttonOpts.size });
+            });
+        });
+        document.getElementById('bt-pill')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            buttonOpts.pill = this.classList.contains('on');
+            buttonInstance?.updateOptions({ pill: buttonOpts.pill });
+        });
+        document.getElementById('bt-ripple')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            buttonOpts.ripple = this.classList.contains('on');
+            buttonInstance?.updateOptions({ ripple: buttonOpts.ripple });
+        });
+        document.getElementById('bt-loading')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            buttonOpts.loading = this.classList.contains('on');
+            buttonInstance?.setLoading(buttonOpts.loading);
+        });
+        document.getElementById('bt-disabled')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            buttonOpts.disabled = this.classList.contains('on');
+            buttonInstance?.setDisabled(buttonOpts.disabled);
+        });
+        document.getElementById('bt-accentColor')?.addEventListener('input', function () {
+            buttonOpts.accentColor = this.value;
+            buttonInstance?.updateOptions({ accentColor: this.value });
+        });
+        document.getElementById('btn-stage-ripple')?.addEventListener('click', () => {
+            buttonInstance?.triggerRipple();
+        });
+        document.getElementById('btn-stage-loading')?.addEventListener('click', () => {
+            if (!buttonInstance) return;
+            buttonOpts.loading = true;
+            document.getElementById('bt-loading')?.classList.add('on');
+            buttonInstance.setLoading(true);
+            setTimeout(() => {
+                buttonOpts.loading = false;
+                document.getElementById('bt-loading')?.classList.remove('on');
+                buttonInstance?.setLoading(false);
+            }, 1800);
+        });
+
+        // ── Toast controls ───────────────────────────────────────────
+        wireComponentRange('ts-maxVisible', toastOpts, () => toastInstance, initToast, 'toast', 'maxVisible', true);
+        wireComponentRange('ts-duration', toastOpts, () => toastInstance, initToast, 'toast', 'duration', true);
+        wireComponentRange('ts-width', toastOpts, () => toastInstance, initToast, 'toast', 'width', true);
+        wireComponentRange('ts-refractiveIndex', toastOpts, () => toastInstance, initToast, 'toast', 'refractiveIndex', true);
+        wireComponentRange('ts-glassThickness', toastOpts, () => toastInstance, initToast, 'toast', 'glassThickness', true);
+        wireComponentRange('ts-bezelWidth', toastOpts, () => toastInstance, initToast, 'toast', 'bezelWidth', true);
+        wireComponentRange('ts-refractionScale', toastOpts, () => toastInstance, initToast, 'toast', 'refractionScale', true);
+        wireComponentRange('ts-specularAlpha', toastOpts, () => toastInstance, initToast, 'toast', 'specularAlpha', true);
+        wireComponentRange('ts-aberration', toastOpts, () => toastInstance, initToast, 'toast', 'aberration', true);
+
+        document.getElementById('ts-title')?.addEventListener('input', function () {
+            toastCopyOpts.title = this.value;
+        });
+        document.getElementById('ts-detail')?.addEventListener('input', function () {
+            toastCopyOpts.detail = this.value;
+        });
+        document.getElementById('ts-badge')?.addEventListener('input', function () {
+            toastCopyOpts.badge = this.value;
+        });
+        document.getElementById('ts-placement')?.querySelectorAll('.seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('ts-placement').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                toastOpts.placement = btn.dataset.val;
+                toastInstance?.updateOptions({ placement: toastOpts.placement });
+            });
+        });
+        document.getElementById('ts-position')?.querySelectorAll('.seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('ts-position').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                toastOpts.position = btn.dataset.val;
+                toastInstance?.updateOptions({ position: toastOpts.position });
+            });
+        });
+        document.getElementById('ts-pauseOnHover')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            toastOpts.pauseOnHover = this.classList.contains('on');
+            toastInstance?.updateOptions({ pauseOnHover: toastOpts.pauseOnHover });
+        });
+        document.getElementById('ts-accentColor')?.addEventListener('input', function () {
+            toastOpts.accentColor = this.value;
+            toastInstance?.updateOptions({ accentColor: this.value });
+        });
+        document.querySelectorAll('#tab-toast [data-spawn-tone]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                spawnDemoToast(btn.dataset.spawnTone || 'info');
+            });
+        });
+        document.getElementById('btn-toast-clear')?.addEventListener('click', () => {
+            toastInstance?.clear();
+            log('toast stack cleared', 'warn');
+        });
+
+        // ── Modal controls ───────────────────────────────────────────
+        wireComponentRange('md-scrimOpacity', modalOpts, () => modalInstance, initModal, 'modal', 'scrimOpacity', true);
+        wireComponentRange('md-borderRadius', modalOpts, () => modalInstance, initModal, 'modal', 'borderRadius', true);
+        wireComponentRange('md-refractiveIndex', modalOpts, () => modalInstance, initModal, 'modal', 'refractiveIndex', true);
+        wireComponentRange('md-glassThickness', modalOpts, () => modalInstance, initModal, 'modal', 'glassThickness', true);
+        wireComponentRange('md-bezelWidth', modalOpts, () => modalInstance, initModal, 'modal', 'bezelWidth', true);
+        wireComponentRange('md-refractionScale', modalOpts, () => modalInstance, initModal, 'modal', 'refractionScale', true);
+        wireComponentRange('md-specularAlpha', modalOpts, () => modalInstance, initModal, 'modal', 'specularAlpha', true);
+        wireComponentRange('md-aberration', modalOpts, () => modalInstance, initModal, 'modal', 'aberration', true);
+
+        document.getElementById('md-open')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            const next = this.classList.contains('on');
+            if (next) modalInstance?.open();
+            else modalInstance?.close();
+        });
+        document.getElementById('md-title')?.addEventListener('input', function () {
+            modalOpts.title = this.value || 'Optical Calibration';
+            modalInstance?.updateOptions({ title: modalOpts.title });
+        });
+        document.getElementById('md-badge')?.addEventListener('input', function () {
+            modalOpts.badge = this.value;
+            modalInstance?.updateOptions({ badge: modalOpts.badge });
+        });
+        document.getElementById('md-size')?.querySelectorAll('.seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('md-size').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                modalOpts.size = btn.dataset.val;
+                modalInstance?.updateOptions({ size: modalOpts.size });
+            });
+        });
+        document.getElementById('md-placement')?.querySelectorAll('.seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.getElementById('md-placement').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                modalOpts.placement = btn.dataset.val;
+                initModal();
+            });
+        });
+        document.getElementById('md-closeOnBackdrop')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            modalOpts.closeOnBackdrop = this.classList.contains('on');
+            modalInstance?.updateOptions({ closeOnBackdrop: modalOpts.closeOnBackdrop });
+        });
+        document.getElementById('md-closeOnEscape')?.addEventListener('click', function () {
+            this.classList.toggle('on');
+            modalOpts.closeOnEscape = this.classList.contains('on');
+            modalInstance?.updateOptions({ closeOnEscape: modalOpts.closeOnEscape });
+        });
+        document.getElementById('md-accentColor')?.addEventListener('input', function () {
+            modalOpts.accentColor = this.value;
+            modalInstance?.updateOptions({ accentColor: this.value });
+        });
+
+        // ── Stage Backdrop Switcher ──────────────────────────────────
+        document.querySelectorAll('#stage-backdrop-bar .backdrop-btn[data-backdrop]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setStageBackdrop(btn.dataset.backdrop);
+            });
+        });
+        const backdropFileInput = document.getElementById('backdrop-image-file');
+        document.getElementById('btn-backdrop-upload')?.addEventListener('click', () => {
+            backdropFileInput?.click();
+        });
+        backdropFileInput?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            if (customBackdropObjectUrl) {
+                URL.revokeObjectURL(customBackdropObjectUrl);
+            }
+            customBackdropObjectUrl = URL.createObjectURL(file);
+            document.documentElement.style.setProperty('--lg-custom-wallpaper', `url("${customBackdropObjectUrl}")`);
+            setStageBackdrop('image', { silent: true });
+            log(`backdrop image → ${file.name}`, 'commit');
+            e.target.value = '';
+        });
+
         window.addEventListener('keydown', (e) => {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && activeTab === 'input') {
                 e.preventDefault();
                 inputInstance?.focus();
+            } else if ((e.metaKey || e.ctrlKey) && e.key === '/' && activeTab === 'os') {
+                e.preventDefault();
+                osInputInstance?.focus();
             }
+        });
+
+        // ═══════════════════════════════════════════════════════════════
+        // GLASS OS LIVE COMPOSITION + METABALL CLUSTER
+        // ═══════════════════════════════════════════════════════════════
+
+        let osInitialized = false;
+        let osRimEnabled = false;
+        let osRimHandles = [];
+        let osClockTimer = null;
+        let osMenuInstance = null;
+        let osSegmentedInstance = null;
+        let osInputInstance = null;
+        let osKnobInstance = null;
+        let osSliderInstance = null;
+        let osSwitchOrbInstance = null;
+        let osSwitchRimInstance = null;
+        let osToastBtnInstance = null;
+        let osModalBtnInstance = null;
+        let osDockInstance = null;
+        let osToastInstance = null;
+        let osModalInstance = null;
+        let osMetaballInstance = null;
+
+        const osMetaOpts = {
+            width: 440,
+            height: 224,
+            smoothK: 34,
+            motionMode: 'free',
+            cohesion: 0.4,
+            refractiveIndex: 1.85,
+            glassThickness: 110,
+            bezelWidth: 26,
+            refractionScale: 1.65,
+            specularAlpha: 0.8,
+            aberration: 0.75,
+        };
+
+        function syncOsFullscreenButtons() {
+            const hidden = document.body.classList.contains('panel-hidden');
+            const label = hidden ? 'Show Inspector' : 'Full-Screen OS';
+            const b1 = document.getElementById('btn-os-fullscreen');
+            const b2 = document.getElementById('btn-os-stage-fullscreen');
+            if (b1) b1.textContent = label;
+            if (b2) {
+                b2.textContent = label;
+                b2.classList.toggle('active', hidden);
+            }
+        }
+
+        function syncOsRimGlow(enabled) {
+            osRimEnabled = Boolean(enabled);
+            osRimHandles.forEach(h => h?.destroy?.());
+            osRimHandles = [];
+            document.getElementById('os-panel-rim-toggle')?.classList.toggle('on', osRimEnabled);
+            document.getElementById('os-panel-rim-toggle')?.setAttribute('aria-checked', String(osRimEnabled));
+            if (osSwitchRimInstance && osSwitchRimInstance.checked !== osRimEnabled) {
+                osSwitchRimInstance.setChecked(osRimEnabled, true);
+            }
+            if (!osRimEnabled) return;
+            document.querySelectorAll('#os-control-card, #os-metaball-card, #os-topbar-surface').forEach((el, idx) => {
+                osRimHandles.push(LiquidGlass.addGlowPulse(el, {
+                    period: 4.2 + idx * 0.5,
+                    radius: 180,
+                    intensity: 1.0,
+                }));
+            });
+        }
+
+        function syncOsMetaballModeUI(mode) {
+            osMetaOpts.motionMode = mode;
+            document.querySelectorAll('#os-metaball-mode-group .stage-chip-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.metaMode === mode);
+            });
+            document.querySelectorAll('#os-panel-meta-mode .seg-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.val === mode);
+            });
+            osMetaballInstance?.setMotionMode(mode);
+        }
+
+        function updateOsMetaballMetaLabel() {
+            const metaEl = document.getElementById('os-metaball-meta');
+            if (!metaEl || !osMetaballInstance) return;
+            const total = osMetaballInstance.getDroplets().length;
+            const groups = osMetaballInstance.getGroupCount();
+            metaEl.textContent = `${total} droplets · ${groups} ${groups === 1 ? 'merged group' : 'groups'}`;
+        }
+
+        function updateOsClock() {
+            const el = document.getElementById('os-clock');
+            if (!el) return;
+            const now = new Date();
+            el.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function initOsMetaballs() {
+            osMetaballInstance?.destroy?.();
+            const mount = document.getElementById('os-metaball-mount');
+            if (!mount) return;
+            mount.innerHTML = '';
+            const availW = Math.max(260, Math.min(440, (mount.parentElement?.clientWidth || 440) - 8));
+            osMetaOpts.width = availW;
+            osMetaballInstance = LiquidGlass.createMetaballCluster(mount, {
+                ...osMetaOpts,
+                droplets: [
+                    { id: 'd1', x: availW * 0.31, y: 112, r: 44 },
+                    { id: 'd2', x: availW * 0.49, y: 106, r: 38 },
+                    { id: 'd3', x: availW * 0.67, y: 120, r: 34 },
+                ],
+                onMergeChange: () => updateOsMetaballMetaLabel(),
+            });
+            updateOsMetaballMetaLabel();
+        }
+
+        function initGlassOS() {
+            if (osInitialized) return;
+            osInitialized = true;
+
+            LiquidGlass.initPill('#os-topbar-surface', {
+                refractiveIndex: 1.68,
+                glassThickness: 86,
+                bezelWidth: 22,
+                refractionScale: 1.35,
+                specularAlpha: 0.62,
+                maxTilt: 2,
+                magneticPull: 0,
+                enableOrb: orbEnabled,
+            });
+            LiquidGlass.initCard('#os-control-card, #os-metaball-card', {
+                refractiveIndex: 1.78,
+                glassThickness: 105,
+                bezelWidth: 26,
+                refractionScale: 1.4,
+                specularAlpha: 0.68,
+                cornerSmoothing: 2.8,
+                maxTilt: 3,
+                magneticPull: 0,
+                enableOrb: orbEnabled,
+            });
+
+            updateOsClock();
+            if (!osClockTimer) osClockTimer = setInterval(updateOsClock, 15000);
+
+            const menuMount = document.getElementById('os-menu-mount');
+            if (menuMount) {
+                menuMount.innerHTML = '';
+                osMenuInstance = LiquidGlass.createMenu(menuMount, {
+                    triggerLabel: 'Glass OS',
+                    triggerIcon: '<i class="fa-solid fa-sparkles"></i>',
+                    items: [
+                        { id: 'about', label: 'About Glass OS', icon: '<i class="fa-solid fa-circle-info"></i>', shortcut: '⌘I' },
+                        { id: 'orbit', label: 'Orbit Droplets', icon: '<i class="fa-solid fa-atom"></i>', shortcut: '⌘O' },
+                        { id: 'toast', label: 'Send Notification', icon: '<i class="fa-solid fa-bell"></i>', shortcut: '⌘N' },
+                        { id: 'fullscreen', label: 'Toggle Full-Screen', icon: '<i class="fa-solid fa-expand"></i>', shortcut: '⌘F' },
+                    ],
+                    onSelect: (id) => {
+                        if (id === 'about') osModalInstance?.open();
+                        if (id === 'orbit') syncOsMetaballModeUI('orbit');
+                        if (id === 'toast') {
+                            osToastInstance?.show({
+                                tone: 'info',
+                                title: 'Glass OS Active',
+                                badge: '60 FPS',
+                                detail: 'All surfaces, controls, and metaballs compositing live.',
+                            });
+                        }
+                        if (id === 'fullscreen') document.getElementById('btn-hide')?.click();
+                        log(`os menu → ${id}`, 'commit');
+                    },
+                });
+            }
+
+            const segMount = document.getElementById('os-segmented-mount');
+            if (segMount) {
+                segMount.innerHTML = '';
+                osSegmentedInstance = LiquidGlass.createSegmented(segMount, {
+                    items: [
+                        { id: 'studio', label: 'Studio' },
+                        { id: 'focus', label: 'Focus' },
+                        { id: 'zen', label: 'Zen' },
+                    ],
+                    value: 'studio',
+                    height: 38,
+                    onChange: (val) => {
+                        document.querySelectorAll('#os-panel-focus-mode .seg-btn').forEach(b => {
+                            b.classList.toggle('active', b.dataset.val === val);
+                        });
+                        if (val === 'zen') syncOsMetaballModeUI('orbit');
+                        else if (val === 'focus') syncOsMetaballModeUI('coalesce');
+                        else syncOsMetaballModeUI('free');
+                        log(`os mode → ${val}`, 'commit');
+                    },
+                });
+            }
+
+            const inputMount = document.getElementById('os-input-mount');
+            if (inputMount) {
+                inputMount.innerHTML = '';
+                osInputInstance = LiquidGlass.createInput(inputMount, {
+                    width: 440,
+                    height: 46,
+                    placeholder: 'Search Glass OS actions (droplets, orbit, toast, modal)...',
+                    shortcutHint: '⌘/',
+                    onChange: (q) => {
+                        const statusEl = document.getElementById('os-spotlight-status');
+                        if (!statusEl) return;
+                        const clean = q.trim().toLowerCase();
+                        if (!clean) {
+                            statusEl.textContent = 'Spotlight ready — try typing "droplets", "toast", "modal", or "orbit"';
+                            return;
+                        }
+                        if ('orbit'.includes(clean) || 'droplets'.includes(clean)) {
+                            statusEl.textContent = 'Action match: Press Enter to start Liquid Orbit physics';
+                        } else if ('toast'.includes(clean) || 'notify'.includes(clean)) {
+                            statusEl.textContent = 'Action match: Press Enter to spawn refractive notification';
+                        } else if ('modal'.includes(clean) || 'about'.includes(clean)) {
+                            statusEl.textContent = 'Action match: Press Enter to open Glass OS System Modal';
+                        } else {
+                            statusEl.textContent = `Filtering Glass OS workspace for "${q.trim()}"`;
+                        }
+                    },
+                    onSubmit: (q) => {
+                        const clean = q.trim().toLowerCase();
+                        if (clean.includes('orbit') || clean.includes('drop')) {
+                            syncOsMetaballModeUI('orbit');
+                        } else if (clean.includes('toast') || clean.includes('not')) {
+                            osToastInstance?.show({ tone: 'success', title: 'Spotlight Triggered', badge: 'OS', detail: `Executed "${q}"` });
+                        } else if (clean.includes('modal') || clean.includes('about')) {
+                            osModalInstance?.open();
+                        } else {
+                            osToastInstance?.show({ tone: 'info', title: 'Spotlight Search', badge: 'Query', detail: `Ran OS command "${q || 'Status Check'}"` });
+                        }
+                    },
+                });
+            }
+
+            const knobMount = document.getElementById('os-knob-mount');
+            if (knobMount) {
+                knobMount.innerHTML = '';
+                osKnobInstance = LiquidGlass.createKnob(knobMount, {
+                    size: 96,
+                    value: 68,
+                    label: 'Index η',
+                    unit: '%',
+                    onChange: (val) => {
+                        const ri = 1.2 + (val / 100) * 1.3;
+                        osMetaballInstance?.updateOptions({ refractiveIndex: ri });
+                    },
+                });
+            }
+
+            const swOrbMount = document.getElementById('os-switch-orb-mount');
+            if (swOrbMount) {
+                swOrbMount.innerHTML = '';
+                osSwitchOrbInstance = LiquidGlass.createSwitch(swOrbMount, {
+                    trackWidth: 92,
+                    trackHeight: 40,
+                    thumbWidth: 74,
+                    thumbHeight: 50,
+                    checked: orbEnabled,
+                    onChange: (checked) => {
+                        setFeatureEnabled('orb', checked, { refresh: true });
+                        log(`os orb → ${checked ? 'ON' : 'OFF'}`, 'commit');
+                    },
+                });
+            }
+
+            const swRimMount = document.getElementById('os-switch-rim-mount');
+            if (swRimMount) {
+                swRimMount.innerHTML = '';
+                osSwitchRimInstance = LiquidGlass.createSwitch(swRimMount, {
+                    trackWidth: 92,
+                    trackHeight: 40,
+                    thumbWidth: 74,
+                    thumbHeight: 50,
+                    checked: osRimEnabled,
+                    colorOn: [129, 140, 248, 0.55],
+                    onChange: (checked) => {
+                        syncOsRimGlow(checked);
+                        log(`os rim → ${checked ? 'ON' : 'OFF'}`, 'commit');
+                    },
+                });
+            }
+
+            const slMount = document.getElementById('os-slider-mount');
+            if (slMount) {
+                slMount.innerHTML = '';
+                osSliderInstance = LiquidGlass.createSlider(slMount, {
+                    trackWidth: 280,
+                    trackHeight: 14,
+                    thumbWidth: 68,
+                    thumbHeight: 44,
+                    value: 56,
+                    labelPosition: 'top',
+                    onChange: (val) => {
+                        const blendK = 12 + (val / 100) * 48;
+                        osMetaballInstance?.setSmoothK(blendK);
+                    },
+                });
+            }
+
+            const toastMount = document.getElementById('os-toast-mount');
+            if (toastMount) {
+                toastMount.innerHTML = '';
+                osToastInstance = LiquidGlass.createToast(toastMount, {
+                    placement: 'contained',
+                    position: 'bottom-right',
+                    maxVisible: 3,
+                    duration: 4000,
+                });
+            }
+
+            const modalMount = document.getElementById('os-modal-mount');
+            if (modalMount) {
+                modalMount.innerHTML = '';
+                osModalInstance = LiquidGlass.createModal(modalMount, {
+                    placement: 'contained',
+                    badge: 'Glass OS 1.0',
+                    title: 'Spatial Refraction Engine',
+                    content: 'Every widget on this desktop runs real-time Snell displacement, spring physics, and smooth-min liquid metaball fusion.',
+                    confirmLabel: 'Coalesce Droplets',
+                    cancelLabel: 'Dismiss',
+                    onConfirm: () => {
+                        syncOsMetaballModeUI('coalesce');
+                        osToastInstance?.show({
+                            tone: 'success',
+                            title: 'Droplets Coalescing',
+                            badge: 'Metaballs',
+                            detail: 'Surface tension pulled liquid droplets into a single lens.',
+                        });
+                    },
+                });
+            }
+
+            const btnToastMount = document.getElementById('os-btn-toast-mount');
+            if (btnToastMount) {
+                btnToastMount.innerHTML = '';
+                osToastBtnInstance = LiquidGlass.createButton(btnToastMount, {
+                    label: 'Notify',
+                    variant: 'primary',
+                    size: 'sm',
+                    icon: '<i class="fa-solid fa-bell"></i>',
+                    onClick: () => {
+                        osToastInstance?.show({
+                            tone: 'info',
+                            title: 'Desktop Notification',
+                            badge: 'Live',
+                            detail: 'Snell glass card stacked cleanly in Glass OS.',
+                        });
+                    },
+                });
+            }
+
+            const btnModalMount = document.getElementById('os-btn-modal-mount');
+            if (btnModalMount) {
+                btnModalMount.innerHTML = '';
+                osModalBtnInstance = LiquidGlass.createButton(btnModalMount, {
+                    label: 'System Sheet',
+                    variant: 'glass',
+                    size: 'sm',
+                    icon: '<i class="fa-solid fa-sliders"></i>',
+                    onClick: () => osModalInstance?.open(),
+                });
+            }
+
+            const dockMount = document.getElementById('os-dock-mount');
+            if (dockMount) {
+                dockMount.innerHTML = '';
+                osDockInstance = LiquidGlass.createDock(dockMount, {
+                    activeId: 'droplets',
+                    itemSize: 48,
+                    gap: 10,
+                    items: [
+                        { id: 'surfaces', label: 'Surface Lab', icon: '<i class="fa-solid fa-cubes"></i>' },
+                        { id: 'droplets', label: 'Orbit Merge', icon: '<i class="fa-solid fa-droplet"></i>' },
+                        { id: 'notify', label: 'Toast Alert', icon: '<i class="fa-solid fa-bell"></i>' },
+                        { id: 'sheet', label: 'System Sheet', icon: '<i class="fa-solid fa-window-restore"></i>' },
+                        { id: 'backdrop', label: 'Cycle Backdrop', icon: '<i class="fa-solid fa-palette"></i>' },
+                    ],
+                    onSelect: (id) => {
+                        if (id === 'surfaces') {
+                            document.querySelector('#main-tabs .tab-btn[data-tab="surface"]')?.click();
+                        } else if (id === 'droplets') {
+                            const nextMode = osMetaOpts.motionMode === 'orbit' ? 'free' : 'orbit';
+                            syncOsMetaballModeUI(nextMode);
+                        } else if (id === 'notify') {
+                            osToastInstance?.show({
+                                tone: 'success',
+                                title: 'Dock Action',
+                                badge: 'OS Dock',
+                                detail: 'Launched refractive alert from Glass OS dock.',
+                            });
+                        } else if (id === 'sheet') {
+                            osModalInstance?.open();
+                        } else if (id === 'backdrop') {
+                            const order = ['dark', 'light', 'text', 'image'];
+                            const next = order[(order.indexOf(stageBackdropMode) + 1) % order.length];
+                            setStageBackdrop(next);
+                        }
+                        log(`os dock → ${id}`, 'commit');
+                    },
+                });
+            }
+
+            initOsMetaballs();
+            syncOsFullscreenButtons();
+        }
+
+        // Glass OS Stage + Panel Event Bindings
+        document.getElementById('btn-os-stage-fullscreen')?.addEventListener('click', () => {
+            document.getElementById('btn-hide')?.click();
+            syncOsFullscreenButtons();
+        });
+        document.getElementById('btn-os-fullscreen')?.addEventListener('click', () => {
+            document.getElementById('btn-hide')?.click();
+            syncOsFullscreenButtons();
+        });
+        document.getElementById('btn-os-spawn-toast')?.addEventListener('click', () => {
+            osToastInstance?.show({
+                tone: 'info',
+                title: 'System Alert',
+                badge: 'Glass OS',
+                detail: 'Optical notification rendered over live backdrop.',
+            });
+        });
+        document.getElementById('btn-os-open-modal')?.addEventListener('click', () => {
+            osModalInstance?.open();
+        });
+        document.getElementById('btn-os-reset-scene')?.addEventListener('click', () => {
+            osInitialized = false;
+            syncOsRimGlow(false);
+            initGlassOS();
+            log('glass os workspace reset', 'commit');
+        });
+        document.getElementById('os-panel-rim-toggle')?.addEventListener('click', () => {
+            syncOsRimGlow(!osRimEnabled);
+        });
+        document.getElementById('os-panel-focus-mode')?.querySelectorAll('.seg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                osSegmentedInstance?.setValue(btn.dataset.val);
+            });
+        });
+
+        document.getElementById('os-metaball-mode-group')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('.stage-chip-btn[data-meta-mode]');
+            if (!btn) return;
+            syncOsMetaballModeUI(btn.dataset.metaMode);
+            log(`metaballs → ${btn.dataset.metaMode}`, 'commit');
+        });
+        document.getElementById('os-panel-meta-mode')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('.seg-btn[data-val]');
+            if (!btn) return;
+            syncOsMetaballModeUI(btn.dataset.val);
+            log(`metaballs → ${btn.dataset.val}`, 'commit');
+        });
+        document.getElementById('btn-os-add-droplet')?.addEventListener('click', () => {
+            osMetaballInstance?.addDroplet();
+            updateOsMetaballMetaLabel();
+            log('added liquid droplet', 'commit');
+        });
+        document.getElementById('btn-os-remove-droplet')?.addEventListener('click', () => {
+            if (osMetaballInstance?.removeDroplet()) {
+                updateOsMetaballMetaLabel();
+                log('removed liquid droplet', 'commit');
+            }
+        });
+        document.getElementById('btn-os-reset-droplets')?.addEventListener('click', () => {
+            syncOsMetaballModeUI('free');
+            osMetaballInstance?.resetDroplets();
+            updateOsMetaballMetaLabel();
+            log('reset metaball cluster', 'commit');
+        });
+
+        function bindPanelRange(id, onValue) {
+            const ctrl = document.getElementById(id);
+            const input = ctrl?.querySelector('input[type="range"]');
+            if (!input || typeof onValue !== 'function') return;
+            input.addEventListener('input', () => {
+                const v = parseFloat(input.value);
+                if (Number.isFinite(v)) onValue(v);
+            });
+        }
+
+        bindPanelRange('os-meta-smoothK', v => {
+            osMetaOpts.smoothK = v;
+            osMetaballInstance?.setSmoothK(v);
+            updateOsMetaballMetaLabel();
+        });
+        bindPanelRange('os-meta-cohesion', v => {
+            osMetaOpts.cohesion = v;
+            osMetaballInstance?.setCohesion(v);
+        });
+        bindPanelRange('os-meta-refractiveIndex', v => {
+            osMetaOpts.refractiveIndex = v;
+            osMetaballInstance?.updateOptions({ refractiveIndex: v });
+        });
+        bindPanelRange('os-meta-refractionScale', v => {
+            osMetaOpts.refractionScale = v;
+            osMetaballInstance?.updateOptions({ refractionScale: v });
+        });
+        bindPanelRange('os-meta-specularAlpha', v => {
+            osMetaOpts.specularAlpha = v;
+            osMetaballInstance?.updateOptions({ specularAlpha: v });
+        });
+        bindPanelRange('os-meta-aberration', v => {
+            osMetaOpts.aberration = v;
+            osMetaballInstance?.updateOptions({ aberration: v });
         });
 
         // ═══════════════════════════════════════════════════════════════
@@ -5623,6 +8217,13 @@
 
                 document.querySelectorAll('#panel .tab-content').forEach(t => t.classList.remove('active'));
                 document.getElementById(`panel-${activeTab}`).classList.add('active');
+
+                if (activeTab === 'os') {
+                    requestAnimationFrame(() => {
+                        if (!osInitialized) initGlassOS();
+                        else LiquidGlass.refreshLive('#os-topbar-surface, #os-control-card, #os-metaball-card');
+                    });
+                }
             });
         });
 
@@ -5638,8 +8239,10 @@
         // SAVE
         // ═══════════════════════════════════════════════════════════════
         document.getElementById('btn-hide').addEventListener('click', () => {
-            document.getElementById('panel').classList.toggle('d-none');
-        })
+            const hidden = document.getElementById('panel').classList.toggle('d-none');
+            document.body.classList.toggle('panel-hidden', hidden);
+            syncOsFullscreenButtons();
+        });
 
         // ════════════════════════════════════════════════════════════════════════════════════════════
         // EXPORT CODE
@@ -5664,6 +8267,9 @@
                 const glowPulseSnippet = glowPulseEnabled
                     ? `\n\ndocument.querySelectorAll('.my-glass-card, .my-glass-card--circle, .my-glass-card--square').forEach((el) => {\n  LiquidGlass.addGlowPulse(el, { period: ${glowPulseOpts.period}, radius: 180, intensity: ${glowPulseOpts.intensity} });\n});`
                     : '';
+                const maskSnippet = alphaMaskEnabled
+                    ? `\n\n// Alpha-Mask 2D EDT emblems (icons, badges, or bold typography)\nconst iconEl = document.querySelector('#emblem-icon');\nconst badgeEl = document.querySelector('#emblem-badge');\nconst typeEl = document.querySelector('#emblem-type');\niconEl?.setAttribute('data-lg-mask', LiquidGlass.createPresetMask('${alphaMaskState.iconId}', 240));\nbadgeEl?.setAttribute('data-lg-mask', LiquidGlass.createPresetMask('${alphaMaskState.badgeId}', 240));\ntypeEl?.setAttribute('data-lg-mask', LiquidGlass.createTextMask(${JSON.stringify(alphaMaskState.text || 'GLASS')}, { width: 360, height: 144 }));`
+                    : '';
                 return `const shared = {
   backdrop: {
     blur:       ${getVar('--lg-blur')},
@@ -5678,15 +8284,14 @@
   specularAlpha:   ${getVar('--lg-specular-alpha')},${domeVal ? `\n  domeCurvature:   ${domeVal},` : ''}
   cornerSmoothing: ${getVar('--lg-corner-smoothing')},
   maxTilt:         ${tiltEnabled ? getVar('--lg-max-tilt') : 0},
+  tiltDamping:     ${getVar('--lg-tilt-damping') || 25},
   aberration:      ${getVar('--lg-aberration')},
   magneticPull:    ${tiltEnabled ? getVar('--lg-magnetic-pull') : 0},
   elasticity:      ${elasticityEnabled ? (getVar('--lg-elasticity') || 1) : 0},
   hoverGlow:       ${hoverGlowEnabled ? (getVar('--lg-hover-glow') || 1) : 0},
+  causticIntensity:${causticsEnabled ? (getVar('--lg-caustics') || 0.85) : 0},
   enableOrb:       ${orbEnabled},
-  orbColor:        '${orbOpts.color}',
-  orbSize:         ${orbOpts.size},
-  orbIntensity:    ${orbOpts.intensity},
-};
+};${maskSnippet}
 
 LiquidGlass.initPill('.my-glass-card', shared);
 LiquidGlass.initCircle('.my-glass-card--circle', shared);
@@ -5847,6 +8452,100 @@ LiquidGlass.initCard('.my-glass-card--square', shared);${clickSnippet}${glowPuls
   onCommit: (val) => console.log('knob commit:', val),
 });`;
             }
+            if (activeTab === 'button') {
+                return `LiquidGlass.createButton('#glass-button', {
+  label:           ${JSON.stringify(buttonOpts.label)},
+  variant:         '${buttonOpts.variant}',
+  size:            '${buttonOpts.size}',
+  pill:            ${buttonOpts.pill},
+  ripple:          ${buttonOpts.ripple},
+  loading:         ${buttonOpts.loading},
+  disabled:        ${buttonOpts.disabled},
+  pressScale:      ${buttonOpts.pressScale},
+  hoverScale:      ${buttonOpts.hoverScale},
+  accentColor:     '${buttonOpts.accentColor}',
+  refractiveIndex: ${buttonOpts.refractiveIndex},
+  glassThickness:  ${buttonOpts.glassThickness},
+  bezelWidth:      ${buttonOpts.bezelWidth},
+  refractionScale: ${buttonOpts.refractionScale},
+  specularAlpha:   ${buttonOpts.specularAlpha},
+  aberration:      ${buttonOpts.aberration},
+  onClick: () => console.log('Glass button clicked'),
+});`;
+            }
+            if (activeTab === 'toast') {
+                return `const toast = LiquidGlass.createToast('#toast-container', {
+  placement:       '${toastOpts.placement}',
+  position:        '${toastOpts.position}',
+  maxVisible:      ${toastOpts.maxVisible},
+  duration:        ${toastOpts.duration},
+  width:           ${toastOpts.width},
+  pauseOnHover:    ${toastOpts.pauseOnHover},
+  accentColor:     '${toastOpts.accentColor}',
+  refractiveIndex: ${toastOpts.refractiveIndex},
+  glassThickness:  ${toastOpts.glassThickness},
+  bezelWidth:      ${toastOpts.bezelWidth},
+  refractionScale: ${toastOpts.refractionScale},
+  specularAlpha:   ${toastOpts.specularAlpha},
+  aberration:      ${toastOpts.aberration},
+});
+
+toast.show({
+  tone:  '${toastCopyOpts.tone}',
+  title: ${JSON.stringify(toastCopyOpts.title)},
+  badge: ${JSON.stringify(toastCopyOpts.badge)},
+  detail: ${JSON.stringify(toastCopyOpts.detail)},
+});`;
+            }
+            if (activeTab === 'modal') {
+                return `const modal = LiquidGlass.createModal(document.body, {
+  title:           ${JSON.stringify(modalOpts.title)},
+  badge:           ${JSON.stringify(modalOpts.badge)},
+  content:         ${JSON.stringify(modalOpts.content)},
+  size:            '${modalOpts.size}',
+  placement:       '${modalOpts.placement}',
+  borderRadius:    ${modalOpts.borderRadius},
+  scrimOpacity:    ${modalOpts.scrimOpacity},
+  closeOnBackdrop: ${modalOpts.closeOnBackdrop},
+  closeOnEscape:   ${modalOpts.closeOnEscape},
+  accentColor:     '${modalOpts.accentColor}',
+  refractiveIndex: ${modalOpts.refractiveIndex},
+  glassThickness:  ${modalOpts.glassThickness},
+  bezelWidth:      ${modalOpts.bezelWidth},
+  refractionScale: ${modalOpts.refractionScale},
+  specularAlpha:   ${modalOpts.specularAlpha},
+  aberration:      ${modalOpts.aberration},
+  onConfirm: () => console.log('Confirmed'),
+});
+
+modal.open();`;
+            }
+            if (activeTab === 'os') {
+                return `// Full Glass OS composition + real-time liquid metaball cluster
+LiquidGlass.initCard('.os-glass-card', {
+  refractiveIndex: 1.78,
+  glassThickness:  105,
+  bezelWidth:      26,
+  cornerSmoothing: 2.8,
+});
+
+const cluster = LiquidGlass.createMetaballCluster('#metaballs', {
+  width:           ${osMetaOpts.width},
+  height:          ${osMetaOpts.height},
+  smoothK:         ${osMetaOpts.smoothK},
+  motionMode:      '${osMetaOpts.motionMode}',
+  cohesion:        ${osMetaOpts.cohesion},
+  refractiveIndex: ${osMetaOpts.refractiveIndex},
+  refractionScale: ${osMetaOpts.refractionScale},
+  specularAlpha:   ${osMetaOpts.specularAlpha},
+  aberration:      ${osMetaOpts.aberration},
+  onMergeChange:   (groups, total) => console.log(groups, total),
+});
+
+LiquidGlass.createSlider('#os-slider', { value: 56 });
+LiquidGlass.createKnob('#os-knob', { value: 68, label: 'Index η' });
+LiquidGlass.createDock('#os-dock', { items: [/* ... */] });`;
+            }
             return '// Select a tab first';
         }
 
@@ -5902,6 +8601,311 @@ LiquidGlass.initCard('.my-glass-card--square', shared);${clickSnippet}${glowPuls
         }
 
         // ═══════════════════════════════════════════════════════════════
+        // DRAGGABLE SUN LIGHT PUCK & CAUSTICS SYNC
+        // ═══════════════════════════════════════════════════════════════
+
+        let lightPuckVisible = false;
+        let lightPuckPosRatio = { x: 0.72, y: 0.24 };
+        const stageCanvas = document.getElementById('canvas');
+        const lightPuckEl = document.getElementById('stage-light-puck');
+        const lightPuckTag = document.getElementById('light-puck-tag');
+        const btnLightPuck = document.getElementById('btn-light-puck');
+        const btnPanelLightPuck = document.getElementById('btn-toggle-sun-puck');
+        const btnResetSun = document.getElementById('btn-reset-sun');
+
+        function applyLightPuckPositionFromRatio() {
+            if (!stageCanvas || !lightPuckEl) return;
+            const rect = stageCanvas.getBoundingClientRect();
+            const px = Math.max(28, Math.min(rect.width - 28, lightPuckPosRatio.x * rect.width));
+            const py = Math.max(28, Math.min(rect.height - 28, lightPuckPosRatio.y * rect.height));
+            lightPuckEl.style.left = `${px}px`;
+            lightPuckEl.style.top = `${(py + stageCanvas.scrollTop)}px`;
+            if (lightPuckVisible) {
+                LiquidGlass.setLightSource({
+                    mode: 'position',
+                    x: rect.left + px,
+                    y: rect.top + py,
+                });
+            }
+        }
+
+        function setLightPuckVisible(visible) {
+            lightPuckVisible = Boolean(visible);
+            if (lightPuckEl) lightPuckEl.hidden = !lightPuckVisible;
+            if (btnLightPuck) {
+                btnLightPuck.classList.toggle('active', lightPuckVisible);
+                btnLightPuck.setAttribute('aria-pressed', String(lightPuckVisible));
+            }
+            if (btnPanelLightPuck) {
+                btnPanelLightPuck.textContent = lightPuckVisible ? 'Hide Sun Puck' : 'Show Sun Puck';
+            }
+            if (lightPuckVisible) {
+                if (!causticsEnabled) {
+                    setFeatureEnabled('caustics', true, { autoBumpZero: true, refresh: false });
+                }
+                applyLightPuckPositionFromRatio();
+                log('sun light puck → ACTIVE (drag to aim caustics)', 'commit');
+            } else {
+                LiquidGlass.resetLightSource();
+                log('sun light puck → RESET (-60° distant)', 'commit');
+            }
+        }
+
+        btnLightPuck?.addEventListener('click', () => setLightPuckVisible(!lightPuckVisible));
+        btnPanelLightPuck?.addEventListener('click', () => setLightPuckVisible(!lightPuckVisible));
+        btnResetSun?.addEventListener('click', () => {
+            lightPuckPosRatio = { x: 0.72, y: 0.24 };
+            const elevCtrl = document.getElementById('light-elevation-ctrl');
+            if (elevCtrl) syncCtrlUI(elevCtrl, 48, false);
+            setLightPuckVisible(false);
+            LiquidGlass.resetLightSource();
+        });
+
+        bindPanelRange('light-elevation-ctrl', (v) => {
+            LiquidGlass.setLightSource({ elevationDeg: v });
+        });
+
+        LiquidGlass.onLightSourceChange((light) => {
+            if (!lightPuckTag) return;
+            if (light.mode === 'position') {
+                lightPuckTag.textContent = `Sun · ${Math.round(light.elevationDeg)}°`;
+            } else {
+                lightPuckTag.textContent = `${Math.round(light.angleDeg)}° · ${Math.round(light.elevationDeg)}°`;
+            }
+        });
+
+        if (lightPuckEl && stageCanvas) {
+            let draggingSun = false;
+            const updateSunFromClient = (clientX, clientY) => {
+                const rect = stageCanvas.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return;
+                const localX = Math.max(28, Math.min(rect.width - 28, clientX - rect.left));
+                const localY = Math.max(28, Math.min(rect.height - 28, clientY - rect.top));
+                lightPuckPosRatio = {
+                    x: localX / rect.width,
+                    y: localY / rect.height,
+                };
+                lightPuckEl.style.left = `${localX}px`;
+                lightPuckEl.style.top = `${localY + stageCanvas.scrollTop}px`;
+                LiquidGlass.setLightSource({
+                    mode: 'position',
+                    x: rect.left + localX,
+                    y: rect.top + localY,
+                });
+            };
+
+            lightPuckEl.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                draggingSun = true;
+                lightPuckEl.classList.add('is-dragging');
+                lightPuckEl.setPointerCapture?.(e.pointerId);
+                updateSunFromClient(e.clientX, e.clientY);
+            });
+            lightPuckEl.addEventListener('pointermove', (e) => {
+                if (!draggingSun) return;
+                updateSunFromClient(e.clientX, e.clientY);
+            });
+            const endSunDrag = (e) => {
+                if (!draggingSun) return;
+                draggingSun = false;
+                lightPuckEl.classList.remove('is-dragging');
+                lightPuckEl.releasePointerCapture?.(e.pointerId);
+            };
+            lightPuckEl.addEventListener('pointerup', endSunDrag);
+            lightPuckEl.addEventListener('pointercancel', endSunDrag);
+            lightPuckEl.addEventListener('dblclick', () => {
+                setLightPuckVisible(false);
+            });
+            lightPuckEl.addEventListener('keydown', (e) => {
+                const step = e.shiftKey ? 0.06 : 0.025;
+                if (e.key === 'ArrowLeft') lightPuckPosRatio.x = Math.max(0.05, lightPuckPosRatio.x - step);
+                else if (e.key === 'ArrowRight') lightPuckPosRatio.x = Math.min(0.95, lightPuckPosRatio.x + step);
+                else if (e.key === 'ArrowUp') lightPuckPosRatio.y = Math.max(0.05, lightPuckPosRatio.y - step);
+                else if (e.key === 'ArrowDown') lightPuckPosRatio.y = Math.min(0.95, lightPuckPosRatio.y + step);
+                else return;
+                e.preventDefault();
+                applyLightPuckPositionFromRatio();
+            });
+        }
+
+        // ═══════════════════════════════════════════════════════════════
+        // LIVE CSS BLUR vs SNELL OPTICAL SPLIT COMPARISON SLIDER
+        // ═══════════════════════════════════════════════════════════════
+
+        let splitCompareEnabled = false;
+        let splitCompareRatio = 0.5;
+        let splitCompareRaf = null;
+        const compareOverlayEl = document.getElementById('compare-css-overlay');
+        const compareDividerEl = document.getElementById('compare-divider');
+        const btnSplitCompare = document.getElementById('btn-split-compare');
+        const compareMirrors = new Map();
+
+        function clearSplitCompareClips() {
+            document.querySelectorAll('[data-lg-surface]').forEach((el) => {
+                el.style.clipPath = '';
+                el.style.webkitClipPath = '';
+            });
+            document.querySelectorAll('.lg-caustic-cast').forEach((el) => {
+                el.style.clipPath = '';
+                el.style.webkitClipPath = '';
+            });
+            compareMirrors.forEach((mirror) => mirror.remove());
+            compareMirrors.clear();
+            if (compareOverlayEl) compareOverlayEl.replaceChildren();
+        }
+
+        function syncSplitCompareFrame() {
+            if (!splitCompareEnabled || !stageCanvas || !compareOverlayEl || !compareDividerEl) return;
+
+            const canvasRect = stageCanvas.getBoundingClientRect();
+            const splitX = canvasRect.left + canvasRect.width * splitCompareRatio;
+            const splitPct = (splitCompareRatio * 100).toFixed(3);
+
+            compareOverlayEl.style.top = `${stageCanvas.scrollTop}px`;
+            compareOverlayEl.style.height = `${stageCanvas.clientHeight}px`;
+            compareOverlayEl.style.clipPath = `inset(0 calc(100% - ${splitPct}%) 0 0)`;
+            compareOverlayEl.style.webkitClipPath = `inset(0 calc(100% - ${splitPct}%) 0 0)`;
+
+            compareDividerEl.style.top = `${stageCanvas.scrollTop}px`;
+            compareDividerEl.style.height = `${stageCanvas.clientHeight}px`;
+            compareDividerEl.style.left = `${splitPct}%`;
+
+            const activeSurfaces = new Set();
+            document.querySelectorAll('#canvas [data-lg-surface]').forEach((el) => {
+                const cs = getComputedStyle(el);
+                if (cs.display === 'none' || cs.visibility === 'hidden') {
+                    el.style.clipPath = '';
+                    el.style.webkitClipPath = '';
+                    return;
+                }
+                const rect = el.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return;
+
+                activeSurfaces.add(el);
+
+                // Clip left side of real Snell surface cleanly so it doesn't double-blur beneath the CSS mirror
+                const leftCut = Math.max(0, Math.min(rect.width, splitX - rect.left));
+                if (leftCut > 0.5) {
+                    const clipVal = leftCut >= rect.width ? 'inset(0 0 0 100%)' : `inset(0 0 0 ${leftCut.toFixed(1)}px)`;
+                    el.style.clipPath = clipVal;
+                    el.style.webkitClipPath = clipVal;
+                } else {
+                    el.style.clipPath = '';
+                    el.style.webkitClipPath = '';
+                }
+
+                // Sync behind-element caustic projection clip too
+                const causticEl = LiquidGlass.instances.get(el)?._causticEl;
+                if (causticEl) {
+                    const cRect = causticEl.getBoundingClientRect();
+                    const cCut = Math.max(0, Math.min(cRect.width, splitX - cRect.left));
+                    const cClip = cCut > 0.5 ? `inset(0 0 0 ${cCut.toFixed(1)}px)` : '';
+                    causticEl.style.clipPath = cClip;
+                    causticEl.style.webkitClipPath = cClip;
+                }
+
+                // Render/update flat CSS backdrop-filter: blur() mirror on the left side
+                let mirror = compareMirrors.get(el);
+                if (!mirror) {
+                    mirror = document.createElement('div');
+                    mirror.className = 'lg-compare-css-mirror';
+                    compareOverlayEl.appendChild(mirror);
+                    compareMirrors.set(el, mirror);
+                }
+
+                const textNode = Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+                const desiredText = textNode ? textNode.textContent.trim() : '';
+                if (mirror.textContent !== desiredText) {
+                    mirror.textContent = desiredText;
+                }
+
+                mirror.style.left = `${(rect.left - canvasRect.left).toFixed(1)}px`;
+                mirror.style.top = `${(rect.top - canvasRect.top).toFixed(1)}px`;
+                mirror.style.width = `${rect.width.toFixed(1)}px`;
+                mirror.style.height = `${rect.height.toFixed(1)}px`;
+                mirror.style.borderRadius = cs.borderRadius;
+                mirror.style.fontSize = cs.fontSize;
+                mirror.style.fontWeight = cs.fontWeight;
+            });
+
+            // Remove stale mirrors for surfaces no longer visible
+            for (const [surfEl, mirror] of compareMirrors.entries()) {
+                if (!activeSurfaces.has(surfEl)) {
+                    surfEl.style.clipPath = '';
+                    surfEl.style.webkitClipPath = '';
+                    mirror.remove();
+                    compareMirrors.delete(surfEl);
+                }
+            }
+
+            splitCompareRaf = requestAnimationFrame(syncSplitCompareFrame);
+        }
+
+        function setSplitCompareEnabled(enabled) {
+            splitCompareEnabled = Boolean(enabled);
+            if (compareOverlayEl) compareOverlayEl.hidden = !splitCompareEnabled;
+            if (compareDividerEl) compareDividerEl.hidden = !splitCompareEnabled;
+            if (btnSplitCompare) {
+                btnSplitCompare.classList.toggle('active', splitCompareEnabled);
+                btnSplitCompare.setAttribute('aria-pressed', String(splitCompareEnabled));
+            }
+            if (splitCompareRaf !== null) {
+                cancelAnimationFrame(splitCompareRaf);
+                splitCompareRaf = null;
+            }
+            if (splitCompareEnabled) {
+                splitCompareRaf = requestAnimationFrame(syncSplitCompareFrame);
+                log('split compare (CSS blur vs Snell) → ON', 'commit');
+            } else {
+                clearSplitCompareClips();
+                log('split compare → OFF', 'commit');
+            }
+        }
+
+        btnSplitCompare?.addEventListener('click', () => setSplitCompareEnabled(!splitCompareEnabled));
+
+        if (compareDividerEl && stageCanvas) {
+            let draggingSplit = false;
+            const updateSplitFromClient = (clientX) => {
+                const rect = stageCanvas.getBoundingClientRect();
+                if (rect.width <= 0) return;
+                splitCompareRatio = Math.max(0.08, Math.min(0.92, (clientX - rect.left) / rect.width));
+            };
+            compareDividerEl.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                draggingSplit = true;
+                compareDividerEl.classList.add('is-dragging');
+                compareDividerEl.setPointerCapture?.(e.pointerId);
+                updateSplitFromClient(e.clientX);
+            });
+            compareDividerEl.addEventListener('pointermove', (e) => {
+                if (!draggingSplit) return;
+                updateSplitFromClient(e.clientX);
+            });
+            const endSplitDrag = (e) => {
+                if (!draggingSplit) return;
+                draggingSplit = false;
+                compareDividerEl.classList.remove('is-dragging');
+                compareDividerEl.releasePointerCapture?.(e.pointerId);
+            };
+            compareDividerEl.addEventListener('pointerup', endSplitDrag);
+            compareDividerEl.addEventListener('pointercancel', endSplitDrag);
+            compareDividerEl.addEventListener('keydown', (e) => {
+                const step = e.shiftKey ? 0.08 : 0.03;
+                if (e.key === 'ArrowLeft') splitCompareRatio = Math.max(0.08, splitCompareRatio - step);
+                else if (e.key === 'ArrowRight') splitCompareRatio = Math.min(0.92, splitCompareRatio + step);
+                else return;
+                e.preventDefault();
+            });
+        }
+
+        window.addEventListener('resize', () => {
+            if (lightPuckVisible) applyLightPuckPositionFromRatio();
+        });
+
+        // ═══════════════════════════════════════════════════════════════
         // BOOT
         // ═══════════════════════════════════════════════════════════════
 
@@ -5914,6 +8918,9 @@ LiquidGlass.initCard('.my-glass-card--square', shared);${clickSnippet}${glowPuls
             initMenu();
             initInput();
             initKnob();
+            initButton();
+            initToast();
+            initModal();
             startFpsMonitor();
             log('Playground ready', 'live');
         });

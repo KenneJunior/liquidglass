@@ -15,23 +15,35 @@ A physically accurate glass UI component library. Every surface bends light usin
 - [Getting started](#getting-started)
 - [Glass surfaces — `LiquidGlass.init()`](#glass-surfaces--liquidglassinit)
   - [Shape primitives — Circle, Pill, and Card](#shape-primitives--circle-pill-and-card)
+  - [Alpha-Mask & Typography Glass — `data-lg-mask`](#alpha-mask--typography-glass--data-lg-mask)
   - [Options reference](#options-reference)
   - [CSS variable overrides](#css-variable-overrides)
   - [Ripple effect](#ripple-effect)
-- [Slider — `LiquidGlass.createSlider()`](#slider--liquidglasscreateslider)
-  - [Slider options reference](#slider-options-reference)
-  - [Slider instance API](#slider-instance-api)
-  - [Value label and digit drum](#value-label-and-digit-drum)
-- [Switch — `LiquidGlass.createSwitch()`](#switch--liquidglasscreateswitch)
-  - [Switch options reference](#switch-options-reference)
-  - [Icon system](#icon-system)
-  - [Switch instance API](#switch-instance-api)
+- [Interactive Components](#interactive-components)
+  - [Slider — `LiquidGlass.createSlider()`](#slider--liquidglasscreateslider)
+  - [Switch — `LiquidGlass.createSwitch()`](#switch--liquidglasscreateswitch)
+  - [Segmented Control — `LiquidGlass.createSegmented()`](#segmented-control--liquidglasscreatesegmented)
+  - [Dock — `LiquidGlass.createDock()`](#dock--liquidglasscreatedock)
+  - [Menu — `LiquidGlass.createMenu()`](#menu--liquidglasscreatemenu)
+  - [Search Input — `LiquidGlass.createInput()`](#search-input--liquidglasscreateinput)
+  - [Rotary Knob — `LiquidGlass.createKnob()`](#rotary-knob--liquidglasscreateknob)
+  - [Button — `LiquidGlass.createButton()`](#button--liquidglasscreatebutton)
+  - [Toast Notifications — `LiquidGlass.createToast()`](#toast-notifications--liquidglasscreatetoast)
+  - [Modal Dialog — `LiquidGlass.createModal()`](#modal-dialog--liquidglasscreatemodal)
+- [Optical Effects](#optical-effects)
+  - [Glow Pulse — `LiquidGlass.addGlowPulse()`](#glow-pulse--liquidglassaddglowpulse)
+  - [Shatter — `LiquidGlass.addShatter()`](#shatter--liquidglassaddshatter)
+  - [Directional Light & Caustic Projections — `LiquidGlass.setLightSource()`](#directional-light--caustic-projections--liquidglasssetlightsource)
+  - [Liquid Droplet Merge & Metaballs — `LiquidGlass.createMetaballCluster()`](#liquid-droplet-merge--metaballs--liquidglasscreatemetaballcluster)
+- [Framework Integrations](#framework-integrations)
+  - [Auto-Hydrating Custom Elements & `[data-lg]`](#auto-hydrating-custom-elements--data-lg)
+  - [React 18 / 19 Hooks & Ref Callbacks](#react-18--19-hooks--ref-callbacks)
 - [Architecture deep dive](#architecture-deep-dive)
   - [Filter cache](#filter-cache)
   - [Spring internals](#spring-internals)
   - [Geometry calculations](#geometry-calculations)
   - [Clone-world fallback](#clone-world-fallback)
-- [Playground](#playground)
+- [Playground & Glass OS Demo](#playground--glass-os-demo)
 - [Browser support](#browser-support)
 - [Design constraints and known limits](#design-constraints-and-known-limits)
 
@@ -203,6 +215,30 @@ For more accurate optical geometry and interaction physics, you can target speci
 | `LiquidGlass.initPill(selector, PillOptions?)` / `LiquidGlassPill` | Capsule spine SDF with C¹ end-cap continuity, default `domeCurvature: 2.5` | Enforces `border-radius: 9999px` and supports `axisTiltBalance` (default `true`) so wide/tall pills don't over-pitch on their long axis. |
 | `LiquidGlass.initCard(selector, CardOptions?)` / `LiquidGlassCard` | Rounded-rect / continuous squircle SDF, default `domeCurvature: 4.0` | Supports `borderRadius` and `cornerSmoothing` (default `2.8` squircle) with `perspective(1000px)` architectural depth. |
 
+### Alpha-Mask & Typography Glass — `data-lg-mask`
+
+Any element with a `data-lg-mask` attribute (pointing to an image, SVG URL, or `data:image/svg+xml` URL) automatically runs the library's 2D Euclidean Distance Transform (`O(W·H)` Felzenszwalb-Huttenlocher EDT) instead of a standard rounded-box SDF. This turns arbitrary SVG icons, app badges, or bold typography into true 3D refractive glass emblems with matched specular rims and CSS masking.
+
+```js
+// Use built-in icon/badge presets ('sparkle', 'aperture', 'prism', 'hexagon', 'shield', 'bolt', 'heart')
+const iconEl = document.querySelector('#emblem-icon');
+iconEl.setAttribute('data-lg-mask', LiquidGlass.createPresetMask('aperture', 240));
+
+// Or generate bold refractive typography masks dynamically
+const typeEl = document.querySelector('#emblem-type');
+typeEl.setAttribute('data-lg-mask', LiquidGlass.createTextMask('GLASS', {
+  width: 360,
+  height: 144,
+  weight: 800,
+}));
+
+LiquidGlass.init('#emblem-icon, #emblem-type', {
+  refractiveIndex: 1.85,
+  glassThickness: 120,
+  bezelWidth: 26,
+});
+```
+
 ### Options reference
 
 #### Shape & glass optics
@@ -294,6 +330,8 @@ element.addEventListener('click', e => {
 | `endOpacity`     | `number` | `0`                            | Final opacity of the ripple.                                                                                                        |
 
 ---
+
+## Interactive Components
 
 ## Slider — `LiquidGlass.createSlider()`
 
@@ -527,6 +565,349 @@ The switch supports both tap-to-toggle and drag-to-slide:
 
 ---
 
+## Segmented Control — `LiquidGlass.createSegmented()`
+
+A physics-driven segmented tab bar with a gliding capsule glass thumb, mid-flight velocity stretch, and full keyboard navigation.
+
+```ts
+const segmented = LiquidGlass.createSegmented('#segmented', {
+  items: [
+    { id: 'design', label: 'Design', icon: '<i class="fa-solid fa-pen-nib"></i>' },
+    { id: 'optics', label: 'Optics', icon: '<i class="fa-solid fa-gem"></i>' },
+    { id: 'code',   label: 'Code' },
+  ],
+  value: 'optics',
+  height: 54,
+  thumbStretch: 0.22,
+  accentColor: '#818cf8',
+  onChange: (value, index) => console.log('selected:', value, index),
+});
+
+segmented.setValue('code');
+segmented.updateOptions({ height: 48 });
+segmented.destroy();
+```
+
+---
+
+## Dock — `LiquidGlass.createDock()`
+
+A macOS-style magnifying glass dock with horizontal cursor proximity waves, optional magnetic lens snapping, active indicators, and floating tooltip labels.
+
+```ts
+const dock = LiquidGlass.createDock('#dock', {
+  items: [
+    { id: 'finder',  label: 'Finder',  icon: '<i class="fa-solid fa-compass"></i>' },
+    { id: 'studio',  label: 'Studio',  icon: '<i class="fa-solid fa-wand-magic-sparkles"></i>' },
+    { id: 'shader',  label: 'Optics',  icon: '<i class="fa-solid fa-gem"></i>' },
+  ],
+  activeId: 'studio',
+  itemSize: 52,
+  magnification: 1.34,
+  magnifyRadius: 110,
+  magneticSnap: true,
+  showLabels: true,
+  onSelect: (id) => console.log('dock item:', id),
+});
+
+dock.setActive('shader');
+dock.destroy();
+```
+
+---
+
+## Menu — `LiquidGlass.createMenu()`
+
+Morphing glass popover menu that springs smoothly from a compact trigger pill into a full optical menu card with staggered item reveal and danger/divider rows.
+
+```ts
+const menu = LiquidGlass.createMenu('#menu', {
+  triggerLabel: 'Actions',
+  items: [
+    { id: 'duplicate', label: 'Duplicate Surface', shortcut: '⌘D' },
+    { id: 'export',    label: 'Export TSX',        shortcut: '⌘E' },
+    { id: 'delete',    label: 'Destroy Filter',    danger: true, dividerBefore: true },
+  ],
+  align: 'center',
+  staggerMs: 32,
+  onSelect: (item) => console.log('chosen:', item.id),
+});
+
+menu.open();
+menu.close();
+menu.toggle();
+menu.destroy();
+```
+
+---
+
+## Search Input — `LiquidGlass.createInput()`
+
+Refractive search pill with spring focus lift, dynamic specular rim intensification on focus, keyboard shortcut badge (`⌘K`), and embedded clear control.
+
+```ts
+const input = LiquidGlass.createInput('#search', {
+  placeholder: 'Search optical surfaces...',
+  width: 360,
+  height: 54,
+  focusScale: 1.02,
+  focusSpecularBoost: 0.35,
+  shortcutHint: '⌘K',
+  clearable: true,
+  onInput: (val) => console.log('query:', val),
+  onSubmit: (val) => console.log('submitted:', val),
+});
+
+input.focus();
+input.setValue('diamond');
+input.destroy();
+```
+
+---
+
+## Rotary Knob — `LiquidGlass.createKnob()`
+
+Circular convex glass dome dial with calibrated radial ticks, smooth vertical/circular drag, mousewheel support, arrow-key stepping, and live optical readout.
+
+```ts
+const knob = LiquidGlass.createKnob('#knob', {
+  value: 65,
+  min: 0,
+  max: 100,
+  step: 1,
+  size: 132,
+  tickCount: 25,
+  label: 'Refraction',
+  unit: '%',
+  onChange: (val) => console.log('live:', val),
+  onCommit: (val) => console.log('committed:', val),
+});
+
+knob.setValue(80);
+knob.destroy();
+```
+
+---
+
+## Button — `LiquidGlass.createButton()`
+
+Spring-animated tactile glass button supporting `glass`, `primary`, `accent`, and `danger` variants, `sm` / `md` / `lg` sizes, capsule/rounded-rect geometry, loading spinners, and integrated click ripples.
+
+```ts
+const button = LiquidGlass.createButton('#cta', {
+  label: 'Apply Optics',
+  variant: 'primary',
+  size: 'md',
+  pill: true,
+  ripple: true,
+  pressScale: 0.94,
+  hoverScale: 1.03,
+  onClick: () => console.log('clicked'),
+});
+
+button.setLoading(true);
+button.setDisabled(false);
+button.destroy();
+```
+
+---
+
+## Toast Notifications — `LiquidGlass.createToast()`
+
+Stacking optical notification cards with semantic tones (`info`, `success`, `warn`, `error`), `contained` or `fixed` placement, hover-to-pause timers, inline actions, and spring enter/exit choreography.
+
+```ts
+const toast = LiquidGlass.createToast('#toast-mount', {
+  placement: 'contained',
+  position: 'bottom-right',
+  maxVisible: 3,
+  duration: 3800,
+  pauseOnHover: true,
+});
+
+const id = toast.show({
+  tone: 'success',
+  title: 'Shaders Compiled',
+  badge: '1.8ms',
+  detail: 'All displacement & specular buffers cached.',
+  actionLabel: 'Inspect',
+  onAction: () => console.log('inspect'),
+});
+
+toast.dismiss(id);
+```
+
+---
+
+## Modal Dialog — `LiquidGlass.createModal()`
+
+Refractive glass sheet/dialog with blurred scrim backdrop, size presets (`sm`, `md`, `lg`), Escape & backdrop-click dismissal, focus restoration, and confirm/cancel actions. Supports both viewport-level (`placement: 'fixed'`) and scoped container (`placement: 'contained'`) rendering.
+
+```ts
+const modal = LiquidGlass.createModal(document.body, {
+  badge: 'Glass OS 1.0',
+  title: 'Spatial Refraction Engine',
+  content: 'Real-time Snell dispersion, spring physics, and fluid metaball fusion.',
+  size: 'md',
+  placement: 'fixed',
+  confirmLabel: 'Apply Optics',
+  cancelLabel: 'Dismiss',
+  onConfirm: () => console.log('confirmed'),
+});
+
+modal.open();
+```
+
+---
+
+## Optical Effects
+
+### Glow Pulse — `LiquidGlass.addGlowPulse()`
+
+Animates a slow, breathing specular light orbit around any surface bezel (`period`, `radius`, `intensity`, `color`). Automatically yields to direct pointer hover and resumes cleanly on leave.
+
+```ts
+const pulse = LiquidGlass.addGlowPulse('.my-card', {
+  period: 4.5,
+  radius: 180,
+  intensity: 0.95,
+});
+
+pulse.pause();
+pulse.resume();
+pulse.destroy();
+```
+
+### Shatter — `LiquidGlass.addShatter()`
+
+Shatters any glass element into Voronoi tessellated shards launched by spring physics and gravity from the click impact origin, complete with specular edge shimmer.
+
+```ts
+card.addEventListener('click', async (e) => {
+  await LiquidGlass.addShatter(card, e, {
+    shardCount: 14,
+    scattered: true,
+    velocity: 480,
+    gravity: 900,
+    edgeShimmer: true,
+    hideOrigin: false,
+  });
+});
+```
+
+### Liquid Droplet Merge & Metaballs — `LiquidGlass.createMetaballCluster()`
+
+Simulates real-time N-body Log-Sum-Exp smooth-min liquid droplets inside a single unified optical canvas. As droplets approach within `smoothK` pixels, their signed distance fields fuse smoothly into a continuous curved meniscus bridge, baking joint Snell displacement, directional Fresnel rim highlights, and chromatic aberration across the merged silhouette every frame. Supports direct pointer dragging plus `free`, `orbit`, `coalesce`, and `scatter` choreography modes.
+
+```ts
+const cluster = LiquidGlass.createMetaballCluster('#metaballs', {
+  width: 440,
+  height: 224,
+  smoothK: 34,
+  motionMode: 'free', // 'free' | 'orbit' | 'coalesce' | 'scatter'
+  cohesion: 0.4,
+  refractiveIndex: 1.85,
+  refractionScale: 1.65,
+  specularAlpha: 0.8,
+  aberration: 0.75,
+  droplets: [
+    { id: 'd1', x: 136, y: 112, r: 44 },
+    { id: 'd2', x: 215, y: 106, r: 38 },
+    { id: 'd3', x: 295, y: 120, r: 34 },
+  ],
+  onMergeChange: (groups, total) => {
+    console.log(`${total} droplets fused into ${groups} group(s)`);
+  },
+});
+
+cluster.setMotionMode('orbit');
+cluster.setSmoothK(46);
+cluster.addDroplet();
+```
+
+### Directional Light & Caustic Projections — `LiquidGlass.setLightSource()`
+
+Convex glass surfaces dynamically couple their top specular sheen and a transmitted `.lg-caustic-cast` focal arc behind the glass to a shared directional or positional light source. Lowering sun elevation (`elevationDeg`), increasing `refractiveIndex`, or dragging a positional light source stretches and concentrates the caustic projection with optional prismatic RGB dispersion.
+
+```ts
+// Point a live light source at viewport coordinates (e.g. a draggable sun puck)
+LiquidGlass.setLightSource({
+  mode: 'position',
+  x: 640,
+  y: 180,
+  elevationDeg: 42,
+  intensity: 1.15,
+});
+
+// Subscribe to global light updates or restore the default -60° distant sun
+const unsubscribe = LiquidGlass.onLightSourceChange((light) => console.log(light));
+LiquidGlass.resetLightSource();
+```
+
+Override caustic strength per surface via `causticIntensity` or `--lg-caustics` (default `0.85`).
+
+---
+
+## Framework Integrations
+
+### Auto-Hydrating Custom Elements & `[data-lg]`
+
+Register first-class Web Components once, or mount a live `MutationObserver` that automatically hydrates and tears down any dynamically injected `[data-lg]` element:
+
+```ts
+import {
+  defineLiquidGlassElements,
+  enableAutoHydration,
+} from 'liquid-glass';
+
+// Register <liquid-glass>, <liquid-glass-card>, <liquid-glass-pill>,
+// <liquid-glass-circle>, <liquid-glass-button>, and <liquid-glass-metaballs>
+defineLiquidGlassElements();
+
+// Or auto-hydrate declarative [data-lg] HTML nodes across dynamic views
+const stopHydration = enableAutoHydration(document.body);
+```
+
+```html
+<liquid-glass-card refractive-index="1.95" caustics="1.1" max-tilt="10" blur="4">
+  Architectural Card
+</liquid-glass-card>
+
+<div data-lg="pill" data-lg-ri="1.75" data-lg-aberration="0.8">
+  Declarative Pill
+</div>
+```
+
+### React 18 / 19 Hooks & Ref Callbacks
+
+Zero-dependency React helpers work out of the box without bundling React into the library:
+
+```tsx
+import * as React from 'react';
+import { createLiquidGlassHooks, liquidGlassCardRef } from 'liquid-glass';
+
+const { useLiquidGlassCard, useLiquidGlassSlider, useLightSource } =
+  createLiquidGlassHooks(React);
+
+// Option A: React 19 cleanup ref callback (no extra wrapper hook needed)
+export function GlassCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div ref={liquidGlassCardRef({ refractiveIndex: 1.9, causticIntensity: 1.1 })}>
+      {children}
+    </div>
+  );
+}
+
+// Option B: Stateful hooks for React 18 & 19
+export function ControlDeck() {
+  const { ref } = useLiquidGlassSlider({ value: 50, trackWidth: 300 });
+  const [light, setLight] = useLightSource();
+  return <div ref={ref} onClick={() => setLight({ elevationDeg: 35 })} />;
+}
+```
+
+---
+
 ## Architecture deep dive
 
 ### Filter cache
@@ -589,19 +970,26 @@ Every frame, the `_loop` method computes the offset between the container's view
 
 ---
 
-## Playground
+## Playground & Glass OS Demo
 
-Open `index.html` (or run `npm run dev`) for a live devtools panel that lets you tweak every parameter in real time. A continuously drifting wallpaper (`lg-bg-drift`) animates behind the glass components so refraction is visible immediately without scrolling. The playground runs three tabs:
+Run `npm run dev` (and visit `index.html`) for the full interactive Dev Playground featuring live optical tweaking, real-time FPS telemetry, instant stage backdrop switching (**Dark**, **Light**, **Text**, and **Image/Upload**), a draggable **Sun Light** handle for directional caustics, a live **CSS `backdrop-filter: blur()` vs Snell Optical Split Comparison Slider**, and **Export Code** generation for every component.
 
-**Surface** — all glass optical and backdrop parameters, orb toggle, and ripple configuration. Initializes all three dedicated shape primitives (`initPill`, `initCircle`, `initCard`) and rebuilds live on change.
+The playground spans 12 dedicated tabs:
 
-**Slider** — track dimensions, thumb dimensions, label position/sticky/decimals/colour, and glass optics with velocity-driven thumb stretch.
+- **Surface** — Shape primitives (`initPill`, `initCircle`, `initCard`), Snell optics, frosted micro-grain, geometry lenses, hover glow, orbit glow, Voronoi shatter, custom preset save/tag/search, and an **Alpha Mask (2D EDT)** emblem & bold typography generator showcase.
+- **Slider** — Track/thumb dimensions, min/max/step/ticks, odometer digit drum label controls, and press-squish refraction.
+- **Switch** — Track/thumb geometry, RGBA color spring interpolation, track labels, and icon HTML presets.
+- **Segmented** — Sliding pill tabs with velocity stretch and preset switching.
+- **Dock** — Magnifying macOS dock with proximity wave falloff and magnetic lens snap.
+- **Menu** — Morphing trigger-to-card popover menu with staggered item reveals.
+- **Input** — Refractive search pill with focus lift, shortcut hint, and live query demo.
+- **Knob** — Rotary circular dome dial with radial ticks and unit readouts.
+- **Button** — Multi-variant tactile glass buttons with loading and ripple controls.
+- **Toast** — Stacking notification manager with semantic tones and live copy tester.
+- **Modal** — Scrimmed dialog sheet with size presets and Escape/backdrop dismiss controls.
+- **Glass OS** — A live full-composition **Kitchen Sink** desktop uniting Menu, Segmented mode bar, Spotlight search (`⌘/`), Control Center (Rotary Knob, Switches, Slider, Buttons), Toast & System Sheet Modal, Bottom Dock, and an interactive **Liquid Droplet Merge & Metaball Cluster** — complete with a **Full-Screen OS** inspector toggle.
 
-**Switch** — track/thumb dimensions, ON colour picker, icon HTML/colours, checked initial state, and glass optics.
-
-The **Export code** button generates the exact `initPill` / `initCircle` / `initCard` / `createSlider` / `createSwitch` calls matching the current panel state.
-
-All controls are debounced (200–500ms) before triggering a rebuild to avoid thrashing during continuous slider drags.
+All inspector controls are debounced (200–500ms) or applied in-place via `refreshLive()` / `updateOptions()` so continuous dragging stays locked at 60 FPS.
 
 ---
 
