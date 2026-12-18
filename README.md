@@ -33,7 +33,6 @@ A physically accurate glass UI component library. Every surface bends light usin
 - [Optical Effects](#optical-effects)
   - [Glow Pulse — `LiquidGlass.addGlowPulse()`](#glow-pulse--liquidglassaddglowpulse)
   - [Shatter — `LiquidGlass.addShatter()`](#shatter--liquidglassaddshatter)
-  - [Directional Light & Caustic Projections — `LiquidGlass.setLightSource()`](#directional-light--caustic-projections--liquidglasssetlightsource)
   - [Liquid Droplet Merge & Metaballs — `LiquidGlass.createMetaballCluster()`](#liquid-droplet-merge--metaballs--liquidglasscreatemetaballcluster)
 - [Framework Integrations](#framework-integrations)
   - [Auto-Hydrating Custom Elements & `[data-lg]`](#auto-hydrating-custom-elements--data-lg)
@@ -825,27 +824,6 @@ cluster.setSmoothK(46);
 cluster.addDroplet();
 ```
 
-### Directional Light & Caustic Projections — `LiquidGlass.setLightSource()`
-
-Convex glass surfaces dynamically couple their top specular sheen and a transmitted `.lg-caustic-cast` focal arc behind the glass to a shared directional or positional light source. Lowering sun elevation (`elevationDeg`), increasing `refractiveIndex`, or dragging a positional light source stretches and concentrates the caustic projection with optional prismatic RGB dispersion.
-
-```ts
-// Point a live light source at viewport coordinates (e.g. a draggable sun puck)
-LiquidGlass.setLightSource({
-  mode: 'position',
-  x: 640,
-  y: 180,
-  elevationDeg: 42,
-  intensity: 1.15,
-});
-
-// Subscribe to global light updates or restore the default -60° distant sun
-const unsubscribe = LiquidGlass.onLightSourceChange((light) => console.log(light));
-LiquidGlass.resetLightSource();
-```
-
-Override caustic strength per surface via `causticIntensity` or `--lg-caustics` (default `0.85`).
-
 ---
 
 ## Framework Integrations
@@ -869,7 +847,7 @@ const stopHydration = enableAutoHydration(document.body);
 ```
 
 ```html
-<liquid-glass-card refractive-index="1.95" caustics="1.1" max-tilt="10" blur="4">
+<liquid-glass-card refractive-index="1.95" max-tilt="10" blur="4">
   Architectural Card
 </liquid-glass-card>
 
@@ -886,13 +864,13 @@ Zero-dependency React helpers work out of the box without bundling React into th
 import * as React from 'react';
 import { createLiquidGlassHooks, liquidGlassCardRef } from 'liquid-glass';
 
-const { useLiquidGlassCard, useLiquidGlassSlider, useLightSource } =
+const { useLiquidGlassCard, useLiquidGlassSlider } =
   createLiquidGlassHooks(React);
 
 // Option A: React 19 cleanup ref callback (no extra wrapper hook needed)
 export function GlassCard({ children }: { children: React.ReactNode }) {
   return (
-    <div ref={liquidGlassCardRef({ refractiveIndex: 1.9, causticIntensity: 1.1 })}>
+    <div ref={liquidGlassCardRef({ refractiveIndex: 1.9, maxTilt: 10 })}>
       {children}
     </div>
   );
@@ -901,8 +879,7 @@ export function GlassCard({ children }: { children: React.ReactNode }) {
 // Option B: Stateful hooks for React 18 & 19
 export function ControlDeck() {
   const { ref } = useLiquidGlassSlider({ value: 50, trackWidth: 300 });
-  const [light, setLight] = useLightSource();
-  return <div ref={ref} onClick={() => setLight({ elevationDeg: 35 })} />;
+  return <div ref={ref} />;
 }
 ```
 
@@ -972,7 +949,7 @@ Every frame, the `_loop` method computes the offset between the container's view
 
 ## Playground & Glass OS Demo
 
-Run `npm run dev` (and visit `index.html`) for the full interactive Dev Playground featuring live optical tweaking, real-time FPS telemetry, instant stage backdrop switching (**Dark**, **Light**, **Text**, and **Image/Upload**), a draggable **Sun Light** handle for directional caustics, a live **CSS `backdrop-filter: blur()` vs Snell Optical Split Comparison Slider**, and **Export Code** generation for every component.
+Run `npm run dev` (and visit `index.html`) for the full interactive Dev Playground featuring live optical tweaking, real-time FPS telemetry, instant stage backdrop switching (**Dark**, **Light**, **Text**, and **Image/Upload**), a live **CSS `backdrop-filter: blur()` vs Snell Optical Split Comparison Slider**, and **Export Code** generation for every component.
 
 The playground spans 12 dedicated tabs:
 
