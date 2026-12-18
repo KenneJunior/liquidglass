@@ -40,7 +40,8 @@
             /* Typography & Physics */
             --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             --mono: 'JetBrains Mono', ui-monospace, monospace;
-            --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+            --ease-spring: cubic-bezier(0.22, 1.32, 0.36, 1);
+            --ease-spring-duration: 0.56s;
 
             /* Liquid Glass Engine Defaults */
             --lg-refractive-index: 1.9;
@@ -53,8 +54,21 @@
             --lg-blur: 0;
             --lg-saturation: 2.0;
             --lg-brightness: 0.5;
+            --lg-grain: 0;
             --lg-aberration: 0.8;
             --lg-magnetic-pull: 5;
+            --lg-elasticity: 1;
+            --lg-hover-glow: 1;
+        }
+
+        @supports (transition-timing-function: linear(0, 1)) {
+            :root {
+                --ease-spring: linear(
+                    0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%,
+                    1.017 19%, 1.077 21.8%, 1.096 24.4%, 1.088 27%, 1.031 33.4%,
+                    0.999 38.6%, 0.985 44%, 0.988 51%, 1.001 64%, 1
+                );
+            }
         }
 
         html {
@@ -305,6 +319,7 @@
             gap: 64px;
             padding: 64px 32px 120px 32px;
             position: relative;
+            z-index: 1;
         }
 
         .section-label {
@@ -335,7 +350,7 @@
         .my-glass-card,
         .my-glass-card--circle,
         .my-glass-card--square {
-            background: var(--lg-surface-bg, rgba(255, 255, 255, 0.03));
+            background-color: var(--lg-surface-bg, rgba(255, 255, 255, 0.03));
             border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.15));
             box-shadow: 0 24px 40px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.1);
             color: #FFF;
@@ -351,20 +366,24 @@
             will-change: transform;
             overflow: hidden;
             transition:
-                width 0.38s var(--ease-spring),
-                height 0.38s var(--ease-spring),
-                padding 0.38s var(--ease-spring),
-                margin 0.38s var(--ease-spring),
-                border-radius 0.38s var(--ease-spring),
-                border-color 0.3s ease,
-                background-color 0.3s ease;
+                width var(--ease-spring-duration) var(--ease-spring),
+                height var(--ease-spring-duration) var(--ease-spring),
+                padding var(--ease-spring-duration) var(--ease-spring),
+                margin var(--ease-spring-duration) var(--ease-spring),
+                border-radius var(--ease-spring-duration) var(--ease-spring),
+                border-color 0.44s var(--ease-spring),
+                background-color 0.44s var(--ease-spring),
+                filter 0.52s var(--ease-spring),
+                text-shadow 0.4s ease;
             max-width: 100%;
         }
 
         .my-glass-card:hover,
         .my-glass-card--circle:hover,
         .my-glass-card--square:hover {
-            border-color: rgba(255, 255, 255, 0.3);
+            border-color: rgba(255, 255, 255, 0.58);
+            background-color: var(--lg-surface-hover-bg, rgba(255, 255, 255, 0.08));
+            text-shadow: 0 0 14px rgba(255, 255, 255, 0.48);
         }
 
         .my-glass-card {
@@ -540,6 +559,24 @@
             padding: 4px 0;
         }
 
+        #console-bar:not(.open) #log-output {
+            overflow: hidden;
+            max-height: 22px;
+        }
+
+        #console-bar:not(.open) #log-output .log-line:not(:first-child) {
+            display: none;
+        }
+
+        #console-bar:not(.open) #log-output .log-line {
+            border-bottom: none;
+            padding: 0;
+            line-height: 22px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
         #log-output .log-line.warn {
             color: #FBBF24;
         }
@@ -551,6 +588,8 @@
         /* ── Configurator Control Panel ───────────────────────── */
         #panel {
             grid-area: panel;
+            position: relative;
+            z-index: 20;
             background: rgba(10, 10, 15, 0.7);
             -webkit-backdrop-filter: blur(15px) saturate(180%);
             backdrop-filter: blur(15px) saturate(180%);
@@ -900,6 +939,7 @@
         .ctrl-toggle {
             width: 40px;
             height: 22px;
+            padding: 0;
             border-radius: 12px;
             background: rgba(0, 0, 0, 0.4);
             border: 1px solid var(--border);
@@ -908,6 +948,11 @@
             transition: all 0.3s var(--ease-spring);
             flex-shrink: 0;
             box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .ctrl-toggle:focus-visible {
+            outline: 2px solid rgba(129, 140, 248, 0.75);
+            outline-offset: 2px;
         }
 
         .ctrl-toggle.on {
@@ -930,6 +975,18 @@
 
         .ctrl-toggle.on::after {
             left: 19px;
+        }
+
+        .ctrl-subpanel {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            transition: opacity 0.2s ease;
+        }
+
+        .ctrl-subpanel.is-disabled {
+            opacity: 0.42;
+            pointer-events: none;
         }
 
         .btn-group {
@@ -1031,27 +1088,88 @@
             gap: 6px;
         }
 
-        .preset-cat-input-row input[type=text] {
+        .preset-cat-input-row input[type=text],
+        .preset-tags-input-row input[type=text] {
             flex: 1;
             min-width: 0;
         }
 
-        .preset-cat-bar {
+        .preset-tags-input-row {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .preset-tag-suggestions {
             display: flex;
             flex-wrap: wrap;
             gap: 4px;
         }
 
-        .preset-cat-bar:empty {
+        .preset-tag-suggest-btn {
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px dashed rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--muted);
+            font: 500 10px/1.2 var(--mono);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .preset-tag-suggest-btn:hover {
+            border-color: rgba(129, 140, 248, 0.5);
+            color: #EEF2FF;
+            background: rgba(129, 140, 248, 0.14);
+        }
+
+        .preset-filter-label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font: 600 9.5px/1.1 var(--font);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-top: 2px;
+        }
+
+        .preset-filter-reset {
+            background: transparent;
+            border: none;
+            color: #A5B4FC;
+            font: 500 10px/1 var(--font);
+            text-transform: none;
+            letter-spacing: 0;
+            cursor: pointer;
+            padding: 1px 4px;
+            border-radius: 4px;
+        }
+
+        .preset-filter-reset:hover {
+            color: #FFF;
+            background: rgba(129, 140, 248, 0.18);
+        }
+
+        .preset-cat-bar,
+        .preset-tag-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+
+        .preset-cat-bar:empty,
+        .preset-tag-bar:empty {
             display: none;
         }
 
-        .preset-cat-btn {
+        .preset-cat-btn,
+        .preset-tag-btn {
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            padding: 3px 8px;
-            border-radius: 5px;
+            padding: 3px 7px;
+            border-radius: 4px;
             border: 1px solid var(--border);
             background: rgba(255, 255, 255, 0.03);
             color: var(--muted);
@@ -1060,7 +1178,14 @@
             transition: all 0.16s ease;
         }
 
-        .preset-cat-btn:hover {
+        .preset-tag-btn {
+            font-family: var(--mono);
+            font-size: 10px;
+            font-weight: 500;
+        }
+
+        .preset-cat-btn:hover,
+        .preset-tag-btn:hover {
             border-color: var(--border-hi);
             color: var(--text);
             background: rgba(255, 255, 255, 0.07);
@@ -1070,6 +1195,12 @@
             border-color: rgba(129, 140, 248, 0.55);
             background: rgba(129, 140, 248, 0.2);
             color: #EEF2FF;
+        }
+
+        .preset-tag-btn.active {
+            border-color: rgba(52, 211, 153, 0.55);
+            background: rgba(16, 185, 129, 0.18);
+            color: #D1FAE5;
         }
 
         .preset-cat-count {
@@ -1176,19 +1307,27 @@
 
         .preset-folder-chips {
             display: flex;
-            flex-wrap: wrap;
+            flex-direction: column;
             gap: 6px;
         }
 
         .saved-preset-chip {
-            display: inline-flex;
-            align-items: center;
-            max-width: 100%;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
             border-radius: 7px;
             background: rgba(255, 255, 255, 0.04);
             border: 1px solid var(--border);
             overflow: hidden;
             transition: border-color 0.18s ease, background-color 0.18s ease;
+        }
+
+        .saved-preset-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            min-width: 0;
         }
 
         .saved-preset-chip:hover {
@@ -1205,20 +1344,51 @@
             display: inline-flex;
             align-items: center;
             gap: 7px;
+            flex: 1;
             background: transparent;
             border: none;
             color: var(--text);
             font: 500 11px/1.2 var(--font);
-            padding: 4px 8px 4px 5px;
+            padding: 5px 8px 5px 6px;
             cursor: pointer;
-            max-width: 196px;
             min-width: 0;
+            text-align: left;
         }
 
         .saved-preset-label {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+        }
+
+        .saved-preset-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            padding: 0 6px 6px 6px;
+        }
+
+        .saved-preset-tag-chip {
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            background: rgba(0, 0, 0, 0.28);
+            color: var(--muted);
+            font: 500 9.5px/1.1 var(--mono);
+            padding: 2px 5px;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+
+        .saved-preset-tag-chip:hover {
+            border-color: rgba(52, 211, 153, 0.45);
+            color: #D1FAE5;
+            background: rgba(16, 185, 129, 0.16);
+        }
+
+        .saved-preset-tag-chip.active {
+            border-color: rgba(52, 211, 153, 0.6);
+            color: #D1FAE5;
+            background: rgba(16, 185, 129, 0.24);
         }
 
         .saved-preset-preview {
@@ -1272,7 +1442,7 @@
             border-left: 1px solid rgba(255, 255, 255, 0.07);
             color: var(--muted);
             font: 600 12px/1 var(--font);
-            padding: 5px 7px;
+            padding: 6px 8px;
             cursor: pointer;
             transition: color 0.15s ease, background-color 0.15s ease;
         }
@@ -1280,6 +1450,28 @@
         .saved-preset-del:hover {
             color: #FCA5A5;
             background: rgba(248, 113, 113, 0.16);
+        }
+
+        .intensity-card {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+        }
+
+        .intensity-actions-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .intensity-actions-row .preset-btn {
+            height: 28px;
+            padding: 0 8px;
+            font-size: 10.5px;
         }
 
         .preset-tools-row {
@@ -1862,6 +2054,34 @@
                         <option value="custom" disabled hidden>Custom (Unsaved)</option>
                     </select>
                 </div>
+
+                <div class="intensity-card" aria-label="Effect intensity and master feature controls">
+                    <div class="ctrl" id="master-intensity-ctrl" data-min="0" data-max="100" data-step="1" data-default="45">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">
+                                Effect Intensity
+                                <span class="tip"
+                                    data-tip="Dial smoothly from subtle normal liquid glass (0%) to extreme distortion &amp; glow (100%)">?</span>
+                            </span>
+                            <span class="ctrl-val">45</span>
+                        </div>
+                        <input type="range" id="master-intensity-range" min="0" max="100" step="1" value="45"
+                            aria-label="Master liquid glass effect intensity">
+                    </div>
+                    <div class="btn-group" id="intensity-mode-group" role="group" aria-label="Intensity level presets">
+                        <button type="button" class="seg-btn" data-intensity-mode="normal" data-intensity="0">Normal</button>
+                        <button type="button" class="seg-btn active" data-intensity-mode="vivid" data-intensity="45">Vivid</button>
+                        <button type="button" class="seg-btn" data-intensity-mode="intense" data-intensity="78">Intense</button>
+                        <button type="button" class="seg-btn" data-intensity-mode="extreme" data-intensity="100">Extreme</button>
+                    </div>
+                    <div class="intensity-actions-row">
+                        <button type="button" class="preset-btn primary" id="btn-all-features-on"
+                            title="Turn ON every optical, backdrop, interaction, and click effect">All Features ON</button>
+                        <button type="button" class="preset-btn" id="btn-minimal-glass"
+                            title="Turn optional effects off for clean subtle normal liquid glass">Normal Glass</button>
+                    </div>
+                </div>
+
                 <div class="ctrl">
                     <div class="ctrl-row">
                         <span class="ctrl-label">Save &amp; Manage Presets</span>
@@ -1883,13 +2103,31 @@
                             <option value="Minimal"></option>
                         </datalist>
                     </div>
+                    <div class="preset-tags-input-row">
+                        <input type="text" id="preset-tags-input"
+                            placeholder="Tags (comma separated, e.g. prism, glow)" maxlength="80"
+                            aria-label="Custom optical preset tags">
+                        <div class="preset-tag-suggestions" id="preset-tag-suggestions" aria-label="Quick tag suggestions">
+                            <button type="button" class="preset-tag-suggest-btn" data-tag="prism">+prism</button>
+                            <button type="button" class="preset-tag-suggest-btn" data-tag="frosted">+frosted</button>
+                            <button type="button" class="preset-tag-suggest-btn" data-tag="glow">+glow</button>
+                            <button type="button" class="preset-tag-suggest-btn" data-tag="minimal">+minimal</button>
+                            <button type="button" class="preset-tag-suggest-btn" data-tag="intense">+intense</button>
+                            <button type="button" class="preset-tag-suggest-btn" data-tag="matte">+matte</button>
+                        </div>
+                    </div>
                     <div class="preset-search-wrap">
-                        <input type="search" id="preset-search-input" placeholder="Search saved presets or tags..."
+                        <input type="search" id="preset-search-input" placeholder="Search saved presets, categories, or tags..."
                             aria-label="Search saved custom optical presets">
                         <button type="button" class="preset-search-clear" id="btn-clear-preset-search"
                             aria-label="Clear preset search">×</button>
                     </div>
+                    <div class="preset-filter-label" id="preset-filter-meta" hidden>
+                        <span>Filter by Category &amp; Tag</span>
+                        <button type="button" class="preset-filter-reset" id="btn-reset-preset-filters" hidden>Reset filters</button>
+                    </div>
                     <div class="preset-cat-bar" id="preset-category-bar" aria-label="Filter presets by category"></div>
+                    <div class="preset-tag-bar" id="preset-tag-bar" aria-label="Filter presets by tag"></div>
                     <div class="saved-presets-list" id="saved-presets-list" aria-label="Saved optical presets"></div>
                     <div class="preset-io-row">
                         <button type="button" class="preset-btn" id="btn-export-presets"
@@ -1903,187 +2141,320 @@
 
             <div class="ps-head" style="margin-top:2px">
                 Glass Optics
-                <button id="reset-optics">Reset</button>
+                <button type="button" id="reset-optics">Reset</button>
             </div>
             <div class="ps-body">
 
-                <div class="ctrl" data-css="--lg-refractive-index" data-min="1" data-max="3" data-step="0.01"
-                    data-default="1.9">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">
-                            Refractive Index
-                            <span class="tip"
-                                data-tip="How much the glass bends light. Crown glass=1.5, flint glass=1.9, diamond=2.4">?</span>
-                        </span>
-                        <span class="ctrl-val">1.90</span>
-                    </div>
-                    <input type="range" min="1" max="3" step="0.01" value="1.9">
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Refraction &amp; Lens Warp</span>
+                    <button type="button" class="ctrl-toggle on" id="toggle-refraction" role="switch"
+                        aria-checked="true" aria-label="Toggle Refraction and Lens Warp"></button>
                 </div>
 
-                <div class="ctrl" data-css="--lg-glass-thickness" data-min="20" data-max="300" data-step="1"
-                    data-default="120">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">
-                            Glass Thickness
-                            <span class="tip"
-                                data-tip="Virtual depth of the glass slab in pixels. Thicker = more displacement travel">?</span>
-                        </span>
-                        <span class="ctrl-val">120</span>
+                <div id="refraction-options" class="ctrl-subpanel">
+                    <div class="ctrl" data-css="--lg-refractive-index" data-min="1" data-max="3" data-step="0.01"
+                        data-default="1.9">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">
+                                Refractive Index
+                                <span class="tip"
+                                    data-tip="How much the glass bends light. Crown glass=1.5, flint glass=1.9, diamond=2.4">?</span>
+                            </span>
+                            <span class="ctrl-val">1.90</span>
+                        </div>
+                        <input type="range" min="1" max="3" step="0.01" value="1.9">
                     </div>
-                    <input type="range" min="20" max="300" step="1" value="120">
+
+                    <div class="ctrl" data-css="--lg-glass-thickness" data-min="20" data-max="300" data-step="1"
+                        data-default="120">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">
+                                Glass Thickness
+                                <span class="tip"
+                                    data-tip="Virtual depth of the glass slab in pixels. Thicker = more displacement travel">?</span>
+                            </span>
+                            <span class="ctrl-val">120</span>
+                        </div>
+                        <input type="range" min="20" max="300" step="1" value="120">
+                    </div>
+
+                    <div class="ctrl" data-css="--lg-bezel-width" data-min="2" data-max="100" data-step="1"
+                        data-default="40">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">
+                                Bezel Width
+                                <span class="tip"
+                                    data-tip="Width of the rim transition zone where refraction ramps up. Wider = softer edge">?</span>
+                            </span>
+                            <span class="ctrl-val">40</span>
+                        </div>
+                        <input type="range" min="2" max="100" step="1" value="40">
+                    </div>
+
+                    <div class="ctrl" data-css="--lg-refraction-scale" data-min="0.1" data-max="4.5" data-step="0.01"
+                        data-default="1.6">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">
+                                Refraction Scale
+                                <span class="tip"
+                                    data-tip="Global multiplier on the displacement map. Higher = more exaggerated bending">?</span>
+                            </span>
+                            <span class="ctrl-val">1.60</span>
+                        </div>
+                        <input type="range" min="0.1" max="4.5" step="0.01" value="1.6">
+                    </div>
                 </div>
 
-                <div class="ctrl" data-css="--lg-bezel-width" data-min="2" data-max="100" data-step="1"
-                    data-default="40">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">
-                            Bezel Width
-                            <span class="tip"
-                                data-tip="Width of the rim transition zone where refraction ramps up. Wider = softer edge">?</span>
-                        </span>
-                        <span class="ctrl-val">40</span>
-                    </div>
-                    <input type="range" min="2" max="100" step="1" value="40">
+                <div class="ctrl-row" style="margin-top:2px">
+                    <span class="ctrl-label">Chromatic Aberration</span>
+                    <button type="button" class="ctrl-toggle on" id="toggle-aberration" role="switch"
+                        aria-checked="true" aria-label="Toggle Chromatic Aberration"></button>
                 </div>
 
-                <div class="ctrl" data-css="--lg-refraction-scale" data-min="0.1" data-max="4" data-step="0.01"
-                    data-default="1.6">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">
-                            Refraction Scale
-                            <span class="tip"
-                                data-tip="Global multiplier on the displacement map. Higher = more exaggerated bending">?</span>
-                        </span>
-                        <span class="ctrl-val">1.60</span>
+                <div id="aberration-options" class="ctrl-subpanel">
+                    <div class="ctrl" data-css="--lg-aberration" data-min="0" data-max="3" data-step="0.01"
+                        data-default="0.8">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">
+                                RGB Split Intensity
+                                <span class="tip"
+                                    data-tip="Splits R/G/B channels slightly. 0 = clean, 3 = intense prism colour fringing">?</span>
+                            </span>
+                            <span class="ctrl-val">0.80</span>
+                        </div>
+                        <input type="range" min="0" max="3" step="0.01" value="0.8">
                     </div>
-                    <input type="range" min="0.1" max="4" step="0.01" value="1.6">
                 </div>
 
-                <div class="ctrl" data-css="--lg-aberration" data-min="0" data-max="2" data-step="0.01"
-                    data-default="0.8">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">
-                            Chromatic Aberration
-                            <span class="tip"
-                                data-tip="Splits R/G/B channels slightly. 0 = clean, 2 = heavy colour fringing">?</span>
-                        </span>
-                        <span class="ctrl-val">0.80</span>
-                    </div>
-                    <input type="range" min="0" max="2" step="0.01" value="0.8">
+                <div class="ctrl-row" style="margin-top:2px">
+                    <span class="ctrl-label">Specular Rim Highlight</span>
+                    <button type="button" class="ctrl-toggle on" id="toggle-specular" role="switch"
+                        aria-checked="true" aria-label="Toggle Specular Rim Highlight"></button>
                 </div>
 
-                <div class="ctrl" data-css="--lg-specular-alpha" data-min="0" data-max="1" data-step="0.05"
-                    data-default="0.75">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">
-                            Specular Alpha
-                            <span class="tip"
-                                data-tip="Intensity of the glass rim highlight and inner specular sheen">?</span>
-                        </span>
-                        <span class="ctrl-val">0.75</span>
+                <div id="specular-options" class="ctrl-subpanel">
+                    <div class="ctrl" data-css="--lg-specular-alpha" data-min="0" data-max="1.35" data-step="0.05"
+                        data-default="0.75">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">
+                                Specular Alpha
+                                <span class="tip"
+                                    data-tip="Intensity of the glass rim highlight and inner specular sheen">?</span>
+                            </span>
+                            <span class="ctrl-val">0.75</span>
+                        </div>
+                        <input type="range" min="0" max="1.35" step="0.05" value="0.75">
                     </div>
-                    <input type="range" min="0" max="1" step="0.05" value="0.75">
                 </div>
 
-                <div class="ctrl" data-css="--lg-dome-curvature" data-min="1.2" data-max="6" data-step="0.1"
-                    data-default="2.5">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">
-                            Dome Curvature
-                            <span class="tip"
-                                data-tip="Surface lens profile exponent. Higher = flatter centre with sharper edge refraction">?</span>
-                        </span>
-                        <span class="ctrl-val">2.5</span>
-                    </div>
-                    <input type="range" min="1.2" max="6" step="0.1" value="2.5">
+                <div class="ctrl-row" style="margin-top:2px">
+                    <span class="ctrl-label">Lens Curvature &amp; Squircle</span>
+                    <button type="button" class="ctrl-toggle on" id="toggle-geometry-lens" role="switch"
+                        aria-checked="true" aria-label="Toggle Lens Curvature and Squircle Smoothing"></button>
                 </div>
 
-                <div class="ctrl" data-css="--lg-corner-smoothing" data-min="2" data-max="4.5" data-step="0.1"
-                    data-default="2.8">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">
-                            Corner Smoothing
-                            <span class="tip"
-                                data-tip="Superellipse squircle exponent for Card surfaces (2 = circular, 3+ = continuous squircle)">?</span>
-                        </span>
-                        <span class="ctrl-val">2.8</span>
+                <div id="geometry-lens-options" class="ctrl-subpanel">
+                    <div class="ctrl" data-css="--lg-dome-curvature" data-min="1.2" data-max="6" data-step="0.1"
+                        data-default="2.5">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">
+                                Dome Curvature
+                                <span class="tip"
+                                    data-tip="Surface lens profile exponent. Higher = flatter centre with sharper edge refraction">?</span>
+                            </span>
+                            <span class="ctrl-val">2.5</span>
+                        </div>
+                        <input type="range" min="1.2" max="6" step="0.1" value="2.5">
                     </div>
-                    <input type="range" min="2" max="4.5" step="0.1" value="2.8">
+
+                    <div class="ctrl" data-css="--lg-corner-smoothing" data-min="2" data-max="4.5" data-step="0.1"
+                        data-default="2.8">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">
+                                Corner Smoothing
+                                <span class="tip"
+                                    data-tip="Superellipse squircle exponent for Card surfaces (2 = circular, 3+ = continuous squircle)">?</span>
+                            </span>
+                            <span class="ctrl-val">2.8</span>
+                        </div>
+                        <input type="range" min="2" max="4.5" step="0.1" value="2.8">
+                    </div>
                 </div>
 
             </div>
 
             <div class="ps-head" style="margin-top:2px">
                 Backdrop
-                <button id="reset-backdrop">Reset</button>
+                <button type="button" id="reset-backdrop">Reset</button>
             </div>
             <div class="ps-body">
 
-                <div class="ctrl" data-css="--lg-blur" data-min="0" data-max="40" data-step="0.5" data-default="0">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">Blur <span class="tip"
-                                data-tip="Gaussian blur applied to the backdrop content">?</span></span>
-                        <span class="ctrl-val">0</span>
-                    </div>
-                    <input type="range" min="0" max="40" step="0.5" value="0">
+                <div class="ctrl-row">
+                    <span class="ctrl-label">Backdrop Blur</span>
+                    <button type="button" class="ctrl-toggle" id="toggle-blur" role="switch"
+                        aria-checked="false" aria-label="Toggle Backdrop Blur"></button>
                 </div>
 
-                <div class="ctrl" data-css="--lg-saturation" data-min="0" data-max="5" data-step="0.05"
-                    data-default="2.0">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">Saturation <span class="tip"
-                                data-tip="Colour saturation of the refracted backdrop. >1 = boost, <1 = desaturate">?</span></span>
-                        <span class="ctrl-val">2.00</span>
+                <div id="blur-options" class="ctrl-subpanel is-disabled">
+                    <div class="ctrl" data-css="--lg-blur" data-min="0" data-max="40" data-step="0.5" data-default="0">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Blur Radius <span class="tip"
+                                    data-tip="Gaussian blur applied to the backdrop content">?</span></span>
+                            <span class="ctrl-val">0</span>
+                        </div>
+                        <input type="range" min="0" max="40" step="0.5" value="0">
                     </div>
-                    <input type="range" min="0" max="5" step="0.05" value="2.0">
                 </div>
 
-                <div class="ctrl" data-css="--lg-brightness" data-min="0" data-max="2" data-step="0.01"
-                    data-default="0.5">
-                    <div class="ctrl-row">
-                        <span class="ctrl-label">Brightness <span class="tip"
-                                data-tip="Brightness of the backdrop content behind the glass">?</span></span>
-                        <span class="ctrl-val">0.50</span>
+                <div class="ctrl-row" style="margin-top:2px">
+                    <span class="ctrl-label">Backdrop Color Grading</span>
+                    <button type="button" class="ctrl-toggle on" id="toggle-color-grade" role="switch"
+                        aria-checked="true" aria-label="Toggle Backdrop Color Saturation and Brightness"></button>
+                </div>
+
+                <div id="color-grade-options" class="ctrl-subpanel">
+                    <div class="ctrl" data-css="--lg-saturation" data-min="0" data-max="5" data-step="0.05"
+                        data-default="2.0">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Saturation <span class="tip"
+                                    data-tip="Colour saturation of the refracted backdrop. >1 = boost, <1 = desaturate">?</span></span>
+                            <span class="ctrl-val">2.00</span>
+                        </div>
+                        <input type="range" min="0" max="5" step="0.05" value="2.0">
                     </div>
-                    <input type="range" min="0" max="2" step="0.01" value="0.5">
+
+                    <div class="ctrl" data-css="--lg-brightness" data-min="0" data-max="2" data-step="0.01"
+                        data-default="0.5">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Brightness <span class="tip"
+                                    data-tip="Brightness of the backdrop content behind the glass">?</span></span>
+                            <span class="ctrl-val">0.50</span>
+                        </div>
+                        <input type="range" min="0" max="2" step="0.01" value="0.5">
+                    </div>
+                </div>
+
+                <div class="ctrl-row" style="margin-top:2px">
+                    <span class="ctrl-label">Frosted Grain</span>
+                    <button type="button" class="ctrl-toggle" id="toggle-grain" role="switch"
+                        aria-checked="false" aria-label="Toggle Etched Frosted Grain"></button>
+                </div>
+
+                <div id="grain-options" class="ctrl-subpanel is-disabled">
+                    <div class="ctrl" data-css="--lg-grain" data-min="0" data-max="1" data-step="0.02"
+                        data-default="0">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Grain Density <span class="tip"
+                                    data-tip="Sandblasted micro-noise (feTurbulence) over backdrop blur for real etched architectural glass">?</span></span>
+                            <span class="ctrl-val">0.00</span>
+                        </div>
+                        <input type="range" min="0" max="1" step="0.02" value="0">
+                    </div>
                 </div>
 
             </div>
 
             <div class="ps-head" style="margin-top:2px">
-                Interaction
+                Interaction &amp; Physics
             </div>
             <div class="ps-body">
 
                 <div class="ctrl-row">
                     <span class="ctrl-label">Hover Tilt &amp; Pull</span>
-                    <div class="ctrl-toggle on" id="toggle-tilt"></div>
+                    <button type="button" class="ctrl-toggle on" id="toggle-tilt" role="switch"
+                        aria-checked="true" aria-label="Toggle Hover Tilt and Magnetic Pull"></button>
                 </div>
 
-                <div id="tilt-options" style="display:flex;flex-direction:column;gap:14px;transition:opacity 0.2s ease;">
-                    <div class="ctrl" data-css="--lg-max-tilt" data-min="0" data-max="20" data-step="0.5" data-default="8">
+                <div id="tilt-options" class="ctrl-subpanel">
+                    <div class="ctrl" data-css="--lg-max-tilt" data-min="0" data-max="22" data-step="0.5" data-default="8">
                         <div class="ctrl-row">
                             <span class="ctrl-label">Max Tilt <span class="tip"
                                     data-tip="Maximum 3-D rotation in degrees on hover">?</span></span>
                             <span class="ctrl-val">8</span>
                         </div>
-                        <input type="range" min="0" max="20" step="0.5" value="8">
+                        <input type="range" min="0" max="22" step="0.5" value="8">
                     </div>
 
-                    <div class="ctrl" data-css="--lg-magnetic-pull" data-min="0" data-max="20" data-step="0.5"
+                    <div class="ctrl" data-css="--lg-magnetic-pull" data-min="0" data-max="22" data-step="0.5"
                         data-default="5">
                         <div class="ctrl-row">
                             <span class="ctrl-label">Magnetic Pull <span class="tip"
                                     data-tip="How strongly the glass element is attracted toward the cursor">?</span></span>
                             <span class="ctrl-val">5</span>
                         </div>
-                        <input type="range" min="0" max="20" step="0.5" value="5">
+                        <input type="range" min="0" max="22" step="0.5" value="5">
+                    </div>
+                </div>
+
+                <div class="ctrl-row" style="margin-top:4px">
+                    <span class="ctrl-label">Fluid Press &amp; Drag Elasticity</span>
+                    <button type="button" class="ctrl-toggle on" id="toggle-elasticity" role="switch"
+                        aria-checked="true" aria-label="Toggle Fluid Press Squish and Drag Elasticity"></button>
+                </div>
+
+                <div id="elasticity-options" class="ctrl-subpanel">
+                    <div class="ctrl" data-css="--lg-elasticity" data-min="0" data-max="2.4" data-step="0.05"
+                        data-default="1">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Elasticity × <span class="tip"
+                                    data-tip="Droplet squish on press and directional stretch along drag velocity">?</span></span>
+                            <span class="ctrl-val">1.00</span>
+                        </div>
+                        <input type="range" min="0" max="2.4" step="0.05" value="1">
+                    </div>
+                </div>
+
+                <div class="ctrl-row" style="margin-top:4px">
+                    <span class="ctrl-label">Hover Glow Halo</span>
+                    <button type="button" class="ctrl-toggle on" id="toggle-hover-glow" role="switch"
+                        aria-checked="true" aria-label="Toggle Hover Glow Halo"></button>
+                </div>
+
+                <div id="hover-glow-options" class="ctrl-subpanel">
+                    <div class="ctrl" data-css="--lg-hover-glow" data-min="0" data-max="2.4" data-step="0.05"
+                        data-default="1">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Glow Intensity × <span class="tip"
+                                    data-tip="Outer luminous halo and specular bloom when hovering glass surfaces">?</span></span>
+                            <span class="ctrl-val">1.00</span>
+                        </div>
+                        <input type="range" min="0" max="2.4" step="0.05" value="1">
                     </div>
                 </div>
 
                 <div class="ctrl-row" style="margin-top:4px">
                     <span class="ctrl-label">Ambient Orb</span>
-                    <div class="ctrl-toggle on" id="toggle-orb"></div>
+                    <button type="button" class="ctrl-toggle on" id="toggle-orb" role="switch"
+                        aria-checked="true" aria-label="Toggle Ambient Orb"></button>
+                </div>
+
+                <div id="orb-options" class="ctrl-subpanel">
+                    <div class="ctrl">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Orb Colour</span>
+                            <input type="color" id="orb-color" value="#7c8cff" aria-label="Ambient Orb colour">
+                        </div>
+                    </div>
+
+                    <div class="ctrl" id="orb-intensity-ctrl" data-min="0.2" data-max="2.4" data-step="0.05"
+                        data-default="1">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Orb Brightness × <span class="tip"
+                                    data-tip="Luminance of the cursor-following ambient light source refracted by glass">?</span></span>
+                            <span class="ctrl-val">1.00</span>
+                        </div>
+                        <input type="range" min="0.2" max="2.4" step="0.05" value="1">
+                    </div>
+
+                    <div class="ctrl" id="orb-size-ctrl" data-min="200" data-max="720" data-step="10"
+                        data-default="480">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Orb Size px <span class="tip"
+                                    data-tip="Diameter of the ambient light halo behind glass surfaces">?</span></span>
+                            <span class="ctrl-val">480</span>
+                        </div>
+                        <input type="range" min="200" max="720" step="10" value="480">
+                    </div>
                 </div>
 
             </div>
@@ -2093,18 +2464,11 @@
 
                 <div class="ctrl-row">
                     <span class="ctrl-label">Ripple on Click</span>
-                    <div class="ctrl-toggle on" id="toggle-ripple"></div>
+                    <button type="button" class="ctrl-toggle on" id="toggle-ripple" role="switch"
+                        aria-checked="true" aria-label="Toggle Ripple on Click"></button>
                 </div>
 
-                <div class="ctrl-row">
-                    <span class="ctrl-label">
-                        Shatter on Click
-                        <span class="tip" data-tip="Retired from default — toggle on to preview experimental shard shatter">?</span>
-                    </span>
-                    <div class="ctrl-toggle" id="toggle-shatter"></div>
-                </div>
-
-                <div id="ripple-options" style="display:flex;flex-direction:column;gap:14px;transition:opacity 0.2s ease;">
+                <div id="ripple-options" class="ctrl-subpanel">
                     <div class="ctrl">
                         <div class="ctrl-row">
                             <span class="ctrl-label">Ripple Colour</span>
@@ -2127,6 +2491,43 @@
                             <span class="ctrl-val">4000</span>
                         </div>
                         <input type="range" min="500" max="6000" step="100" value="4000">
+                    </div>
+                </div>
+
+                <div class="ctrl-row" style="margin-top:4px">
+                    <span class="ctrl-label">
+                        Shatter on Click
+                        <span class="tip" data-tip="Experimental glass shard shatter burst on click">?</span>
+                    </span>
+                    <button type="button" class="ctrl-toggle" id="toggle-shatter" role="switch"
+                        aria-checked="false" aria-label="Toggle Shatter on Click"></button>
+                </div>
+
+                <div class="ctrl-row" style="margin-top:4px">
+                    <span class="ctrl-label">
+                        Orbiting Specular Rim
+                        <span class="tip" data-tip="Slow, breathing light sweep around the glass bezel via LiquidGlass.addGlowPulse">?</span>
+                    </span>
+                    <button type="button" class="ctrl-toggle" id="toggle-glow-pulse" role="switch"
+                        aria-checked="false" aria-label="Toggle Orbiting Specular Rim"></button>
+                </div>
+
+                <div id="glow-pulse-options" class="ctrl-subpanel is-disabled">
+                    <div class="ctrl" id="glow-pulse-intensity-ctrl" data-min="0.3" data-max="1.8" data-step="0.05"
+                        data-default="1.05">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Orbit Intensity</span>
+                            <span class="ctrl-val">1.05</span>
+                        </div>
+                        <input type="range" min="0.3" max="1.8" step="0.05" value="1.05">
+                    </div>
+                    <div class="ctrl" id="glow-pulse-period-ctrl" data-min="1.5" data-max="9" data-step="0.5"
+                        data-default="4.5">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Orbit Period s</span>
+                            <span class="ctrl-val">4.5</span>
+                        </div>
+                        <input type="range" min="1.5" max="9" step="0.5" value="4.5">
                     </div>
                 </div>
 
@@ -2748,7 +3149,16 @@
     </div>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script type="module">
-        import { LiquidGlass } from './src/index.ts';
+        import {
+            LiquidGlass,
+            DEFAULT_PRESET_CATEGORY,
+            normalizePresetCategory,
+            parsePresetTags,
+            collectPresetCategoryCounts,
+            collectPresetTagCounts,
+            filterCustomPresetEntries,
+            computeIntensityProfile,
+        } from './src/index.ts';
         import wallpaperUrl from './src/wallpaper.jpg';
         document.documentElement.style.setProperty('--lg-wallpaper', `url("${wallpaperUrl}")`);
 
@@ -2765,10 +3175,23 @@
         let inputInstance = null;
         let knobInstance = null;
         let activeTab = 'surface';
+        let refractionEnabled = true;
+        let aberrationEnabled = true;
+        let specularEnabled = true;
+        let geometryLensEnabled = true;
+        let blurEnabled = false;
+        let colorGradeEnabled = true;
+        let grainEnabled = false;
         let orbEnabled = true;
         let tiltEnabled = true;
+        let elasticityEnabled = true;
+        let hoverGlowEnabled = true;
         let rippleEnabled = true;
         let shatterEnabled = false;
+        let glowPulseEnabled = false;
+        let glowPulseHandles = [];
+        const glowPulseOpts = { intensity: 1.05, period: 4.5 };
+        const orbOpts = { color: '#7c8cff', intensity: 1.0, size: 480 };
         let shapeOffset = 0;
 
         const defaultIconOff = '<i class="fa-solid fa-moon"></i>';
@@ -3056,12 +3479,24 @@
             card: 'Square Card',
         };
 
+        function getCanvasCenterAnchor() {
+            const canvas = document.getElementById('canvas');
+            if (!canvas) return undefined;
+            const rect = canvas.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return undefined;
+            return {
+                x: Math.round(rect.left + rect.width / 2),
+                y: Math.round(rect.top + rect.height / 2),
+            };
+        }
+
         function initSurfaces() {
             const shared = {
                 backdrop: {
                     blur: parseFloat(getVar('--lg-blur')),
                     saturation: parseFloat(getVar('--lg-saturation')),
                     brightness: parseFloat(getVar('--lg-brightness')),
+                    grain: parseFloat(getVar('--lg-grain') || '0'),
                 },
                 refractiveIndex: parseFloat(getVar('--lg-refractive-index')),
                 glassThickness: parseFloat(getVar('--lg-glass-thickness')),
@@ -3072,7 +3507,12 @@
                 maxTilt: parseFloat(getVar('--lg-max-tilt')),
                 aberration: parseFloat(getVar('--lg-aberration')),
                 magneticPull: parseFloat(getVar('--lg-magnetic-pull')),
+                elasticity: parseFloat(getVar('--lg-elasticity') || '1'),
+                hoverGlow: parseFloat(getVar('--lg-hover-glow') || '1'),
                 enableOrb: orbEnabled,
+                orbColor: orbOpts.color,
+                orbSize: orbOpts.size,
+                orbIntensity: orbOpts.intensity,
             };
 
             SURFACE_ELEMENTS.forEach(({ selector, baseShape }) => {
@@ -3101,6 +3541,8 @@
                     textNode.textContent = SHAPE_LABELS[shape];
                 }
             });
+
+            syncGlowPulse(glowPulseEnabled);
 
             // Click effects (individual toggles; Shatter retired OFF by default)
             document.querySelectorAll('.my-glass-card,.my-glass-card--circle,.my-glass-card--square')
@@ -3296,6 +3738,7 @@
                     '--lg-blur': '0',
                     '--lg-saturation': '2.0',
                     '--lg-brightness': '0.5',
+                    '--lg-grain': '0',
                 },
                 surfaceBg: 'rgba(255, 255, 255, 0.03)',
                 surfaceBorder: 'rgba(255, 255, 255, 0.15)',
@@ -3313,6 +3756,7 @@
                     '--lg-blur': '0',
                     '--lg-saturation': '2.4',
                     '--lg-brightness': '0.85',
+                    '--lg-grain': '0',
                 },
                 surfaceBg: 'rgba(235, 245, 255, 0.04)',
                 surfaceBorder: 'rgba(220, 238, 255, 0.28)',
@@ -3330,6 +3774,7 @@
                     '--lg-blur': '3.5',
                     '--lg-saturation': '2.65',
                     '--lg-brightness': '0.72',
+                    '--lg-grain': '0.16',
                 },
                 surfaceBg: 'rgba(38, 120, 215, 0.11)',
                 surfaceBorder: 'rgba(110, 195, 255, 0.26)',
@@ -3347,6 +3792,7 @@
                     '--lg-blur': '14',
                     '--lg-saturation': '1.65',
                     '--lg-brightness': '0.92',
+                    '--lg-grain': '0.52',
                 },
                 surfaceBg: 'rgba(245, 165, 55, 0.12)',
                 surfaceBorder: 'rgba(255, 205, 120, 0.28)',
@@ -3364,6 +3810,7 @@
                     '--lg-blur': '0',
                     '--lg-saturation': '0.45',
                     '--lg-brightness': '1.15',
+                    '--lg-grain': '0',
                 },
                 surfaceBg: 'rgba(225, 230, 240, 0.08)',
                 surfaceBorder: 'rgba(255, 255, 255, 0.34)',
@@ -3374,7 +3821,12 @@
         const customPresetsGroup = document.getElementById('custom-presets-group');
         const presetNameInput = document.getElementById('preset-name-input');
         const presetCategoryInput = document.getElementById('preset-category-input');
+        const presetTagsInput = document.getElementById('preset-tags-input');
+        const presetTagSuggestions = document.getElementById('preset-tag-suggestions');
         const presetCategoryBar = document.getElementById('preset-category-bar');
+        const presetTagBar = document.getElementById('preset-tag-bar');
+        const presetFilterMeta = document.getElementById('preset-filter-meta');
+        const resetPresetFiltersBtn = document.getElementById('btn-reset-preset-filters');
         const savePresetBtn = document.getElementById('btn-save-preset');
         const presetSearchInput = document.getElementById('preset-search-input');
         const clearPresetSearchBtn = document.getElementById('btn-clear-preset-search');
@@ -3383,7 +3835,6 @@
         const importPresetsBtn = document.getElementById('btn-import-presets');
         const importPresetsFileInput = document.getElementById('preset-import-file');
         const CUSTOM_PRESETS_STORAGE_KEY = 'lg_custom_optical_presets_v1';
-        const DEFAULT_PRESET_CATEGORY = 'General';
         const PRESET_OPTICAL_VARS = [
             '--lg-refractive-index',
             '--lg-glass-thickness',
@@ -3396,13 +3847,12 @@
             '--lg-blur',
             '--lg-saturation',
             '--lg-brightness',
+            '--lg-grain',
+            '--lg-max-tilt',
+            '--lg-magnetic-pull',
+            '--lg-elasticity',
+            '--lg-hover-glow',
         ];
-
-        function normalizePresetCategory(raw) {
-            if (typeof raw !== 'string') return DEFAULT_PRESET_CATEGORY;
-            const trimmed = raw.trim().replace(/\s+/g, ' ').slice(0, 24);
-            return trimmed || DEFAULT_PRESET_CATEGORY;
-        }
 
         function loadCustomPresetsFromStorage() {
             try {
@@ -3416,6 +3866,7 @@
                         valid[k] = {
                             ...v,
                             category: normalizePresetCategory(v.category),
+                            tags: parsePresetTags(v.tags),
                         };
                     }
                 });
@@ -3437,6 +3888,7 @@
         let customPresets = loadCustomPresetsFromStorage();
         let activeCustomPresetKey = null;
         let activePresetCategoryFilter = 'All';
+        let activePresetTagFilter = 'All';
         const collapsedPresetFolders = new Set();
 
         // ═══════════════════════════════════════════════════════════════
@@ -3711,15 +4163,19 @@
             labelSpan.textContent = preset.label;
 
             const cat = normalizePresetCategory(preset.category);
+            const tags = parsePresetTags(preset.tags);
             const loadBtn = document.createElement('button');
             loadBtn.type = 'button';
             loadBtn.className = 'saved-preset-load';
-            loadBtn.title = `Load "${preset.label}" [${cat}] (IOR ${ri.toFixed(2)} · Blur ${blur} · Spec ${spec.toFixed(2)})`;
+            loadBtn.title = `Load "${preset.label}" [${cat}]${tags.length ? ` (${tags.map(t => `#${t}`).join(' ')})` : ''} · IOR ${ri.toFixed(2)} · Blur ${blur}`;
             loadBtn.append(preview, labelSpan);
             loadBtn.addEventListener('click', () => {
                 applyOpticalPreset(`user:${key}`);
                 if (presetCategoryInput) {
                     presetCategoryInput.value = cat === DEFAULT_PRESET_CATEGORY ? '' : cat;
+                }
+                if (presetTagsInput) {
+                    presetTagsInput.value = tags.join(', ');
                 }
             });
 
@@ -3734,7 +4190,30 @@
                 deleteCustomPreset(key);
             });
 
-            chip.append(loadBtn, delBtn);
+            const topRow = document.createElement('div');
+            topRow.className = 'saved-preset-top';
+            topRow.append(loadBtn, delBtn);
+            chip.appendChild(topRow);
+
+            if (tags.length > 0) {
+                const tagsRow = document.createElement('div');
+                tagsRow.className = 'saved-preset-tags';
+                tags.forEach((tag) => {
+                    const tagBtn = document.createElement('button');
+                    tagBtn.type = 'button';
+                    tagBtn.className = `saved-preset-tag-chip${activePresetTagFilter === tag ? ' active' : ''}`;
+                    tagBtn.textContent = `#${tag}`;
+                    tagBtn.title = `Filter saved presets by #${tag}`;
+                    tagBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        activePresetTagFilter = activePresetTagFilter === tag ? 'All' : tag;
+                        renderCustomPresetsUI();
+                    });
+                    tagsRow.appendChild(tagBtn);
+                });
+                chip.appendChild(tagsRow);
+            }
+
             return chip;
         }
 
@@ -3751,33 +4230,42 @@
             customPresetsGroup.hidden = entries.length === 0;
             savedPresetsListEl.innerHTML = '';
             if (presetCategoryBar) presetCategoryBar.innerHTML = '';
+            if (presetTagBar) presetTagBar.innerHTML = '';
 
-            // Count per category & populate select optgroup
-            const categoryCounts = new Map();
             entries.forEach(([key, preset]) => {
                 const cat = normalizePresetCategory(preset.category);
-                categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
                 const opt = document.createElement('option');
                 opt.value = `user:${key}`;
                 opt.textContent = cat !== DEFAULT_PRESET_CATEGORY ? `${preset.label} [${cat}]` : preset.label;
                 customPresetsGroup.appendChild(opt);
             });
 
-            if (
-                activePresetCategoryFilter !== 'All' &&
-                !categoryCounts.has(activePresetCategoryFilter)
-            ) {
+            const sortedCats = collectPresetCategoryCounts(entries);
+            const catCountMap = new Map(sortedCats);
+            if (activePresetCategoryFilter !== 'All' && !catCountMap.has(activePresetCategoryFilter)) {
                 activePresetCategoryFilter = 'All';
             }
 
-            // Render category filter bar when presets exist
+            const sortedTags = collectPresetTagCounts(entries);
+            const tagCountMap = new Map(sortedTags);
+            if (activePresetTagFilter !== 'All' && !tagCountMap.has(activePresetTagFilter)) {
+                activePresetTagFilter = 'All';
+            }
+
+            const hasActiveFilter =
+                activePresetCategoryFilter !== 'All' ||
+                activePresetTagFilter !== 'All' ||
+                query.length > 0;
+            if (presetFilterMeta) presetFilterMeta.hidden = entries.length === 0;
+            if (resetPresetFiltersBtn) resetPresetFiltersBtn.hidden = !hasActiveFilter;
+
             if (presetCategoryBar && entries.length > 0) {
-                const sortedCats = Array.from(categoryCounts.keys()).sort((a, b) => a.localeCompare(b));
-                const tabs = [['All', entries.length], ...sortedCats.map((c) => [c, categoryCounts.get(c)])];
+                const tabs = [['All', entries.length], ...sortedCats];
                 tabs.forEach(([catName, count]) => {
                     const btn = document.createElement('button');
                     btn.type = 'button';
                     btn.className = `preset-cat-btn${activePresetCategoryFilter === catName ? ' active' : ''}`;
+                    btn.setAttribute('aria-pressed', String(activePresetCategoryFilter === catName));
                     const nameSpan = document.createElement('span');
                     nameSpan.textContent = catName;
                     const countSpan = document.createElement('span');
@@ -3792,23 +4280,37 @@
                 });
             }
 
-            const filtered = entries.filter(([key, preset]) => {
-                const cat = normalizePresetCategory(preset.category);
-                if (activePresetCategoryFilter !== 'All' && cat !== activePresetCategoryFilter) {
-                    return false;
-                }
-                if (!query) return true;
-                return (
-                    preset.label.toLowerCase().includes(query) ||
-                    cat.toLowerCase().includes(query) ||
-                    key.toLowerCase().includes(query)
-                );
+            if (presetTagBar && sortedTags.length > 0) {
+                const tagTabs = [['All', entries.length], ...sortedTags];
+                tagTabs.forEach(([tagName, count]) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `preset-tag-btn${activePresetTagFilter === tagName ? ' active' : ''}`;
+                    btn.setAttribute('aria-pressed', String(activePresetTagFilter === tagName));
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = tagName === 'All' ? 'All tags' : `#${tagName}`;
+                    const countSpan = document.createElement('span');
+                    countSpan.className = 'preset-cat-count';
+                    countSpan.textContent = String(count);
+                    btn.append(nameSpan, countSpan);
+                    btn.addEventListener('click', () => {
+                        activePresetTagFilter = tagName;
+                        renderCustomPresetsUI();
+                    });
+                    presetTagBar.appendChild(btn);
+                });
+            }
+
+            const filtered = filterCustomPresetEntries(entries, {
+                query,
+                category: activePresetCategoryFilter,
+                tags: activePresetTagFilter === 'All' ? [] : [activePresetTagFilter],
             });
 
             if (entries.length > 0 && filtered.length === 0) {
                 const empty = document.createElement('div');
                 empty.className = 'saved-presets-empty';
-                empty.textContent = 'No matching saved presets.';
+                empty.textContent = 'No saved presets match the current category, tag, or search filter.';
                 savedPresetsListEl.appendChild(empty);
                 return;
             }
@@ -3825,7 +4327,7 @@
                 .sort(([a], [b]) => a.localeCompare(b))
                 .forEach(([cat, groupEntries]) => {
                     const folder = document.createElement('div');
-                    const isCollapsed = !query && collapsedPresetFolders.has(cat);
+                    const isCollapsed = !query && activePresetTagFilter === 'All' && collapsedPresetFolders.has(cat);
                     folder.className = `preset-folder-group${isCollapsed ? ' collapsed' : ''}`;
 
                     const head = document.createElement('button');
@@ -3863,7 +4365,26 @@
             });
         }
 
-        function captureCurrentOpticalPreset(label, category) {
+        function captureFeatureFlags() {
+            return {
+                refraction: refractionEnabled,
+                aberration: aberrationEnabled,
+                specular: specularEnabled,
+                geometryLens: geometryLensEnabled,
+                blur: blurEnabled,
+                colorGrade: colorGradeEnabled,
+                grain: grainEnabled,
+                tilt: tiltEnabled,
+                elasticity: elasticityEnabled,
+                hoverGlow: hoverGlowEnabled,
+                orb: orbEnabled,
+                ripple: rippleEnabled,
+                shatter: shatterEnabled,
+                glowPulse: glowPulseEnabled,
+            };
+        }
+
+        function captureCurrentOpticalPreset(label, category, tags) {
             const vars = {};
             PRESET_OPTICAL_VARS.forEach((cssVar) => {
                 if (cssVar === '--lg-dome-curvature') {
@@ -3879,7 +4400,9 @@
             return {
                 label,
                 category: normalizePresetCategory(category),
+                tags: parsePresetTags(tags),
                 vars,
+                featureFlags: captureFeatureFlags(),
                 surfaceBg,
                 surfaceBorder,
                 savedAt: Date.now(),
@@ -3894,9 +4417,10 @@
                 return;
             }
             const category = normalizePresetCategory(presetCategoryInput?.value || '');
+            const tags = parsePresetTags(presetTagsInput?.value || '');
             const key = rawName.toLowerCase().replace(/\s+/g, '-');
             const isOverwrite = Object.prototype.hasOwnProperty.call(customPresets, key);
-            customPresets[key] = captureCurrentOpticalPreset(rawName, category);
+            customPresets[key] = captureCurrentOpticalPreset(rawName, category, tags);
             if (!persistCustomPresetsToStorage(customPresets)) {
                 showToast('Could not save preset to storage');
                 return;
@@ -3910,8 +4434,8 @@
             showToast({
                 tone: 'success',
                 title: isOverwrite ? `Updated "${rawName}"` : `Saved "${rawName}"`,
-                badge: category,
-                detail: `Stored in ${category} folder`,
+                badge: tags.length ? `${category} · ${tags.length} tags` : category,
+                detail: tags.length ? `Tags: ${tags.map(t => `#${t}`).join(' ')}` : `Stored in ${category} folder`,
             });
             log(`${isOverwrite ? 'updated' : 'saved'} preset → ${rawName} [${category}]`, 'commit');
         }
@@ -3995,7 +4519,9 @@
                 preset: {
                     label,
                     category: normalizePresetCategory(entry.category),
+                    tags: parsePresetTags(entry.tags),
                     vars: cleanVars,
+                    featureFlags: (entry.featureFlags && typeof entry.featureFlags === 'object') ? entry.featureFlags : undefined,
                     surfaceBg: typeof entry.surfaceBg === 'string' ? entry.surfaceBg : 'rgba(255, 255, 255, 0.03)',
                     surfaceBorder: typeof entry.surfaceBorder === 'string' ? entry.surfaceBorder : 'rgba(255, 255, 255, 0.15)',
                     savedAt: typeof entry.savedAt === 'number' ? entry.savedAt : Date.now(),
@@ -4079,6 +4605,316 @@
             }
         }
 
+        function setToggleControlState(toggleId, subpanelId, enabled) {
+            const toggleEl = document.getElementById(toggleId);
+            if (toggleEl) {
+                toggleEl.classList.toggle('on', enabled);
+                toggleEl.setAttribute('aria-checked', String(enabled));
+            }
+            if (subpanelId) {
+                document.getElementById(subpanelId)?.classList.toggle('is-disabled', !enabled);
+            }
+        }
+
+        function setCtrlSliderAndVar(cssVar, value, bump = false) {
+            const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
+            if (ctrl) syncCtrlUI(ctrl, value, bump);
+            setVar(cssVar, String(value));
+        }
+
+        function readCtrlValue(cssVar, fallback) {
+            const input = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"] input[type=range]`);
+            const v = input ? parseFloat(input.value) : NaN;
+            return Number.isFinite(v) ? v : fallback;
+        }
+
+        function setFeatureEnabled(feature, enabled, { autoBumpZero = true, refresh = true } = {}) {
+            switch (feature) {
+                case 'refraction': {
+                    refractionEnabled = enabled;
+                    setToggleControlState('toggle-refraction', 'refraction-options', enabled);
+                    if (enabled) {
+                        let ri = readCtrlValue('--lg-refractive-index', 1.9);
+                        let rs = readCtrlValue('--lg-refraction-scale', 1.6);
+                        if (autoBumpZero && ri <= 1.02) {
+                            ri = 1.65;
+                            setCtrlSliderAndVar('--lg-refractive-index', ri, true);
+                        } else {
+                            setVar('--lg-refractive-index', String(ri));
+                        }
+                        if (autoBumpZero && rs <= 0.12) {
+                            rs = 1.3;
+                            setCtrlSliderAndVar('--lg-refraction-scale', rs, true);
+                        } else {
+                            setVar('--lg-refraction-scale', String(rs));
+                        }
+                    } else {
+                        setVar('--lg-refractive-index', '1');
+                        setVar('--lg-refraction-scale', '0');
+                    }
+                    break;
+                }
+                case 'aberration': {
+                    aberrationEnabled = enabled;
+                    setToggleControlState('toggle-aberration', 'aberration-options', enabled);
+                    if (enabled) {
+                        let v = readCtrlValue('--lg-aberration', 0.8);
+                        if (autoBumpZero && v <= 0.01) {
+                            v = 0.8;
+                            setCtrlSliderAndVar('--lg-aberration', v, true);
+                        } else {
+                            setVar('--lg-aberration', String(v));
+                        }
+                    } else {
+                        setVar('--lg-aberration', '0');
+                    }
+                    break;
+                }
+                case 'specular': {
+                    specularEnabled = enabled;
+                    setToggleControlState('toggle-specular', 'specular-options', enabled);
+                    if (enabled) {
+                        let v = readCtrlValue('--lg-specular-alpha', 0.75);
+                        if (autoBumpZero && v <= 0.01) {
+                            v = 0.75;
+                            setCtrlSliderAndVar('--lg-specular-alpha', v, true);
+                        } else {
+                            setVar('--lg-specular-alpha', String(v));
+                        }
+                    } else {
+                        setVar('--lg-specular-alpha', '0');
+                    }
+                    break;
+                }
+                case 'geometryLens': {
+                    geometryLensEnabled = enabled;
+                    setToggleControlState('toggle-geometry-lens', 'geometry-lens-options', enabled);
+                    if (enabled) {
+                        setVar('--lg-dome-curvature', String(readCtrlValue('--lg-dome-curvature', 2.5)));
+                        setVar('--lg-corner-smoothing', String(readCtrlValue('--lg-corner-smoothing', 2.8)));
+                    } else {
+                        document.documentElement.style.removeProperty('--lg-dome-curvature');
+                        setVar('--lg-corner-smoothing', '2');
+                    }
+                    break;
+                }
+                case 'blur': {
+                    blurEnabled = enabled;
+                    setToggleControlState('toggle-blur', 'blur-options', enabled);
+                    if (enabled) {
+                        let v = readCtrlValue('--lg-blur', 0);
+                        if (autoBumpZero && v <= 0.1) {
+                            v = 10;
+                            setCtrlSliderAndVar('--lg-blur', v, true);
+                        } else {
+                            setVar('--lg-blur', String(v));
+                        }
+                    } else {
+                        setVar('--lg-blur', '0');
+                    }
+                    break;
+                }
+                case 'colorGrade': {
+                    colorGradeEnabled = enabled;
+                    setToggleControlState('toggle-color-grade', 'color-grade-options', enabled);
+                    if (enabled) {
+                        setVar('--lg-saturation', String(readCtrlValue('--lg-saturation', 2.0)));
+                        setVar('--lg-brightness', String(readCtrlValue('--lg-brightness', 0.5)));
+                    } else {
+                        setVar('--lg-saturation', '1');
+                        setVar('--lg-brightness', '1');
+                    }
+                    break;
+                }
+                case 'grain': {
+                    grainEnabled = enabled;
+                    setToggleControlState('toggle-grain', 'grain-options', enabled);
+                    if (enabled) {
+                        let v = readCtrlValue('--lg-grain', 0);
+                        if (autoBumpZero && v <= 0.01) {
+                            v = 0.45;
+                            setCtrlSliderAndVar('--lg-grain', v, true);
+                        } else {
+                            setVar('--lg-grain', String(v));
+                        }
+                    } else {
+                        setVar('--lg-grain', '0');
+                    }
+                    break;
+                }
+                case 'tilt': {
+                    tiltEnabled = enabled;
+                    setToggleControlState('toggle-tilt', 'tilt-options', enabled);
+                    if (enabled) {
+                        let t = readCtrlValue('--lg-max-tilt', 8);
+                        let p = readCtrlValue('--lg-magnetic-pull', 5);
+                        if (autoBumpZero && t <= 0.1 && p <= 0.1) {
+                            t = 8;
+                            p = 5;
+                            setCtrlSliderAndVar('--lg-max-tilt', t, true);
+                            setCtrlSliderAndVar('--lg-magnetic-pull', p, true);
+                        } else {
+                            setVar('--lg-max-tilt', String(t));
+                            setVar('--lg-magnetic-pull', String(p));
+                        }
+                    } else {
+                        setVar('--lg-max-tilt', '0');
+                        setVar('--lg-magnetic-pull', '0');
+                    }
+                    break;
+                }
+                case 'elasticity': {
+                    elasticityEnabled = enabled;
+                    setToggleControlState('toggle-elasticity', 'elasticity-options', enabled);
+                    if (enabled) {
+                        let v = readCtrlValue('--lg-elasticity', 1);
+                        if (autoBumpZero && v <= 0.01) {
+                            v = 1;
+                            setCtrlSliderAndVar('--lg-elasticity', v, true);
+                        } else {
+                            setVar('--lg-elasticity', String(v));
+                        }
+                    } else {
+                        setVar('--lg-elasticity', '0');
+                    }
+                    break;
+                }
+                case 'hoverGlow': {
+                    hoverGlowEnabled = enabled;
+                    setToggleControlState('toggle-hover-glow', 'hover-glow-options', enabled);
+                    if (enabled) {
+                        let v = readCtrlValue('--lg-hover-glow', 1);
+                        if (autoBumpZero && v <= 0.01) {
+                            v = 1;
+                            setCtrlSliderAndVar('--lg-hover-glow', v, true);
+                        } else {
+                            setVar('--lg-hover-glow', String(v));
+                        }
+                    } else {
+                        setVar('--lg-hover-glow', '0');
+                    }
+                    break;
+                }
+                case 'orb': {
+                    orbEnabled = enabled;
+                    setToggleControlState('toggle-orb', 'orb-options', enabled);
+                    if (refresh) {
+                        LiquidGlass.setOrbEnabled(enabled, enabled ? getCanvasCenterAnchor() : undefined);
+                        LiquidGlass.setOrbOptions(orbOpts);
+                    }
+                    return;
+                }
+                case 'ripple': {
+                    rippleEnabled = enabled;
+                    setToggleControlState('toggle-ripple', 'ripple-options', enabled);
+                    return;
+                }
+                case 'shatter': {
+                    shatterEnabled = enabled;
+                    setToggleControlState('toggle-shatter', null, enabled);
+                    return;
+                }
+                case 'glowPulse': {
+                    glowPulseEnabled = enabled;
+                    setToggleControlState('toggle-glow-pulse', 'glow-pulse-options', enabled);
+                    if (refresh) syncGlowPulse(glowPulseEnabled);
+                    return;
+                }
+            }
+            if (refresh) LiquidGlass.refreshLive();
+        }
+
+        function syncFeatureTogglesFromVars(explicitFlags) {
+            const flags = explicitFlags || {
+                refraction: parseFloat(getVar('--lg-refraction-scale')) > 0.01,
+                aberration: parseFloat(getVar('--lg-aberration')) > 0.01,
+                specular: parseFloat(getVar('--lg-specular-alpha')) > 0.01,
+                geometryLens: true,
+                blur: parseFloat(getVar('--lg-blur')) > 0.05,
+                colorGrade: true,
+                grain: parseFloat(getVar('--lg-grain') || '0') > 0.01,
+                tilt: tiltEnabled,
+                elasticity: parseFloat(getVar('--lg-elasticity') || '1') > 0.01,
+                hoverGlow: parseFloat(getVar('--lg-hover-glow') || '1') > 0.01,
+            };
+
+            setFeatureEnabled('refraction', flags.refraction ?? true, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('aberration', flags.aberration ?? false, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('specular', flags.specular ?? true, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('geometryLens', flags.geometryLens ?? true, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('blur', flags.blur ?? false, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('colorGrade', flags.colorGrade ?? true, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('grain', flags.grain ?? false, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('tilt', flags.tilt ?? true, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('elasticity', flags.elasticity ?? true, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('hoverGlow', flags.hoverGlow ?? true, { autoBumpZero: false, refresh: false });
+            if (typeof flags.orb === 'boolean') setFeatureEnabled('orb', flags.orb, { refresh: false });
+            if (typeof flags.ripple === 'boolean') setFeatureEnabled('ripple', flags.ripple, { refresh: false });
+            if (typeof flags.shatter === 'boolean') setFeatureEnabled('shatter', flags.shatter, { refresh: false });
+            if (typeof flags.glowPulse === 'boolean') setFeatureEnabled('glowPulse', flags.glowPulse, { refresh: false });
+        }
+
+        function syncIntensityModeButtons(percent) {
+            const buttons = document.querySelectorAll('#intensity-mode-group .seg-btn');
+            buttons.forEach((btn) => btn.classList.remove('active'));
+            let matched = null;
+            if (percent <= 8) matched = 'normal';
+            else if (percent <= 58) matched = 'vivid';
+            else if (percent <= 90) matched = 'intense';
+            else matched = 'extreme';
+            document.querySelector(`#intensity-mode-group .seg-btn[data-intensity-mode="${matched}"]`)?.classList.add('active');
+        }
+
+        function applyMasterIntensity(percent, { bump = true, forceAllEffects = false } = {}) {
+            const profile = computeIntensityProfile(percent);
+            const masterCtrl = document.getElementById('master-intensity-ctrl');
+            if (masterCtrl) syncCtrlUI(masterCtrl, percent, bump);
+            syncIntensityModeButtons(percent);
+
+            Object.entries(profile.vars).forEach(([cssVar, val]) => {
+                setCtrlSliderAndVar(cssVar, parseFloat(val), false);
+            });
+
+            if (forceAllEffects) {
+                glowPulseOpts.intensity = 1.45;
+                glowPulseOpts.period = 3.0;
+                orbOpts.intensity = 1.75;
+                syncCtrlUI(document.getElementById('glow-pulse-intensity-ctrl'), glowPulseOpts.intensity, false);
+                syncCtrlUI(document.getElementById('glow-pulse-period-ctrl'), glowPulseOpts.period, false);
+                syncCtrlUI(document.getElementById('orb-intensity-ctrl'), orbOpts.intensity, false);
+                syncFeatureTogglesFromVars({
+                    refraction: true,
+                    aberration: true,
+                    specular: true,
+                    geometryLens: true,
+                    blur: true,
+                    colorGrade: true,
+                    grain: true,
+                    tilt: true,
+                    elasticity: true,
+                    hoverGlow: true,
+                    orb: true,
+                    ripple: true,
+                    shatter: true,
+                    glowPulse: true,
+                });
+            } else {
+                glowPulseOpts.intensity = profile.glowPulseIntensity;
+                orbOpts.intensity = profile.orbIntensity;
+                syncCtrlUI(document.getElementById('glow-pulse-intensity-ctrl'), glowPulseOpts.intensity, false);
+                syncCtrlUI(document.getElementById('orb-intensity-ctrl'), orbOpts.intensity, false);
+                syncFeatureTogglesFromVars(profile.featureFlags);
+            }
+
+            presetSelect.value = 'custom';
+            activeCustomPresetKey = null;
+            updateActiveChipHighlight();
+            LiquidGlass.setOrbOptions(orbOpts);
+            LiquidGlass.setOrbEnabled(orbEnabled, orbEnabled ? getCanvasCenterAnchor() : undefined);
+            syncGlowPulse(glowPulseEnabled);
+            LiquidGlass.refreshLive();
+        }
+
         function applyOpticalPreset(key) {
             const isCustom = typeof key === 'string' && key.startsWith('user:');
             const customKey = isCustom ? key.slice(5) : null;
@@ -4089,6 +4925,15 @@
                 document.documentElement.style.removeProperty('--lg-dome-curvature');
                 const domeCtrl = document.querySelector('#panel-surface .ctrl[data-css="--lg-dome-curvature"]');
                 if (domeCtrl) syncCtrlUI(domeCtrl, 2.5, false);
+            }
+            if (preset.vars?.['--lg-grain'] === undefined) {
+                setCtrlSliderAndVar('--lg-grain', 0, false);
+            }
+            if (preset.vars?.['--lg-elasticity'] === undefined) {
+                setCtrlSliderAndVar('--lg-elasticity', 1, false);
+            }
+            if (preset.vars?.['--lg-hover-glow'] === undefined) {
+                setCtrlSliderAndVar('--lg-hover-glow', 1, false);
             }
 
             Object.entries(preset.vars || {}).forEach(([cssVar, val]) => {
@@ -4103,8 +4948,13 @@
             if (preset.surfaceBorder) setVar('--lg-surface-border', preset.surfaceBorder);
             activeCustomPresetKey = isCustom ? customKey : null;
             presetSelect.value = key;
+            syncFeatureTogglesFromVars(isCustom ? preset.featureFlags : undefined);
             updateActiveChipHighlight();
-            LiquidGlass.refreshLive();
+            if (isCustom && preset.featureFlags) {
+                initSurfaces();
+            } else {
+                LiquidGlass.refreshLive();
+            }
             log(`preset → ${preset.label}`, 'commit');
         }
 
@@ -4127,6 +4977,30 @@
                 saveCustomPreset();
             }
         });
+        presetTagsInput?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                saveCustomPreset();
+            }
+        });
+        presetTagSuggestions?.addEventListener('click', (e) => {
+            const btn = e.target.closest('.preset-tag-suggest-btn');
+            if (!btn || !presetTagsInput) return;
+            const tag = btn.dataset.tag;
+            if (!tag) return;
+            const existing = parsePresetTags(presetTagsInput.value);
+            if (!existing.includes(tag)) {
+                existing.push(tag);
+            }
+            presetTagsInput.value = existing.join(', ');
+            presetTagsInput.focus();
+        });
+        resetPresetFiltersBtn?.addEventListener('click', () => {
+            activePresetCategoryFilter = 'All';
+            activePresetTagFilter = 'All';
+            if (presetSearchInput) presetSearchInput.value = '';
+            renderCustomPresetsUI();
+        });
         presetSearchInput?.addEventListener('input', renderCustomPresetsUI);
         clearPresetSearchBtn?.addEventListener('click', () => {
             if (!presetSearchInput) return;
@@ -4144,6 +5018,45 @@
             e.target.value = '';
         });
 
+        // Master intensity & mode controls
+        document.getElementById('master-intensity-range')?.addEventListener('input', function () {
+            applyMasterIntensity(parseFloat(this.value), { bump: false, forceAllEffects: false });
+        });
+        document.querySelectorAll('#intensity-mode-group .seg-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const targetPct = parseFloat(btn.dataset.intensity || '45');
+                applyMasterIntensity(targetPct, { bump: true, forceAllEffects: false });
+                log(`intensity mode → ${btn.textContent?.trim()} (${targetPct}%)`, 'commit');
+            });
+        });
+        document.getElementById('btn-all-features-on')?.addEventListener('click', () => {
+            applyMasterIntensity(100, { bump: true, forceAllEffects: true });
+            showToast({
+                tone: 'success',
+                title: 'All Glass Features Enabled',
+                badge: 'Max Extreme',
+                detail: 'All optics, frosted grain, physics, ambient orb, ripple, shatter, and orbiting rim are ON.',
+            });
+            log('all features → ON (max extreme)', 'commit');
+        });
+        document.getElementById('btn-minimal-glass')?.addEventListener('click', () => {
+            applyMasterIntensity(0, { bump: true, forceAllEffects: false });
+            setFeatureEnabled('aberration', false, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('blur', false, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('grain', false, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('orb', false, { refresh: false });
+            setFeatureEnabled('shatter', false, { refresh: false });
+            setFeatureEnabled('glowPulse', false, { refresh: false });
+            initSurfaces();
+            showToast({
+                tone: 'info',
+                title: 'Normal Liquid Glass',
+                badge: 'Clean',
+                detail: 'Subtle everyday refraction with heavy effects turned off.',
+            });
+            log('mode → normal subtle glass', 'commit');
+        });
+
         // Dynamic CSS vars update instantaneously in place; baked SDF vars debounce cleanly
         const LIVE_SURFACE_VARS = new Set([
             '--lg-refraction-scale',
@@ -4152,8 +5065,11 @@
             '--lg-blur',
             '--lg-saturation',
             '--lg-brightness',
+            '--lg-grain',
             '--lg-max-tilt',
             '--lg-magnetic-pull',
+            '--lg-elasticity',
+            '--lg-hover-glow',
         ]);
 
         document.querySelectorAll('#panel-surface .ctrl[data-css]').forEach(ctrl => {
@@ -4161,6 +5077,28 @@
             const input = ctrl.querySelector('input[type=range]');
 
             input.addEventListener('input', () => {
+                const v = parseFloat(input.value);
+                if (cssVar === '--lg-blur' && v > 0.1 && !blurEnabled) {
+                    blurEnabled = true;
+                    setToggleControlState('toggle-blur', 'blur-options', true);
+                } else if (cssVar === '--lg-blur' && v <= 0.1 && blurEnabled) {
+                    blurEnabled = false;
+                    setToggleControlState('toggle-blur', 'blur-options', false);
+                }
+                if (cssVar === '--lg-grain' && v > 0.01 && !grainEnabled) {
+                    grainEnabled = true;
+                    setToggleControlState('toggle-grain', 'grain-options', true);
+                } else if (cssVar === '--lg-grain' && v <= 0.01 && grainEnabled) {
+                    grainEnabled = false;
+                    setToggleControlState('toggle-grain', 'grain-options', false);
+                }
+                if (cssVar === '--lg-aberration' && v > 0.01 && !aberrationEnabled) {
+                    aberrationEnabled = true;
+                    setToggleControlState('toggle-aberration', 'aberration-options', true);
+                } else if (cssVar === '--lg-aberration' && v <= 0.01 && aberrationEnabled) {
+                    aberrationEnabled = false;
+                    setToggleControlState('toggle-aberration', 'aberration-options', false);
+                }
                 if (!tiltEnabled && (cssVar === '--lg-max-tilt' || cssVar === '--lg-magnetic-pull')) {
                     return;
                 }
@@ -4224,46 +5162,63 @@
             log('cycled surface shapes', 'commit');
         });
 
-        // Effect on/off toggles
-        document.getElementById('toggle-tilt').addEventListener('click', function () {
-            this.classList.toggle('on');
-            tiltEnabled = this.classList.contains('on');
-            const tiltOptsEl = document.getElementById('tilt-options');
-            if (tiltOptsEl) {
-                tiltOptsEl.style.opacity = tiltEnabled ? '1' : '0.42';
-                tiltOptsEl.style.pointerEvents = tiltEnabled ? '' : 'none';
-            }
-            if (tiltEnabled) {
-                const maxTiltVal = document.querySelector('#panel-surface .ctrl[data-css="--lg-max-tilt"] input[type=range]')?.value ?? '8';
-                const pullVal = document.querySelector('#panel-surface .ctrl[data-css="--lg-magnetic-pull"] input[type=range]')?.value ?? '5';
-                setVar('--lg-max-tilt', maxTiltVal);
-                setVar('--lg-magnetic-pull', pullVal);
-            } else {
-                setVar('--lg-max-tilt', '0');
-                setVar('--lg-magnetic-pull', '0');
-            }
-            LiquidGlass.refreshLive();
-            log(`hover tilt & pull → ${tiltEnabled ? 'ON' : 'OFF'}`, 'commit');
+        function syncGlowPulse(enabled) {
+            glowPulseHandles.forEach(handle => handle?.destroy?.());
+            glowPulseHandles = [];
+            if (!enabled) return;
+            document.querySelectorAll('#card-rect, #card-circle, #card-square').forEach((card, index) => {
+                const handle = LiquidGlass.addGlowPulse(card, {
+                    period: glowPulseOpts.period + index * 0.4,
+                    radius: 180,
+                    intensity: glowPulseOpts.intensity,
+                });
+                glowPulseHandles.push(handle);
+            });
+        }
+
+        // Individual feature ON/OFF toggles
+        const FEATURE_TOGGLE_BINDINGS = [
+            ['toggle-refraction', 'refraction', () => refractionEnabled, 'refraction & lens warp'],
+            ['toggle-aberration', 'aberration', () => aberrationEnabled, 'chromatic aberration'],
+            ['toggle-specular', 'specular', () => specularEnabled, 'specular rim'],
+            ['toggle-geometry-lens', 'geometryLens', () => geometryLensEnabled, 'lens curvature & squircle'],
+            ['toggle-blur', 'blur', () => blurEnabled, 'backdrop blur'],
+            ['toggle-color-grade', 'colorGrade', () => colorGradeEnabled, 'backdrop color grading'],
+            ['toggle-grain', 'grain', () => grainEnabled, 'frosted grain'],
+            ['toggle-tilt', 'tilt', () => tiltEnabled, 'hover tilt & pull'],
+            ['toggle-elasticity', 'elasticity', () => elasticityEnabled, 'fluid elasticity'],
+            ['toggle-hover-glow', 'hoverGlow', () => hoverGlowEnabled, 'hover glow halo'],
+            ['toggle-orb', 'orb', () => orbEnabled, 'ambient orb'],
+            ['toggle-ripple', 'ripple', () => rippleEnabled, 'ripple effect'],
+            ['toggle-shatter', 'shatter', () => shatterEnabled, 'shatter effect'],
+            ['toggle-glow-pulse', 'glowPulse', () => glowPulseEnabled, 'orbiting specular rim'],
+        ];
+
+        FEATURE_TOGGLE_BINDINGS.forEach(([id, featureKey, getCurrent, label]) => {
+            document.getElementById(id)?.addEventListener('click', () => {
+                const next = !getCurrent();
+                setFeatureEnabled(featureKey, next, { autoBumpZero: true, refresh: true });
+                log(`${label} → ${next ? 'ON' : 'OFF'}`, 'commit');
+            });
         });
 
-        document.getElementById('toggle-ripple').addEventListener('click', function () {
-            this.classList.toggle('on');
-            rippleEnabled = this.classList.contains('on');
-            const rippleOptsEl = document.getElementById('ripple-options');
-            if (rippleOptsEl) {
-                rippleOptsEl.style.opacity = rippleEnabled ? '1' : '0.42';
-                rippleOptsEl.style.pointerEvents = rippleEnabled ? '' : 'none';
-            }
-            log(`ripple effect → ${rippleEnabled ? 'ON' : 'OFF'}`, 'commit');
+        // Ambient Orb, Ripple & Orbiting Rim non-CSS-var controls
+        document.getElementById('orb-color')?.addEventListener('input', function () {
+            orbOpts.color = this.value;
+            LiquidGlass.setOrbOptions(orbOpts);
+            if (orbEnabled) LiquidGlass.setOrbEnabled(true, getCanvasCenterAnchor());
+        });
+        document.querySelector('#orb-intensity-ctrl input[type=range]')?.addEventListener('input', function () {
+            orbOpts.intensity = parseFloat(this.value);
+            LiquidGlass.setOrbOptions(orbOpts);
+            if (orbEnabled) LiquidGlass.setOrbEnabled(true, getCanvasCenterAnchor());
+        });
+        document.querySelector('#orb-size-ctrl input[type=range]')?.addEventListener('input', function () {
+            orbOpts.size = parseInt(this.value, 10);
+            LiquidGlass.setOrbOptions(orbOpts);
+            if (orbEnabled) LiquidGlass.setOrbEnabled(true, getCanvasCenterAnchor());
         });
 
-        document.getElementById('toggle-shatter').addEventListener('click', function () {
-            this.classList.toggle('on');
-            shatterEnabled = this.classList.contains('on');
-            log(`shatter effect → ${shatterEnabled ? 'ON' : 'OFF'}`, 'commit');
-        });
-
-        // Ripple controls (not CSS vars)
         const rippleSizeCtrl = document.getElementById('ripple-size-ctrl');
         rippleSizeCtrl.querySelector('input[type=range]').addEventListener('input', function () {
             rippleOpts.sizeMultiplier = parseFloat(this.value);
@@ -4276,12 +5231,13 @@
             rippleOpts.color = this.value;
         });
 
-        // Orb toggle
-        document.getElementById('toggle-orb').addEventListener('click', function () {
-            this.classList.toggle('on');
-            orbEnabled = this.classList.contains('on');
-            initSurfaces();
-            log(`orb → ${orbEnabled ? 'ON' : 'OFF'}`, 'commit');
+        document.querySelector('#glow-pulse-intensity-ctrl input[type=range]')?.addEventListener('input', function () {
+            glowPulseOpts.intensity = parseFloat(this.value);
+            if (glowPulseEnabled) debounce('glowPulse', () => syncGlowPulse(true), 80);
+        });
+        document.querySelector('#glow-pulse-period-ctrl input[type=range]')?.addEventListener('input', function () {
+            glowPulseOpts.period = parseFloat(this.value);
+            if (glowPulseEnabled) debounce('glowPulse', () => syncGlowPulse(true), 80);
         });
 
         // Reset optics
@@ -4291,7 +5247,7 @@
 
         // Reset backdrop
         document.getElementById('reset-backdrop')?.addEventListener('click', () => {
-            ['--lg-blur', '--lg-saturation', '--lg-brightness'].forEach(cssVar => {
+            ['--lg-blur', '--lg-saturation', '--lg-brightness', '--lg-grain'].forEach(cssVar => {
                 const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
                 if (!ctrl) return;
                 const def = ctrl.dataset.default;
@@ -4299,6 +5255,9 @@
                 setVar(cssVar, def);
                 syncCtrlUI(ctrl, parseFloat(def), true);
             });
+            setFeatureEnabled('blur', false, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('colorGrade', true, { autoBumpZero: false, refresh: false });
+            setFeatureEnabled('grain', false, { autoBumpZero: false, refresh: false });
             presetSelect.value = 'custom';
             updateActiveChipHighlight();
             LiquidGlass.refreshLive();
@@ -4688,7 +5647,9 @@
 
         function buildCode() {
             if (activeTab === 'surface') {
-                const domeVal = document.documentElement.style.getPropertyValue('--lg-dome-curvature').trim();
+                const domeVal = geometryLensEnabled
+                    ? document.documentElement.style.getPropertyValue('--lg-dome-curvature').trim()
+                    : '';
                 const clickSnippet = (rippleEnabled || shatterEnabled)
                     ? `\ndocument.querySelectorAll('.my-glass-card').forEach(el => {\n  el.addEventListener('click', e => {${
                         rippleEnabled
@@ -4700,11 +5661,15 @@
                             : ''
                     }\n  });\n});`
                     : '';
+                const glowPulseSnippet = glowPulseEnabled
+                    ? `\n\ndocument.querySelectorAll('.my-glass-card, .my-glass-card--circle, .my-glass-card--square').forEach((el) => {\n  LiquidGlass.addGlowPulse(el, { period: ${glowPulseOpts.period}, radius: 180, intensity: ${glowPulseOpts.intensity} });\n});`
+                    : '';
                 return `const shared = {
   backdrop: {
     blur:       ${getVar('--lg-blur')},
     saturation: ${getVar('--lg-saturation')},
     brightness: ${getVar('--lg-brightness')},
+    grain:      ${getVar('--lg-grain') || 0},
   },
   refractiveIndex: ${getVar('--lg-refractive-index')},
   glassThickness:  ${getVar('--lg-glass-thickness')},
@@ -4715,12 +5680,17 @@
   maxTilt:         ${tiltEnabled ? getVar('--lg-max-tilt') : 0},
   aberration:      ${getVar('--lg-aberration')},
   magneticPull:    ${tiltEnabled ? getVar('--lg-magnetic-pull') : 0},
+  elasticity:      ${elasticityEnabled ? (getVar('--lg-elasticity') || 1) : 0},
+  hoverGlow:       ${hoverGlowEnabled ? (getVar('--lg-hover-glow') || 1) : 0},
   enableOrb:       ${orbEnabled},
+  orbColor:        '${orbOpts.color}',
+  orbSize:         ${orbOpts.size},
+  orbIntensity:    ${orbOpts.intensity},
 };
 
 LiquidGlass.initPill('.my-glass-card', shared);
 LiquidGlass.initCircle('.my-glass-card--circle', shared);
-LiquidGlass.initCard('.my-glass-card--square', shared);${clickSnippet}`;
+LiquidGlass.initCard('.my-glass-card--square', shared);${clickSnippet}${glowPulseSnippet}`;
             }
             if (activeTab === 'slider') {
                 const pos = sliderOpts.labelPosition;
