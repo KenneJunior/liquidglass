@@ -13,6 +13,10 @@ import type {
 } from "../types/Types.ts";
 import { buildGlassFilterAsync } from "./filters.ts";
 import { MathUtils } from "../core/Mathutils.ts";
+import {
+  computeChromaticScales,
+  supportsSvgBackdropFilter,
+} from "../core/OpticsMath.ts";
 import { Spring } from "../core/Spring.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -167,10 +171,7 @@ export class LiquidGlassSlider {
   private static _useBackdrop: boolean | null = null;
   private static get useBackdrop(): boolean {
     if (this._useBackdrop === null) {
-      const t = document.createElement("div");
-      t.style.backdropFilter = "url(#test)";
-      this._useBackdrop =
-        !!(window as any).chrome && t.style.backdropFilter.includes("url");
+      this._useBackdrop = supportsSvgBackdropFilter();
     }
     return this._useBackdrop;
   }
@@ -938,17 +939,14 @@ export class LiquidGlassSlider {
     this._renderPosition(posRatio);
 
     if (this.filter) {
-      const maxSafe = this.filter.maxSafeScale;
-      const softClamp = (raw: number) => maxSafe * Math.tanh(raw / maxSafe);
-      const baseScale = softClamp(
-        this.maxDisp * this.cfg.refractionScale * sr
+      const { scaleR, scaleG, scaleB } = computeChromaticScales(
+        this.maxDisp * this.cfg.refractionScale * sr,
+        this.filter.maxSafeScale,
+        0.06
       );
-      this.filter.mapElR?.setAttribute("scale", (baseScale * 0.94).toFixed(3));
-      this.filter.mapElG?.setAttribute("scale", baseScale.toFixed(3));
-      this.filter.mapElB?.setAttribute(
-        "scale",
-        softClamp(baseScale * 1.06).toFixed(3)
-      );
+      this.filter.mapElR?.setAttribute("scale", scaleR.toFixed(3));
+      this.filter.mapElG?.setAttribute("scale", scaleG.toFixed(3));
+      this.filter.mapElB?.setAttribute("scale", scaleB.toFixed(3));
     }
 
     const settled =

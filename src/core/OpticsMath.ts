@@ -1,0 +1,297 @@
+/**
+ * Pure optical & gel-physics helper functions shared across glass components.
+ */
+
+export interface ChromaticScaleSet {
+  scaleR: number;
+  scaleG: number;
+  scaleB: number;
+}
+
+export interface SquishScale2D {
+  sx: number;
+  sy: number;
+}
+
+/**
+ * Soft-clamp a raw displacement scale and compute monotonically ordered
+ * per-channel R/G/B scales so green never exceeds blue or red.
+ */
+export function computeChromaticScales(
+  rawScale: number,
+  maxSafeScale: number,
+  dispSpread: number
+): ChromaticScaleSet {
+  const safeMax = Math.max(1e-3, maxSafeScale);
+  const safeRaw = Math.max(0, rawScale);
+  const spread = Math.max(0, Math.min(0.45, dispSpread));
+  const softClamp = (raw: number) => safeMax * Math.tanh(raw / safeMax);
+
+  return {
+    scaleR: softClamp(safeRaw * (1 - spread)),
+    scaleG: softClamp(safeRaw),
+    scaleB: softClamp(safeRaw * (1 + spread)),
+  };
+}
+
+export interface SegmentedOpticsBounds {
+  effectiveBezel: number;
+  maxSafeScale: number;
+}
+
+/**
+ * Compute orb-safe optical bounds for text-bearing segmented lenses so edge
+ * refraction bends smoothly without folding center labels into streaks.
+ */
+export function computeSegmentedOpticsBounds(
+  heightPx: number,
+  requestedBezelPx: number
+): SegmentedOpticsBounds {
+  const safeH = Math.max(16, heightPx);
+  const safeBezel = Math.max(4, requestedBezelPx);
+  return {
+    effectiveBezel: Math.max(4, Math.min(safeBezel, Math.round(safeH * 0.27))),
+    maxSafeScale: Math.max(5, Math.min(13.5, safeH * 0.29)),
+  };
+}
+
+/**
+ * Volume-preserving 2D squash-and-stretch scale for a squishy liquid glass orb.
+ * - Pressing down (`pressScale < 1`) flattens vertically and bulges horizontally.
+ * - Horizontal flight (`stretch > 0`) elongates along X and thins along Y.
+ * - Spring overshoot (`pressScale > 1` or `stretch < 0`) yields a gel rebound.
+ */
+export function computeSquishTransform(
+  pressScale: number,
+  stretch: number
+): SquishScale2D {
+  const clampedPress = Math.max(0.7, Math.min(1.2, pressScale));
+  const clampedStretch = Math.max(-0.24, Math.min(0.58, stretch));
+  const pressDelta = 1 - clampedPress;
+
+  const sx = (1 + pressDelta * 0.85) * (1 + clampedStretch);
+  const sy = clampedPress / Math.max(0.66, 1 + clampedStretch * 0.68);
+
+  return { sx, sy };
+}
+
+/**
+ * Subtle inertial jelly skew angle (in degrees) from horizontal travel velocity
+ * and pointer drag pull.
+ */
+export function computeGelVelocitySkew(
+  velocityPxPerSec: number,
+  dragPullPx: number
+): number {
+  const rawSkew = -velocityPxPerSec / 220 + dragPullPx * 0.22;
+  return Math.max(-5.5, Math.min(5.5, rawSkew));
+}
+
+export interface CardHoverGlowResult {
+  boxShadow: string;
+  specularAlpha: number;
+  innerOpacityBoost: number;
+  clampedGlow: number;
+}
+
+/**
+ * Compute multi-layered luminous glass hover glow (outer halo, specular rim
+ * ring, and SVG rim boost) from an underdamped hover spring value.
+ * Supports mild spring overshoot (`hoverGlow` up to 1.25) and a customizable
+ * `glowIntensity` multiplier (0 = disabled, 1 = standard, up to 2.5 = intense).
+ */
+export function computeCardHoverGlow(
+  hoverGlow: number,
+  shadowY: number,
+  shadowBlur: number,
+  shadowAlpha: number,
+  baseSpecularAlpha: number,
+  glowIntensity = 1
+): CardHoverGlowResult {
+  const safeMultiplier = Math.max(
+    0,
+    Math.min(2.5, Number.isFinite(glowIntensity) ? glowIntensity : 1)
+  );
+  const clampedGlow = Math.max(0, Math.min(1.25, hoverGlow));
+  const scaledGlow = clampedGlow * safeMultiplier;
+  const baseShadow = `0 ${shadowY.toFixed(2)}px ${shadowBlur.toFixed(
+    2
+  )}px rgba(0, 0, 0, ${Math.max(0, shadowAlpha).toFixed(3)})`;
+
+  if (scaledGlow <= 0.005) {
+    return {
+      boxShadow: baseShadow,
+      specularAlpha: Math.max(0, baseSpecularAlpha),
+      innerOpacityBoost: 0,
+      clampedGlow: 0,
+    };
+  }
+
+  const ringAlpha = Math.min(0.82, scaledGlow * 0.36);
+  const tightAuraBlur = 8 + scaledGlow * 10;
+  const tightAuraAlpha = Math.min(0.75, scaledGlow * 0.3);
+  const haloBlur = 18 + scaledGlow * 30;
+  const haloAlpha = Math.min(0.88, scaledGlow * 0.44);
+  const innerRimBlur = 3 + scaledGlow * 10;
+  const innerRimAlpha = Math.min(0.95, 0.16 + scaledGlow * 0.44);
+
+  const boxShadow = [
+    baseShadow,
+    `0 0 0 ${(0.75 + Math.min(2.5, scaledGlow * 0.85)).toFixed(
+      2
+    )}px rgba(255, 255, 255, ${ringAlpha.toFixed(3)})`,
+    `0 0 ${tightAuraBlur.toFixed(
+      1
+    )}px rgba(224, 232, 255, ${tightAuraAlpha.toFixed(3)})`,
+    `0 0 ${haloBlur.toFixed(1)}px rgba(165, 180, 252, ${haloAlpha.toFixed(3)})`,
+    `inset 0 1px ${innerRimBlur.toFixed(
+      1
+    )}px rgba(255, 255, 255, ${innerRimAlpha.toFixed(3)})`,
+  ].join(", ");
+
+  const specCap = safeMultiplier > 1 ? Math.min(1.75, 1.35 + (safeMultiplier - 1) * 0.3) : 1.35;
+  return {
+    boxShadow,
+    specularAlpha: Math.min(
+      specCap,
+      Math.max(0, baseSpecularAlpha * (1 + scaledGlow * 0.45))
+    ),
+    innerOpacityBoost: Math.min(0.55, scaledGlow * 0.24),
+    clampedGlow: Math.min(2.5, scaledGlow),
+  };
+}
+
+export interface FrostedGrainParams {
+  enabled: boolean;
+  grainAlpha: number;
+  baseFrequency: number;
+  numOctaves: number;
+  matrixValues: string;
+}
+
+/**
+ * Compute SVG feTurbulence + feColorMatrix parameters for sandblasted/etched glass grain.
+ * Produces zero overhead when grain <= 0.001 and scales tactile frost presence with blur.
+ */
+export function computeFrostedGrainFilterParams(
+  grain: number,
+  blur: number
+): FrostedGrainParams {
+  const clampedGrain = Math.max(0, Math.min(1, Number.isFinite(grain) ? grain : 0));
+  const safeBlur = Math.max(0, Number.isFinite(blur) ? blur : 0);
+
+  if (clampedGrain <= 0.001) {
+    return {
+      enabled: false,
+      grainAlpha: 0,
+      baseFrequency: 0.78,
+      numOctaves: 2,
+      matrixValues:
+        "0.4934 0.9686 0.1881 0 -0.2750 " +
+        "0.4934 0.9686 0.1881 0 -0.2750 " +
+        "0.4934 0.9686 0.1881 0 -0.2750 " +
+        "0 0 0 0 0",
+    };
+  }
+
+  const blurPresence = 0.82 + 0.18 * Math.min(1, safeBlur / 12);
+  const grainAlpha = Math.min(0.42, (0.04 + clampedGrain * 0.34) * blurPresence);
+  const baseFrequency = Number((0.72 + clampedGrain * 0.12).toFixed(3));
+  const numOctaves = clampedGrain >= 0.35 ? 3 : 2;
+
+  const contrast = 1.65;
+  const wR = (0.299 * contrast).toFixed(4);
+  const wG = (0.587 * contrast).toFixed(4);
+  const wB = (0.114 * contrast).toFixed(4);
+  const bias = (0.5 * (1 - contrast) + 0.05).toFixed(4);
+  const rgbRow = `${wR} ${wG} ${wB} 0 ${bias}`;
+  const matrixValues = `${rgbRow} ${rgbRow} ${rgbRow} 0 0 0 0 ${grainAlpha.toFixed(
+    4
+  )}`;
+
+  return {
+    enabled: true,
+    grainAlpha,
+    baseFrequency,
+    numOctaves,
+    matrixValues,
+  };
+}
+
+export interface FluidElasticInput {
+  baseScale: number;
+  pressDepth: number;
+  stretchX: number;
+  stretchY: number;
+  elasticity?: number;
+}
+
+export interface FluidElasticDeform {
+  pressSx: number;
+  pressSy: number;
+  dragMajor: number;
+  dragMinor: number;
+  angleDeg: number;
+}
+
+/**
+ * Compute droplet-like volume-preserving press squish and directional drag stretch.
+ * - Pressing down (`pressDepth > 0`) flattens vertically and bulges laterally.
+ * - Rebound (`pressDepth < 0`) briefly elongates vertically before settling.
+ * - Dragging / magnetic pull `(stretchX, stretchY)` stretches along the vector
+ *   angle while thinning orthogonally.
+ * - `elasticity` scales deform strength (0 = disabled, 1 = standard, up to 2.5 = extreme).
+ */
+export function computeFluidElasticDeform(
+  input: FluidElasticInput
+): FluidElasticDeform {
+  const safeBase = Math.max(0.75, Math.min(1.25, input.baseScale));
+  const elasticity = Math.max(
+    0,
+    Math.min(2.5, Number.isFinite(input.elasticity) ? (input.elasticity as number) : 1)
+  );
+  if (elasticity <= 0.005) {
+    return {
+      pressSx: 1,
+      pressSy: 1,
+      dragMajor: safeBase,
+      dragMinor: safeBase,
+      angleDeg: 0,
+    };
+  }
+
+  const clampedPress = Math.max(-0.35, Math.min(1.35, input.pressDepth));
+  const pressSx = 1 + clampedPress * 0.048 * elasticity;
+  const pressSy = Math.max(0.74, 1 - clampedPress * 0.056 * elasticity);
+
+  const dragMag = Math.hypot(input.stretchX, input.stretchY);
+  const dragElongation = Math.tanh(dragMag * 0.9) * 0.085 * elasticity;
+  const dragMajor = safeBase * (1 + dragElongation);
+  const dragMinor = safeBase / Math.sqrt(1 + dragElongation);
+  const angleDeg =
+    dragMag > 1e-4 ? (Math.atan2(input.stretchY, input.stretchX) * 180) / Math.PI : 0;
+
+  return {
+    pressSx,
+    pressSy,
+    dragMajor,
+    dragMinor,
+    angleDeg,
+  };
+}
+
+/**
+ * Detect Chromium-based engines that support SVG `backdrop-filter: url(#...)`.
+ */
+export function supportsSvgBackdropFilter(): boolean {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    return false;
+  }
+  const t = document.createElement("div");
+  t.style.backdropFilter = "url(#test)";
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  const isChromium =
+    !!(window as unknown as { chrome?: unknown }).chrome ||
+    /Chrome|Chromium|Edg\//i.test(ua);
+  return isChromium && t.style.backdropFilter.includes("url");
+}
