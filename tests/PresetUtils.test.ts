@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildAmbientOrbBackground,
   collectPresetCategoryCounts,
   collectPresetTagCounts,
   computeIntensityProfile,
@@ -96,31 +95,13 @@ test("computeIntensityProfile scales cleanly from subtle normal glass to extreme
   assert.equal(normal.vars["--lg-aberration"], "0");
   assert.equal(normal.vars["--lg-grain"], "0");
   assert.equal(normal.featureFlags.glowPulse, false);
-  assert.equal(normal.featureFlags.orb, false);
 
   assert.ok(Number(max.vars["--lg-refractive-index"]) > 2.8);
   assert.ok(Number(max.vars["--lg-refraction-scale"]) > 4.0);
   assert.ok(Number(max.vars["--lg-aberration"]) >= 2.9);
   assert.ok(Number(max.vars["--lg-elasticity"]) >= 2.2);
   assert.ok(Number(max.vars["--lg-hover-glow"]) >= 2.2);
-  assert.ok(max.orbIntensity > normal.orbIntensity);
   assert.equal(max.featureFlags.aberration, true);
   assert.equal(max.featureFlags.grain, true);
   assert.equal(max.featureFlags.glowPulse, true);
-  assert.equal(max.featureFlags.orb, true);
-});
-
-test("buildAmbientOrbBackground parses hex and rgba colors and scales luminance by intensity", () => {
-  const hexGrad = buildAmbientOrbBackground("#ff6600", 1);
-  assert.match(hexGrad, /^radial-gradient\(circle closest-side,/);
-  assert.ok(hexGrad.includes("255, 102, 0"));
-  assert.ok(hexGrad.includes("0.68"));
-  assert.ok(hexGrad.endsWith("transparent 100%)"));
-
-  const rgbaGrad = buildAmbientOrbBackground("rgba(120, 130, 255, 0.13)", 2.0);
-  assert.ok(rgbaGrad.includes("120, 130, 255"));
-  assert.ok(rgbaGrad.includes("0.96"));
-
-  const dimGrad = buildAmbientOrbBackground("#7c8cff", 0.25);
-  assert.ok(dimGrad.includes("0.17"));
 });
