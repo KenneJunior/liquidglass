@@ -13,6 +13,10 @@ import type {
 } from "../types/Types.ts";
 import { MathUtils } from "../core/Mathutils.ts";
 import { sharedOpticalWorker } from "../core/OpticalWorker.ts";
+import {
+  computeChromaticScales,
+  computeFrostedGrainFilterParams,
+} from "../core/OpticsMath.ts";
 
 interface BakedOpticalMaps {
   dispURL: string;
@@ -192,6 +196,11 @@ export class GlassFilterBuilder {
     const mapIdG = `${id}-map-g`;
     const mapIdB = `${id}-map-b`;
     const isChromatic = opts.aberration > 0.001;
+    const grainParams = computeFrostedGrainFilterParams(
+      opts.backdrop.grain ?? 0,
+      opts.backdrop.blur ?? 0
+    );
+    const isFrosted = grainParams.enabled;
 
     const svg = this.createSVGElement(
       id,
@@ -204,7 +213,8 @@ export class GlassFilterBuilder {
       specURL,
       maxDisp,
       opts,
-      isChromatic
+      isChromatic,
+      isFrosted
     );
     document.body.appendChild(svg);
 
@@ -214,6 +224,8 @@ export class GlassFilterBuilder {
     const specImgEl = svg.querySelector<SVGFEImageElement>(`#${id}-spec-img`);
     const specDirEl = svg.querySelector<SVGFEColorMatrixElement>(`#${id}-spec-dir`);
     const specAlphaEl = svg.querySelector<SVGFEFuncAElement>(`#${id}-spec-alpha`);
+    const grainTurbEl = svg.querySelector<SVGFETurbulenceElement>(`#${id}-grain-turb`);
+    const grainMatrixEl = svg.querySelector<SVGFEColorMatrixElement>(`#${id}-grain-matrix`);
 
     const result: FilterCacheResult = {
       id,
@@ -225,6 +237,7 @@ export class GlassFilterBuilder {
       offsetR: svg.querySelector(`#${id}-offset-r`),
       offsetB: svg.querySelector(`#${id}-offset-b`),
       isChromatic,
+      isFrosted,
       svg,
       syncBounds: (nextW: number, nextH: number) => {
         const w = Math.max(1, Math.round(nextW));
@@ -246,6 +259,13 @@ export class GlassFilterBuilder {
       },
       setSpecularAlpha: (alpha: number) => {
         specAlphaEl?.setAttribute("slope", String(alpha));
+      },
+      setFrostedGrain: (grain: number, blur: number) => {
+        if (!grainTurbEl || !grainMatrixEl) return;
+        const next = computeFrostedGrainFilterParams(grain, blur);
+        grainTurbEl.setAttribute("baseFrequency", String(next.baseFrequency));
+        grainTurbEl.setAttribute("numOctaves", String(next.numOctaves));
+        grainMatrixEl.setAttribute("values", next.matrixValues);
       },
     };
 
@@ -431,7 +451,8 @@ export class GlassFilterBuilder {
     specURL: string,
     maxDisp: number,
     opts: ResolvedSurfaceFilterOptions,
-    isChromatic: boolean
+    isChromatic: boolean,
+    isFrosted: boolean
   ): SVGSVGElement {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("aria-hidden", "true");
@@ -439,22 +460,32 @@ export class GlassFilterBuilder {
       "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;";
 
     const maxSafeScale = Math.max(8, Math.min(W, H) * 0.88);
-    const softClamp = (raw: number) =>
-      maxSafeScale * Math.tanh(raw / maxSafeScale);
-
-    const baseScale = softClamp(maxDisp * opts.refractionScale);
     const dispSpread = Math.min(0.24, opts.aberration * 0.12);
-    const scaleR = baseScale * (1 - dispSpread);
-    const scaleG = baseScale;
-    const scaleB = softClamp(baseScale * (1 + dispSpread));
+    const { scaleR, scaleG, scaleB } = computeChromaticScales(
+      maxDisp * opts.refractionScale,
+      maxSafeScale,
+      dispSpread
+    );
     const defaultSpecMatrix = buildSpecularDirMatrix(0, -1);
+
+    const grainParams = computeFrostedGrainFilterParams(
+      opts.backdrop.grain ?? 0,
+      opts.backdrop.blur ?? 0
+    );
+    const grainStage = isFrosted
+      ? `
+        <feTurbulence id="${id}-grain-turb" type="fractalNoise" baseFrequency="${grainParams.baseFrequency}" numOctaves="${grainParams.numOctaves}" seed="7" stitchTiles="stitch" result="grain_raw"/>
+        <feColorMatrix id="${id}-grain-matrix" in="grain_raw" type="matrix" values="${grainParams.matrixValues}" result="grain_mono"/>
+        <feBlend in="grain_mono" in2="brightened" mode="overlay" result="frosted_backdrop"/>`
+      : "";
+    const backdropInput = isFrosted ? "frosted_backdrop" : "brightened";
 
     const displacementStage = isChromatic
       ? `
         <feFlood id="${id}-neutral" flood-color="rgb(128,128,128)" flood-opacity="1" x="0" y="0" width="${W}" height="${H}" result="neutral_disp"/>
-        <feColorMatrix in="brightened" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="red_channel"/>
-        <feColorMatrix in="brightened" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="green_channel"/>
-        <feColorMatrix in="brightened" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="blue_channel"/>
+        <feColorMatrix in="${backdropInput}" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="red_channel"/>
+        <feColorMatrix in="${backdropInput}" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="green_channel"/>
+        <feColorMatrix in="${backdropInput}" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="blue_channel"/>
 
         <feOffset id="${id}-offset-r" in="disp_map" dx="0" dy="0" result="disp_map_r_raw"/>
         <feOffset id="${id}-offset-b" in="disp_map" dx="0" dy="0" result="disp_map_b_raw"/>
@@ -468,7 +499,7 @@ export class GlassFilterBuilder {
         <feComposite in="red_disp" in2="green_disp" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="rg_combine"/>
         <feComposite in="blue_disp" in2="rg_combine" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="displaced"/>`
       : `
-        <feDisplacementMap id="${mapIdG}" in="brightened" in2="disp_map" scale="${scaleG}" xChannelSelector="R" yChannelSelector="G" result="displaced"/>`;
+        <feDisplacementMap id="${mapIdG}" in="${backdropInput}" in2="disp_map" scale="${scaleG}" xChannelSelector="R" yChannelSelector="G" result="displaced"/>`;
 
     svg.innerHTML = `
     <defs>
@@ -485,6 +516,7 @@ export class GlassFilterBuilder {
             <feFuncG type="linear" slope="${opts.backdrop.brightness}"/>
             <feFuncB type="linear" slope="${opts.backdrop.brightness}"/>
         </feComponentTransfer>
+        ${grainStage}
 
         <feImage id="${id}-disp-img" href="${dispURL}" x="0" y="0" width="${W}" height="${H}" result="disp_map" preserveAspectRatio="none"/>
         ${displacementStage}

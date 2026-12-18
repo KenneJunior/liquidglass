@@ -44,6 +44,9 @@ export interface LiquidGlassOptions {
     /** Brightness multiplier (1 = normal, <1 = darker, >1 = brighter). Default: 1.0 */
     brightness?: number;
 
+    /** Etched / sandblasted micro-noise grain intensity (0-1). Default: 0 */
+    grain?: number;
+
     /** Respect system prefers-reduced-motion setting. Default: false */
     reducedMotion?: boolean;
   };
@@ -65,8 +68,14 @@ export interface LiquidGlassOptions {
   /** Enable the ambient orb effects following the pointer. Default: true */
   enableOrb?: boolean;
 
-  /** Color of the orb as an rgba() string. Default: 'rgba(120,130,255,.13)' */
+  /** Color of the orb as a CSS hex, rgb(), or rgba() string. Default: '#7c8cff' */
   orbColor?: string;
+
+  /** Diameter of the ambient orb in pixels. Default: 420 */
+  orbSize?: number;
+
+  /** Luminance multiplier for the ambient orb (0.1–2.5). Default: 1 */
+  orbIntensity?: number;
 
   /** Enable mobile device orientation (gyroscope) support. Default: true */
   enableMobileSupport?: boolean;
@@ -75,6 +84,10 @@ export interface LiquidGlassOptions {
   aberration?: number;
   /** Maximum distance in pixels the element will move towards the cursor. Default: 15 */
   magneticPull?: number;
+  /** Fluid press squish & drag stretch intensity multiplier (0 = off, 1 = standard, 2.5 = extreme). Default: 1 */
+  elasticity?: number;
+  /** Hover glow halo & rim boost intensity multiplier (0 = off, 1 = standard, 2.5 = extreme). Default: 1 */
+  hoverGlow?: number;
 }
 
 /** Configuration options tailored for LiquidGlassCircle */
@@ -109,15 +122,21 @@ export type ResolvedSurfaceFilterOptions = Required<
     LiquidGlassOptions,
     | "enableOrb"
     | "orbColor"
+    | "orbSize"
+    | "orbIntensity"
     | "enableMobileSupport"
     | "shape"
     | "domeCurvature"
     | "cornerSmoothing"
+    | "elasticity"
+    | "hoverGlow"
   >
 > & {
   shape?: GlassShape;
   domeCurvature?: number;
   cornerSmoothing?: number;
+  elasticity?: number;
+  hoverGlow?: number;
 };
 
 /**
@@ -145,6 +164,9 @@ export interface FilterCacheResult {
   /** Whether the SVG filter uses the 3-channel RGB chromatic split topology */
   isChromatic: boolean;
 
+  /** Whether the SVG filter includes the feTurbulence frosted micro-grain stage */
+  isFrosted: boolean;
+
   /** Reference to the SVG element containing the filter definition */
   svg: SVGSVGElement;
 
@@ -156,6 +178,9 @@ export interface FilterCacheResult {
 
   /** Update the specular rim opacity slope */
   setSpecularAlpha: (alpha: number) => void;
+
+  /** Update the frosted micro-grain opacity and frequency in place */
+  setFrostedGrain: (grain: number, blur: number) => void;
 }
 
 

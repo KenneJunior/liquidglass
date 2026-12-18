@@ -39,6 +39,7 @@ import { LiquidGlassKnob } from "../components/knob.ts";
 import { sharedFilterBuilder } from "../components/filters.ts";
 import { ShatterEngine } from "../effects/ShaterEngine.ts";
 import { MathUtils } from "../core/Mathutils.ts";
+import { buildAmbientOrbBackground } from "../core/PresetUtils.ts";
 import { Spring } from "../core/Spring.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -152,7 +153,12 @@ export interface GlowPulseInstance {
  */
 export class LiquidGlass {
   static instances = new Map<HTMLElement, LiquidGlassSurface>();
+  static _glowPulses = new WeakMap<HTMLElement, GlowPulseInstance>();
   static orb: HTMLElement | null = null;
+  static _orbEnabled = true;
+  static _orbColor = "#7c8cff";
+  static _orbSize = 480;
+  static _orbIntensity = 1;
 
   static isTracking = false;
   static isMobileTracking = false;
@@ -175,25 +181,97 @@ export class LiquidGlass {
         /* slightly overscale so the ripple feels bigger */
         to { transform: scale(1.2); opacity: 0; }
       }
+      @property --lg-spot-a {
+        syntax: '<number>';
+        inherits: false;
+        initial-value: 0.28;
+      }
+      @property --lg-spot-mid-a {
+        syntax: '<number>';
+        inherits: false;
+        initial-value: 0.08;
+      }
+      @property --lg-rim-a {
+        syntax: '<number>';
+        inherits: false;
+        initial-value: 0.20;
+      }
+      @property --lg-rim-b {
+        syntax: '<number>';
+        inherits: false;
+        initial-value: 0.09;
+      }
+      :root {
+        --lg-ease-spring: cubic-bezier(0.22, 1.32, 0.36, 1);
+      }
+      @supports (transition-timing-function: linear(0, 1)) {
+        :root {
+          --lg-ease-spring: linear(
+            0, 0.009, 0.035 2.1%, 0.141 4.4%, 0.723 12.9%, 0.938 16.7%,
+            1.017 19%, 1.077 21.8%, 1.096 24.4%, 1.088 27%, 1.031 33.4%,
+            0.999 38.6%, 0.985 44%, 0.988 51%, 1.001 64%, 1
+          );
+        }
+      }
       :where([data-lg-surface]) {
         transition:
-          width 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          height 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          min-width 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          min-height 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          max-width 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          max-height 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          padding 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          margin 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          border-radius 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          inset 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          border-color 0.28s ease,
-          background-color 0.28s ease;
+          width 0.56s var(--lg-ease-spring),
+          height 0.56s var(--lg-ease-spring),
+          min-width 0.56s var(--lg-ease-spring),
+          min-height 0.56s var(--lg-ease-spring),
+          max-width 0.56s var(--lg-ease-spring),
+          max-height 0.56s var(--lg-ease-spring),
+          padding 0.56s var(--lg-ease-spring),
+          margin 0.56s var(--lg-ease-spring),
+          border-radius 0.56s var(--lg-ease-spring),
+          inset 0.56s var(--lg-ease-spring),
+          border-color 0.44s var(--lg-ease-spring),
+          background-color 0.44s var(--lg-ease-spring),
+          filter 0.52s var(--lg-ease-spring);
+      }
+      :where([data-lg-surface]:not([data-lg-hover-glow="off"]):is(:hover, [data-lg-hovered="true"])) {
+        filter: brightness(1.1) saturate(1.14) drop-shadow(0 0 22px rgba(145, 162, 255, 0.44));
+      }
+      :where([data-lg-surface][data-lg-hover-glow="intense"]:is(:hover, [data-lg-hovered="true"])) {
+        filter: brightness(1.18) saturate(1.24) drop-shadow(0 0 38px rgba(145, 162, 255, 0.72));
       }
       :where([data-lg-surface]) > .liquid-glass-inner {
+        box-shadow:
+          inset 0 1px 1.5px rgba(255, 255, 255, 0.48),
+          inset 0 0 0px rgba(165, 180, 252, 0),
+          inset 0 -1px 1px rgba(0, 0, 0, 0.14);
         transition:
-          border-radius 0.38s cubic-bezier(0.16, 1, 0.3, 1),
-          opacity 0.25s ease;
+          border-radius 0.56s var(--lg-ease-spring),
+          opacity 0.42s var(--lg-ease-spring),
+          box-shadow 0.54s var(--lg-ease-spring),
+          filter 0.5s var(--lg-ease-spring),
+          transform 0.54s var(--lg-ease-spring),
+          --lg-spot-a 0.52s var(--lg-ease-spring),
+          --lg-spot-mid-a 0.52s var(--lg-ease-spring),
+          --lg-rim-a 0.52s var(--lg-ease-spring),
+          --lg-rim-b 0.52s var(--lg-ease-spring);
+      }
+      :where([data-lg-surface]:not([data-lg-hover-glow="off"]):is(:hover, [data-lg-hovered="true"])) > .liquid-glass-inner {
+        --lg-spot-a: 0.6;
+        --lg-spot-mid-a: 0.22;
+        --lg-rim-a: 0.44;
+        --lg-rim-b: 0.22;
+        box-shadow:
+          inset 0 1px 3px rgba(255, 255, 255, 0.92),
+          inset 0 0 32px rgba(165, 180, 252, 0.42),
+          inset 0 -1px 2px rgba(255, 255, 255, 0.24);
+        filter: brightness(1.26);
+      }
+      :where([data-lg-surface][data-lg-hover-glow="intense"]:is(:hover, [data-lg-hovered="true"])) > .liquid-glass-inner {
+        --lg-spot-a: 0.85;
+        --lg-spot-mid-a: 0.36;
+        --lg-rim-a: 0.68;
+        --lg-rim-b: 0.34;
+        box-shadow:
+          inset 0 1px 4px rgba(255, 255, 255, 1),
+          inset 0 0 46px rgba(165, 180, 252, 0.64),
+          inset 0 -1px 3px rgba(255, 255, 255, 0.4);
+        filter: brightness(1.42);
       }
       :where([data-lg-surface]):focus-visible {
         outline: 2px solid rgba(255, 255, 255, 0.78);
@@ -302,20 +380,19 @@ export class LiquidGlass {
       }
     });
 
-    if (options.enableOrb === false) {
-      if (this.orb) {
-        this.orb.style.display = "none";
-      }
-    } else {
-      if (!this.orb) {
-        this.createOrb(options.orbColor);
-      } else {
-        this.orb.style.display = "";
-        if (options.orbColor) {
-          this.orb.style.background = `radial-gradient(circle, ${options.orbColor} 0%, transparent 70%)`;
-        }
-      }
+    if (options.enableOrb !== undefined) {
+      this._orbEnabled = options.enableOrb;
     }
+    if (options.orbColor !== undefined) {
+      this._orbColor = options.orbColor;
+    }
+    if (options.orbSize !== undefined && Number.isFinite(options.orbSize)) {
+      this._orbSize = MathUtils.clamp(options.orbSize, 120, 900);
+    }
+    if (options.orbIntensity !== undefined && Number.isFinite(options.orbIntensity)) {
+      this._orbIntensity = MathUtils.clamp(options.orbIntensity, 0.1, 2.5);
+    }
+    this.syncOrbAppearance();
 
     // Set up pointer tracking only once globally
     if (!this.isTracking) {
@@ -375,25 +452,102 @@ export class LiquidGlass {
   }
 
   /**
-   * Create the ambient orb element
-   * Follows the mouse cursor with a soft blur
-   * @param color RGBA color string. Default: 'rgba(120,130,255,.13)'
+   * Synchronize the ambient orb DOM node with current enable/style state.
    */
-  static createOrb(color = "rgba(120,130,255,.13)") {
+  private static syncOrbAppearance(): void {
+    if (!this._orbEnabled) {
+      if (this.orb) {
+        this.orb.style.opacity = "0";
+        this.orb.style.display = "none";
+      }
+      return;
+    }
+    if (!this.orb) {
+      this.createOrb(this._orbColor);
+    } else {
+      this.orb.style.display = "";
+      this.orb.style.width = `${this._orbSize}px`;
+      this.orb.style.height = `${this._orbSize}px`;
+      this.orb.style.background = buildAmbientOrbBackground(
+        this._orbColor,
+        this._orbIntensity
+      );
+    }
+  }
+
+  /**
+   * Toggle the cursor-following ambient orb on or off without rebuilding surfaces.
+   * When enabled while the pointer hasn't entered the canvas yet, an optional
+   * fallback viewport anchor immediately illuminates the orb behind glass surfaces.
+   */
+  static setOrbEnabled(
+    enabled: boolean,
+    fallbackAnchor?: { x: number; y: number }
+  ): void {
+    this._orbEnabled = enabled;
+    this.syncOrbAppearance();
+    if (enabled && this.orb) {
+      if (fallbackAnchor) {
+        this.orb.style.left = `${fallbackAnchor.x}px`;
+        this.orb.style.top = `${fallbackAnchor.y}px`;
+        this.orb.style.opacity = "1";
+      } else if (this._lx >= 0 && this._ly >= 0) {
+        this.orb.style.left = `${this._lx}px`;
+        this.orb.style.top = `${this._ly}px`;
+        this.orb.style.opacity = "1";
+      }
+    }
+  }
+
+  /**
+   * Update ambient orb color, diameter, or brightness multiplier in place.
+   */
+  static setOrbOptions(options: {
+    color?: string;
+    size?: number;
+    intensity?: number;
+  }): void {
+    if (options.color !== undefined) this._orbColor = options.color;
+    if (options.size !== undefined && Number.isFinite(options.size)) {
+      this._orbSize = MathUtils.clamp(options.size, 120, 900);
+    }
+    if (options.intensity !== undefined && Number.isFinite(options.intensity)) {
+      this._orbIntensity = MathUtils.clamp(options.intensity, 0.1, 2.5);
+    }
+    if (this.orb) {
+      this.orb.style.width = `${this._orbSize}px`;
+      this.orb.style.height = `${this._orbSize}px`;
+      this.orb.style.background = buildAmbientOrbBackground(
+        this._orbColor,
+        this._orbIntensity
+      );
+    }
+  }
+
+  /**
+   * Create the ambient orb element
+   * Follows the mouse cursor with a luminous refractive glow behind glass surfaces
+   * @param color CSS color string. Default: '#7c8cff'
+   */
+  static createOrb(color = this._orbColor) {
+    this._orbColor = color;
     const o = document.createElement("div");
     o.setAttribute("aria-hidden", "true");
+    o.setAttribute("data-lg-ambient-orb", "true");
     Object.assign(o.style, {
       position: "fixed",
-      width: "360px",
-      height: "360px",
+      width: `${this._orbSize}px`,
+      height: `${this._orbSize}px`,
       borderRadius: "50%",
-      background: `radial-gradient(circle, ${color} 0%, transparent 70%)`,
+      background: buildAmbientOrbBackground(this._orbColor, this._orbIntensity),
+      mixBlendMode: "screen",
       pointerEvents: "none",
       zIndex: "0",
       transform: "translate(-50%,-50%)",
-      transition: "opacity .4s ease",
+      transition: "opacity .35s ease, width .25s ease, height .25s ease",
       opacity: "0",
-      willChange: "left,top",
+      display: this._orbEnabled ? "" : "none",
+      willChange: "left,top,opacity",
     });
     document.body.appendChild(o);
     this.orb = o;
@@ -442,7 +596,7 @@ export class LiquidGlass {
       this._lx = e.clientX;
       this._ly = e.clientY;
 
-      if (this.orb && e.pointerType !== "touch") {
+      if (this.orb && this._orbEnabled && e.pointerType !== "touch") {
         this.orb.style.left = this._lx + "px";
         this.orb.style.top = this._ly + "px";
         this.orb.style.opacity = "1";
@@ -917,5 +1071,156 @@ export class LiquidGlass {
     if (!el) return;
 
     return ShatterEngine.shatter(el, event, options);
+  }
+
+  /**
+   * Animates a slow, breathing specular light sweep around an element's glass bezel.
+   * Integrates cleanly with initialized LiquidGlassSurface instances (yielding to direct
+   * pointer hover and resuming seamlessly on pointer leave) as well as standalone glass nodes.
+   */
+  static addGlowPulse(
+      element: string | HTMLElement,
+      options: GlowPulseOptions = {}
+  ): GlowPulseInstance {
+    const el =
+      typeof element === "string"
+        ? document.querySelector<HTMLElement>(element)
+        : element;
+    if (!el) {
+      return {
+        pause() {},
+        resume() {},
+        destroy() {},
+      };
+    }
+
+    this._glowPulses.get(el)?.destroy();
+
+    const period = Math.max(0.5, options.period ?? 4);
+    const radius = Math.max(0, options.radius ?? 60);
+    const intensity = MathUtils.clamp(options.intensity ?? 0.95, 0.1, 1.35);
+    const color = options.color ?? "rgba(255,255,255,1)";
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    let isPaused = Boolean(options.paused);
+    let isDestroyed = false;
+    let rafId: number | null = null;
+    let elapsedSec = 0;
+    let lastTs = 0;
+
+    const applyAtPhase = (phase: number) => {
+      const angleDeg =
+        radius >= 180
+          ? -90 + phase * 360
+          : 60 + Math.sin(phase * Math.PI * 2) * radius;
+      const rad = (angleDeg * Math.PI) / 180;
+      const lx = Math.cos(rad) * 60;
+      const ly = Math.sin(rad) * 60;
+      const breath = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+      const alpha = MathUtils.clamp(
+        intensity * (0.62 + 0.38 * breath),
+        0.15,
+        1.35
+      );
+      const pulseGlow = 0.18 + 0.36 * breath;
+      const spotX = 50 + Math.cos(rad) * 44;
+      const spotY = 50 + Math.sin(rad) * 44;
+      const rimDeg = angleDeg + 90;
+
+      const surface = this.instances.get(el);
+      if (surface) {
+        surface.setOrbitGlow({
+          lx,
+          ly,
+          alpha,
+          rimDeg,
+          spotX,
+          spotY,
+          pulseGlow,
+        });
+      } else {
+        const inner = el.querySelector<HTMLElement>(".liquid-glass-inner");
+        if (inner) {
+          inner.style.setProperty("--lg-spot-x", `${spotX.toFixed(1)}%`);
+          inner.style.setProperty("--lg-spot-y", `${spotY.toFixed(1)}%`);
+          inner.style.setProperty("--lg-rim-angle", `${rimDeg.toFixed(1)}deg`);
+          inner.style.setProperty("--lg-glow-strength", pulseGlow.toFixed(3));
+          inner.style.opacity = MathUtils.clamp(0.4 + alpha * 0.55, 0.2, 1).toFixed(3);
+        }
+        el.style.boxShadow = `0 8px 20px rgba(0,0,0,0.22), 0 0 22px ${color}`;
+      }
+    };
+
+    const tick = (ts: number) => {
+      if (isDestroyed || isPaused) {
+        rafId = null;
+        return;
+      }
+      if (!el.isConnected) {
+        instance.destroy();
+        return;
+      }
+      if (lastTs > 0) {
+        elapsedSec += Math.min((ts - lastTs) / 1000, 0.05);
+      }
+      lastTs = ts;
+      const phase = (elapsedSec % period) / period;
+      applyAtPhase(phase);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (isDestroyed || isPaused) return;
+      el.setAttribute("data-lg-glow-pulse", "active");
+      if (reducedMotion) {
+        applyAtPhase(0.25);
+        return;
+      }
+      if (rafId === null) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const instance: GlowPulseInstance = {
+      pause: () => {
+        if (isDestroyed || isPaused) return;
+        isPaused = true;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        el.setAttribute("data-lg-glow-pulse", "paused");
+      },
+      resume: () => {
+        if (isDestroyed || !isPaused) return;
+        isPaused = false;
+        startLoop();
+      },
+      destroy: () => {
+        if (isDestroyed) return;
+        isDestroyed = true;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        this.instances.get(el)?.setOrbitGlow(null);
+        el.removeAttribute("data-lg-glow-pulse");
+        if (this._glowPulses.get(el) === instance) {
+          this._glowPulses.delete(el);
+        }
+      },
+    };
+
+    this._glowPulses.set(el, instance);
+    if (!isPaused) {
+      startLoop();
+    } else {
+      el.setAttribute("data-lg-glow-pulse", "paused");
+    }
+
+    return instance;
   }
 }

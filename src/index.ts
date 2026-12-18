@@ -54,6 +54,27 @@ export {
 } from "./components/filters.ts";
 export { MathUtils } from "./core/Mathutils.ts";
 export { Spring } from "./core/Spring.ts";
+export {
+  DEFAULT_PRESET_CATEGORY,
+  normalizePresetCategory,
+  parsePresetTags,
+  collectPresetCategoryCounts,
+  collectPresetTagCounts,
+  filterCustomPresetEntries,
+  computeIntensityProfile,
+  buildAmbientOrbBackground,
+} from "./core/PresetUtils.ts";
+
+export type {
+  CustomPresetRecord,
+  PresetFilterOptions,
+  OpticalIntensitySnapshot,
+} from "./core/PresetUtils.ts";
+
+export type {
+  GlowPulseOptions,
+  GlowPulseInstance,
+} from "./api/api.ts";
 
 export type {
   GlassShape,
