@@ -173,7 +173,6 @@ export function computeIntensityProfile(percent: number): OpticalIntensitySnapsh
     "--lg-magnetic-pull": lerpNum(3, 16, warpT, 1),
     "--lg-elasticity": lerpNum(0.65, 2.4, warpT, 2),
     "--lg-hover-glow": lerpNum(0.55, 2.4, warpT, 2),
-    "--lg-caustics": lerpNum(0.35, 1.85, warpT, 2),
   };
 
   return {

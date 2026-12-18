@@ -18,11 +18,6 @@ import type {
 import { buildGlassFilterAsync } from "./filters.ts";
 import { MathUtils } from "../core/Mathutils.ts";
 import {
-  computeCausticProjection,
-  DEFAULT_LIGHT_SOURCE,
-  type LightSourceState,
-} from "../core/CausticsUtils.ts";
-import {
   computeCardHoverGlow,
   computeChromaticScales,
   computeFluidElasticDeform,
@@ -92,8 +87,6 @@ export class LiquidGlassSurface {
     spotY: number;
     pulseGlow: number;
   } | null = null;
-  private _globalLight: LightSourceState | null = null;
-  private _causticEl: HTMLDivElement | null = null;
 
   private readonly _onPointerDownBound: (e: PointerEvent) => void;
   private readonly _onPointerUpBound: () => void;
@@ -361,12 +354,6 @@ export class LiquidGlassSurface {
         "--lg-hover-glow",
         this.jsOptions.hoverGlow ?? 1
       ),
-      causticIntensity: MathUtils.getCssVar(
-        this.el,
-        "--lg-caustics",
-        this.jsOptions.causticIntensity ?? 0.85
-      ),
-      lightSource: this.jsOptions.lightSource,
       backdrop: {
         blur: MathUtils.getCssVar(
           this.el,
@@ -563,162 +550,6 @@ export class LiquidGlassSurface {
       this._filter.setSpecularAlpha(glow.specularAlpha);
     }
     this._applyFilterScales(this.sp.refrScale.getValue());
-    this._updateCausticsVisuals(
-      this.sp ? this.sp.tiltX.getValue() : 0,
-      this.sp ? this.sp.tiltY.getValue() : 0,
-      this.sp ? this.sp.transX.getValue() : 0,
-      this.sp ? this.sp.transY.getValue() : 0
-    );
-  }
-
-  /**
-   * Called by LiquidGlass.setLightSource() to steer specular catch-lights
-   * and refracted caustic projections across every active glass surface.
-   */
-  setGlobalLight(light: LightSourceState | null): void {
-    if (this._isDestroyed) return;
-    this._globalLight = light ? { ...light } : null;
-    const rx = this.sp ? this.sp.tiltX.getValue() : 0;
-    const ry = this.sp ? this.sp.tiltY.getValue() : 0;
-    const tx = this.sp ? this.sp.transX.getValue() : 0;
-    const ty = this.sp ? this.sp.transY.getValue() : 0;
-    this._updateCausticsVisuals(rx, ry, tx, ty);
-  }
-
-  private _ensureCausticLayer(): HTMLDivElement | null {
-    if (this._isDestroyed || !this.el.isConnected) return null;
-    const parent = this.el.parentElement;
-    if (!parent) return null;
-
-    if (!this._causticEl) {
-      const c = document.createElement("div");
-      c.className = "lg-caustic-cast";
-      c.setAttribute("aria-hidden", "true");
-      Object.assign(c.style, {
-        position: "absolute",
-        pointerEvents: "none",
-        zIndex: "1",
-        mixBlendMode: "screen",
-        willChange: "transform, opacity",
-        transition: "opacity 0.2s ease",
-      });
-      parent.insertBefore(c, this.el);
-      this._causticEl = c;
-    } else if (this._causticEl.parentElement !== parent) {
-      parent.insertBefore(this._causticEl, this.el);
-    }
-
-    if (getComputedStyle(parent).position === "static") {
-      parent.style.position = "relative";
-    }
-    if (getComputedStyle(this.el).zIndex === "auto") {
-      this._withInternalStyle(() => {
-        this.el.style.zIndex = "2";
-      });
-    }
-    return this._causticEl;
-  }
-
-  private _resolveEffectiveLight(): LightSourceState {
-    const base = this._globalLight ?? DEFAULT_LIGHT_SOURCE;
-    if (!this.opts.lightSource) return base;
-    return {
-      ...base,
-      ...this.opts.lightSource,
-    };
-  }
-
-  private _updateCausticsVisuals(
-    rx = 0,
-    ry = 0,
-    tx = 0,
-    ty = 0,
-    syncSpecularWhenIdle = true
-  ): void {
-    if (this._isDestroyed) return;
-    const rect = this.el.getBoundingClientRect();
-    const w = this.el.offsetWidth || rect.width || 100;
-    const h = this.el.offsetHeight || rect.height || 100;
-    const light = this._resolveEffectiveLight();
-    const proj = computeCausticProjection({
-      elementCenterX: rect.left + rect.width * 0.5,
-      elementCenterY: rect.top + rect.height * 0.5,
-      width: w,
-      height: h,
-      refractiveIndex: this.opts.refractiveIndex,
-      glassThickness: this.opts.glassThickness,
-      aberration: this.opts.aberration,
-      causticIntensity: this.opts.causticIntensity ?? 0.85,
-      tiltXDeg: rx,
-      tiltYDeg: ry,
-      light,
-    });
-
-    if (
-      syncSpecularWhenIdle &&
-      !this._isHovered &&
-      !this._orbitGlow &&
-      this._globalLight
-    ) {
-      this._filter?.setSpecularLight(proj.lx * 60, proj.ly * 60);
-      if (this._inner) {
-        this._inner.style.setProperty("--lg-spot-x", `${proj.spotX.toFixed(1)}%`);
-        this._inner.style.setProperty("--lg-spot-y", `${proj.spotY.toFixed(1)}%`);
-        this._inner.style.setProperty("--lg-rim-angle", `${proj.rimDeg.toFixed(1)}deg`);
-      }
-    }
-
-    if (!proj.enabled) {
-      if (this._causticEl) {
-        this._causticEl.style.display = "none";
-      }
-      return;
-    }
-
-    const causticEl = this._ensureCausticLayer();
-    if (!causticEl) return;
-
-    const cs = getComputedStyle(this.el);
-    causticEl.style.display = "block";
-    causticEl.style.left = `${this.el.offsetLeft}px`;
-    causticEl.style.top = `${this.el.offsetTop}px`;
-    causticEl.style.width = `${w}px`;
-    causticEl.style.height = `${h}px`;
-    causticEl.style.borderRadius = cs.borderRadius || "24px";
-
-    const ox = (50 - proj.lx * 32).toFixed(1);
-    const oy = (50 - proj.ly * 32).toFixed(1);
-    const focalAlpha = MathUtils.clamp(proj.opacity * 0.78, 0.08, 0.85).toFixed(3);
-    const midAlpha = MathUtils.clamp(proj.opacity * 0.34, 0.04, 0.45).toFixed(3);
-    const rimArcAlpha = MathUtils.clamp(proj.opacity * 0.92, 0.1, 0.95).toFixed(3);
-
-    causticEl.style.background =
-      `radial-gradient(ellipse 68% 58% at ${ox}% ${oy}%, rgba(255,255,255,${focalAlpha}) 0%, rgba(196,214,255,${midAlpha}) 42%, transparent 74%),` +
-      `linear-gradient(${(proj.castAngleDeg + 90).toFixed(1)}deg, rgba(255,255,255,${rimArcAlpha}) 0%, rgba(165,180,252,${midAlpha}) 24%, transparent 62%)`;
-
-    const disp = proj.dispersionPx;
-    const perpX = -proj.ly;
-    const perpY = proj.lx;
-    const redOffX = (-proj.lx * disp * 1.4 + perpX * disp * 0.5).toFixed(1);
-    const redOffY = (-proj.ly * disp * 1.4 + perpY * disp * 0.5).toFixed(1);
-    const blueOffX = (-proj.lx * disp * 0.6 - perpX * disp * 0.5).toFixed(1);
-    const blueOffY = (-proj.ly * disp * 0.6 - perpY * disp * 0.5).toFixed(1);
-    const blur = (12 + (1 - proj.focus) * 16).toFixed(1);
-    const shadowX = (proj.castX * 0.55).toFixed(1);
-    const shadowY = (proj.castY * 0.55).toFixed(1);
-
-    causticEl.style.boxShadow =
-      disp > 0.35
-        ? `${shadowX}px ${shadowY}px ${(22 + (1 - proj.focus) * 14).toFixed(0)}px -4px rgba(165,190,255,${midAlpha}), ` +
-          `${redOffX}px ${redOffY}px ${blur}px -2px rgba(255,148,118,${(proj.opacity * 0.38).toFixed(3)}), ` +
-          `${blueOffX}px ${blueOffY}px ${blur}px -2px rgba(110,192,255,${(proj.opacity * 0.42).toFixed(3)})`
-        : `${shadowX}px ${shadowY}px ${blur}px -3px rgba(190,210,255,${focalAlpha})`;
-
-    causticEl.style.opacity = proj.opacity.toFixed(3);
-    causticEl.style.filter = `blur(${(3.5 + (1 - proj.focus) * 5).toFixed(1)}px)`;
-    causticEl.style.transform = `translate3d(${(proj.castX + tx).toFixed(1)}px, ${(
-      proj.castY + ty
-    ).toFixed(1)}px, 0) scale(${proj.stretchScale.toFixed(3)})`;
   }
 
   /**
@@ -1477,39 +1308,9 @@ export class LiquidGlassSurface {
       this.el.style.transform = this.computeTransform(tx, ty, rx, ry, sc, deform);
       this.el.style.boxShadow = glow.boxShadow;
     });
-    this._updateCausticsVisuals(rx, ry, tx, ty, false);
 
-    const hasGlobalLight = Boolean(this._globalLight);
-    const restingLight = hasGlobalLight
-      ? computeCausticProjection({
-          elementCenterX:
-            this.el.getBoundingClientRect().left +
-            (this.el.offsetWidth || 100) * 0.5,
-          elementCenterY:
-            this.el.getBoundingClientRect().top +
-            (this.el.offsetHeight || 100) * 0.5,
-          width: this.el.offsetWidth || 100,
-          height: this.el.offsetHeight || 100,
-          refractiveIndex: this.opts.refractiveIndex,
-          glassThickness: this.opts.glassThickness,
-          aberration: this.opts.aberration,
-          causticIntensity: this.opts.causticIntensity ?? 0.85,
-          tiltXDeg: rx,
-          tiltYDeg: ry,
-          light: this._resolveEffectiveLight(),
-        })
-      : null;
-
-    const dirX = useOrbit
-      ? this._orbitGlow!.lx
-      : !this._isHovered && restingLight
-        ? restingLight.lx * 60
-        : lx - 50;
-    const dirY = useOrbit
-      ? this._orbitGlow!.ly
-      : !this._isHovered && restingLight
-        ? restingLight.ly * 60
-        : ly - 50;
+    const dirX = useOrbit ? this._orbitGlow!.lx : lx - 50;
+    const dirY = useOrbit ? this._orbitGlow!.ly : ly - 50;
 
     if (this._inner) {
       if (useOrbit) {
@@ -1526,10 +1327,8 @@ export class LiquidGlassSurface {
           1
         ).toFixed(3);
       } else {
-        const spotX = !this._isHovered && restingLight ? restingLight.spotX : lx;
-        const spotY = !this._isHovered && restingLight ? restingLight.spotY : ly;
-        this._inner.style.setProperty("--lg-spot-x", `${spotX.toFixed(1)}%`);
-        this._inner.style.setProperty("--lg-spot-y", `${spotY.toFixed(1)}%`);
+        this._inner.style.setProperty("--lg-spot-x", `${lx.toFixed(1)}%`);
+        this._inner.style.setProperty("--lg-spot-y", `${ly.toFixed(1)}%`);
         const rimDeg = (Math.atan2(dirY, dirX) * 180) / Math.PI + 90;
         this._inner.style.setProperty("--lg-rim-angle", `${rimDeg.toFixed(1)}deg`);
         this._inner.style.setProperty(
@@ -1608,8 +1407,6 @@ export class LiquidGlassSurface {
     this._unbindInteractionEvents();
     this._resizeObserver?.disconnect();
     this._mutationObserver?.disconnect();
-    this._causticEl?.remove();
-    this._causticEl = null;
     const handedOff = this._filter;
     this._filter = undefined;
     return handedOff;
@@ -1656,8 +1453,6 @@ export class LiquidGlassSurface {
     this._filter = undefined;
     this._inner?.remove();
     this._inner = undefined;
-    this._causticEl?.remove();
-    this._causticEl = null;
     this.el.removeAttribute("data-lg-surface");
     this.el.removeAttribute("data-lg-hovered");
     this._withInternalStyle(() => {

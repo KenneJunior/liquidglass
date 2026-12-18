@@ -4,7 +4,9 @@ import zlib from "node:zlib";
 import { encodeRgbaToPng } from "../src/core/OpticalWorker.ts";
 import {
   computeCardHoverGlow,
+  computeChromaticOffsetShift,
   computeChromaticScales,
+  computeDockWaveTargets,
   computeFluidElasticDeform,
   computeFrostedGrainFilterParams,
   computeGelVelocitySkew,
@@ -267,4 +269,39 @@ test("Spring setPhysics smoothly switches damping without overshoot spike", () =
     minVal = Math.min(minVal, sp.update(0.016));
   }
   assert.ok(minVal >= -0.05, `expected smooth cushioned return to 0 without negative bounce, got ${minVal}`);
+});
+
+test("computeDockWaveTargets magnifies nearest icon, lifts upward, and parts neighbors laterally", () => {
+  const centers = [36, 98, 160, 222, 284];
+  const wave = computeDockWaveTargets(160, centers, 52, 1.38, 110);
+
+  assert.equal(wave.nearestIdx, 2);
+  assert.ok(Math.abs(wave.slots[2].scale - 1.38) < 1e-4);
+  assert.ok(wave.slots[2].liftY < -5);
+  assert.ok(Math.abs(wave.slots[2].shiftX) < 1e-4);
+
+  // Symmetric neighbor falloff and lateral parting away from center icon
+  assert.ok(wave.slots[1].scale > 1 && wave.slots[1].scale < wave.slots[2].scale);
+  assert.ok(Math.abs(wave.slots[1].scale - wave.slots[3].scale) < 1e-4);
+  assert.ok(wave.slots[1].shiftX < 0);
+  assert.ok(wave.slots[3].shiftX > 0);
+  assert.ok(Math.abs(wave.slots[1].shiftX + wave.slots[3].shiftX) < 1e-4);
+
+  // Edge icons fall back toward rest scale
+  assert.equal(wave.slots[0].scale, 1);
+  assert.equal(wave.slots[4].scale, 1);
+});
+
+test("computeChromaticOffsetShift scales with aberration and clamps extreme aim vectors", () => {
+  const off = computeChromaticOffsetShift(1, -1, 0);
+  assert.equal(off.dx, 0);
+  assert.equal(off.dy, 0);
+
+  const normal = computeChromaticOffsetShift(0.8, -0.5, 0.8);
+  assert.ok(normal.dx > 0);
+  assert.ok(normal.dy < 0);
+
+  const extreme = computeChromaticOffsetShift(10, -10, 5, 2.4);
+  assert.ok(Math.abs(extreme.dx - 3.6) < 1e-12);
+  assert.ok(Math.abs(extreme.dy + 3.6) < 1e-12);
 });

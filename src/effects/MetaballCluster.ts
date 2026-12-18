@@ -118,7 +118,7 @@ export class LiquidGlassMetaballCluster {
       aberration: MathUtils.clamp(options.aberration ?? 0.75, 0, 3),
       blur: MathUtils.clamp(options.blur ?? 1.2, 0, 40),
       saturation: MathUtils.clamp(options.saturation ?? 1.85, 0, 4),
-      brightness: MathUtils.clamp(options.brightness ?? 0.96, 0.2, 2),
+      brightness: MathUtils.clamp(options.brightness ?? 1.12, 0.2, 2),
       interactive: options.interactive ?? true,
       onMergeChange: options.onMergeChange,
     };
@@ -166,7 +166,7 @@ export class LiquidGlassMetaballCluster {
       position: "absolute",
       inset: "0",
       pointerEvents: "none",
-      background: "rgba(255, 255, 255, 0.055)",
+      background: "rgba(255, 255, 255, 0.075)",
       maskSize: "100% 100%",
       maskRepeat: "no-repeat",
     });

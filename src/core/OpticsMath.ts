@@ -348,3 +348,80 @@ export function computeHoverProximityWeight(
   const t = 1 - dist / marginPx;
   return t * t * (3 - 2 * t);
 }
+
+export interface DockSlotPhysicsTarget {
+  scale: number;
+  liftY: number;
+  shiftX: number;
+}
+
+/**
+ * Compute smooth cosine-bell dock magnification, upward lift, and neighbor lateral
+ * parting (`shiftX`) so magnified icons push neighbors aside fluidly without overlap.
+ */
+export function computeDockWaveTargets(
+  pointerX: number,
+  centers: readonly number[],
+  itemSize: number,
+  magnification: number,
+  magnifyRadius: number
+): { nearestIdx: number; slots: DockSlotPhysicsTarget[] } {
+  const safeRadius = Math.max(24, magnifyRadius);
+  const safeSize = Math.max(20, itemSize);
+  const safeMag = Math.max(1, magnification);
+
+  let nearestIdx = 0;
+  let nearestDist = Infinity;
+  const scales: number[] = [];
+
+  for (let i = 0; i < centers.length; i++) {
+    const dist = Math.abs(pointerX - centers[i]);
+    if (dist < nearestDist) {
+      nearestDist = dist;
+      nearestIdx = i;
+    }
+    const norm = Math.max(0, 1 - dist / safeRadius);
+    const smooth = 0.5 - 0.5 * Math.cos(Math.PI * norm);
+    scales.push(1 + (safeMag - 1) * smooth);
+  }
+
+  // Push neighbors gently outward proportional to nearby extra width
+  const slots: DockSlotPhysicsTarget[] = centers.map((c, i) => {
+    const sc = scales[i];
+    const liftY = -(sc - 1) * (safeSize * 0.34);
+    let shiftX = 0;
+    for (let j = 0; j < centers.length; j++) {
+      if (i === j) continue;
+      const extra = (scales[j] - 1) * safeSize;
+      if (extra <= 0.01) continue;
+      const dir = c < centers[j] ? -1 : 1;
+      const d = Math.abs(c - centers[j]);
+      const falloff = Math.max(0, 1 - d / (safeRadius * 1.45));
+      shiftX += dir * extra * 0.36 * falloff;
+    }
+    return { scale: sc, liftY, shiftX };
+  });
+
+  return { nearestIdx, slots };
+}
+
+/**
+ * Compute per-channel SVG feOffset (dx, dy) for directional chromatic dispersion
+ * driven by pointer/motion aim vector and aberration strength.
+ */
+export function computeChromaticOffsetShift(
+  aimX: number,
+  aimY: number,
+  aberration: number,
+  maxShift = 2.4
+): { dx: number; dy: number } {
+  const safeAber = Math.max(0, Number.isFinite(aberration) ? aberration : 0);
+  const shift = Math.min(maxShift, safeAber * 0.85);
+  const clampedX = Math.max(-1.5, Math.min(1.5, aimX));
+  const clampedY = Math.max(-1.5, Math.min(1.5, aimY));
+  return {
+    dx: clampedX * shift || 0,
+    dy: clampedY * shift || 0,
+  };
+}
+
