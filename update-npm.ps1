@@ -83,7 +83,8 @@ function Write-Banner {
         $gitName = [string]$remoteLines[0]
         $gitName = $gitName -replace '\s+\(fetch\)$', '' -replace '\s+\(push\)$', ''
       }
-    } catch {
+    }
+    catch {
       $gitName = 'Remote unavailable'
     }
   }
@@ -93,7 +94,8 @@ function Write-Banner {
       $pkg = Get-Content -LiteralPath 'package.json' -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
       if ($pkg.name) { $pkgName = [string]$pkg.name }
       if ($pkg.version) { $pkgVersion = 'v' + [string]$pkg.version }
-    } catch {
+    }
+    catch {
       # Detailed package validation happens later.
     }
   }
@@ -183,6 +185,41 @@ function Read-Otp {
   }
 }
 
+function Invoke-NpmPackCheck {
+  param([string]$Registry)
+
+  $packArgs = @('pack', '--dry-run', '--json')
+  if ($Registry -and $Registry -ne '(unknown)') {
+    $packArgs += @('--registry', $Registry)
+  }
+
+  $packOutputFile = Join-Path ([System.IO.Path]::GetTempPath()) ('npm-pack-' + [guid]::NewGuid().ToString('N') + '.json')
+  try {
+    & npm @packArgs *> $packOutputFile
+    if ($LASTEXITCODE -ne 0) {
+      return [pscustomobject]@{ Success = $false; Message = 'npm pack --dry-run failed.' }
+    }
+
+    $packJson = Get-Content -LiteralPath $packOutputFile -Raw -ErrorAction Stop
+    $pack = $packJson | ConvertFrom-Json -ErrorAction Stop
+    $entry = if ($pack -is [array]) { $pack[0] } else { $pack }
+    $fileCount = @(Get-OptionalProperty -Object $entry -Name 'files').Count
+
+    return [pscustomobject]@{
+      Success = ($fileCount -gt 0)
+      FileCount = $fileCount
+      Size = [int64](Get-OptionalProperty -Object $entry -Name 'size')
+      Message = if ($fileCount -gt 0) { "npm pack preview contains $fileCount file(s)." } else { 'npm pack preview returned no package files.' }
+    }
+  }
+  catch {
+    return [pscustomobject]@{ Success = $false; Message = $_.Exception.Message }
+  }
+  finally {
+    Remove-Item -LiteralPath $packOutputFile -Force -ErrorAction SilentlyContinue
+  }
+}
+
 function Invoke-NpmPublish {
   param([Parameter(Mandatory)][string[]]$Arguments)
 
@@ -195,7 +232,8 @@ function Invoke-NpmPublish {
     $exitCode = $LASTEXITCODE
     $output = if (Test-Path -LiteralPath $outputFile) {
       @(Get-Content -LiteralPath $outputFile -ErrorAction SilentlyContinue)
-    } else {
+    }
+    else {
       @()
     }
 
@@ -205,7 +243,8 @@ function Invoke-NpmPublish {
       Output    = $output
       OtpNeeded = (($output -join [Environment]::NewLine) -match '(?i)EOTP|one-time password|two-factor|2FA')
     }
-  } finally {
+  }
+  finally {
     Remove-Item -LiteralPath $outputFile -Force -ErrorAction SilentlyContinue
   }
 }
@@ -278,10 +317,12 @@ function Get-PreviewVersion {
 
       $previewPkg = Get-Content -LiteralPath 'package.json' -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
       return [string]$previewPkg.version
-    } finally {
+    }
+    finally {
       Pop-Location
     }
-  } finally {
+  }
+  finally {
     if (Test-Path -LiteralPath $previewDir) {
       Remove-Item -LiteralPath $previewDir -Recurse -Force -ErrorAction SilentlyContinue
     }
@@ -336,7 +377,8 @@ try {
   Write-Step "Checking sync with origin/$branch..."
   if ($DryRun) {
     Write-Info '[DryRun] Skipping fetch so the local Git repository is not modified.'
-  } else {
+  }
+  else {
     git fetch origin $branch --quiet *> $null
     if ($LASTEXITCODE -eq 0) {
       $behind = (git rev-list --count "HEAD..origin/$branch" 2>$null)
@@ -347,7 +389,8 @@ try {
           exit 1
         }
       }
-    } else {
+    }
+    else {
       Write-Info "origin/$branch not found upstream yet — skipping sync check."
     }
   }
@@ -369,7 +412,8 @@ try {
 
   try {
     $rawPkg = Get-Content -LiteralPath 'package.json' -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-  } catch {
+  }
+  catch {
     Write-Fail "package.json is not valid JSON: $($_.Exception.Message)"
     exit 1
   }
@@ -419,7 +463,8 @@ try {
   if (-not $Tag -and $configuredTag) {
     $Tag = [string]$configuredTag
     Write-Info "Using package publishConfig.tag='$Tag'."
-  } elseif ($Bump -in $prereleaseBumps -and -not $Tag) {
+  }
+  elseif ($Bump -in $prereleaseBumps -and -not $Tag) {
     $Tag = if ($PreId) { $PreId } else { 'next' }
     Write-Info "Prerelease detected; using npm dist-tag '$Tag'."
   }
@@ -427,7 +472,8 @@ try {
   # 3. npm authentication ------------------------------------------------------
   $registry = if ($configuredRegistry) {
     [string]$configuredRegistry
-  } else {
+  }
+  else {
     $configuredNpmRegistry = (npm config get registry 2>$null)
     if ($configuredNpmRegistry) { $configuredNpmRegistry.Trim() } else { '(unknown)' }
   }
@@ -441,7 +487,8 @@ try {
   if ($DryRun) {
     Write-Info '[DryRun] Skipping npm whoami; authentication is not required for a local publish preview.'
     $npmUser = '(dry-run)'
-  } else {
+  }
+  else {
     $npmUser = (npm whoami --registry $registry 2>$null)
     if ($LASTEXITCODE -ne 0 -or -not $npmUser) {
       Write-Fail "Not logged into npm at $registry. Run 'npm login --registry $registry' and try again."
@@ -459,29 +506,51 @@ try {
   Write-Header 'Build & Validation'
   if ($SkipTests) {
     Write-Warn 'Skipping lint, tests, and build (-SkipTests).'
-  } else {
-    $scripts = if ($null -ne $pkg.scripts) { $pkg.scripts | Select-Object lint, test, build } else { $null }
+  }
+  else {
+    $scripts = if ($null -ne $pkg.scripts) {
+      $pkg.scripts | Select-Object lint, test, build, 'build:lib'
+    }
+    else {
+      $null
+    }
 
     if ($scripts -and $scripts.lint) {
       Write-Step 'Running linter...'
       Invoke-Timed -Command { npm run lint } -FailMessage 'Lint failed. Aborting release.' -SuccessMessage 'Lint passed' | Out-Null
-    } else {
+    }
+    else {
       Write-Info "No 'lint' script found. Skipping."
     }
 
     if ($scripts -and $scripts.test) {
       Write-Step 'Running test suite...'
       Invoke-Timed -Command { npm test } -FailMessage 'Tests failed. Aborting release.' -SuccessMessage 'Tests passed' | Out-Null
-    } else {
+    }
+    else {
       Write-Info "No 'test' script found. Skipping."
     }
 
     if ($scripts -and $scripts.build) {
       Write-Step 'Building package...'
       Invoke-Timed -Command { npm run build } -FailMessage 'Build failed. Aborting release.' -SuccessMessage 'Build successful' | Out-Null
-    } else {
+    }
+    else {
       Write-Info "No 'build' script found. Skipping."
     }
+
+    if ($scripts -and $scripts.'build:lib') {
+      Write-Step 'Building publishable library bundle...'
+      Invoke-Timed -Command { npm run build:lib } -FailMessage 'Library bundle failed. Aborting release.' -SuccessMessage 'Library bundle built' | Out-Null
+    }
+
+    Write-Step 'Checking npm package contents...'
+    $packCheck = Invoke-NpmPackCheck -Registry $registry
+    if (-not $packCheck.Success) {
+      Write-Fail $packCheck.Message
+      exit 1
+    }
+    Write-Success "$($packCheck.Message) ($([Math]::Max(1, [Math]::Ceiling($packCheck.Size / 1024))) KB)"
   }
 
   # 5. Version bump -------------------------------------------------------------
@@ -509,7 +578,8 @@ try {
     $newVersion = Get-PreviewVersion -BumpType $Bump -PrereleaseId $PreId
     Write-Info "[DryRun] npm $($versionArgs -join ' ')"
     Write-Success "Would bump v$pkgVersion → v$newVersion"
-  } else {
+  }
+  else {
     $ok = Invoke-Timed -Command { npm @versionArgs } -FailMessage 'Failed to bump version.' -SuccessMessage 'Version bumped'
     if (-not $ok) { exit 1 }
 
@@ -521,12 +591,24 @@ try {
   # 6. Publish ------------------------------------------------------------------
   Write-Header 'Publishing'
   $publishArgs = @('publish')
+  $publishArgs += @('--registry', $registry)
+
+  if (-not $DryRun) {
+    Write-Step "Checking whether v$newVersion is already published..."
+    $existingVersion = (npm view "$pkgName@$newVersion" version --registry $registry 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $existingVersion.Trim()) {
+      Write-Fail "v$newVersion is already published to $registry."
+      Write-Info 'Choose a different bump or abort to avoid a duplicate release.'
+      exit 1
+    }
+  }
 
   # Respect package-level publishConfig. No --access flag is forced here,
   # so an existing scoped package cannot have its access level changed silently.
   if ($configuredAccess) {
     Write-Info "Using package publishConfig.access='$configuredAccess'."
-  } elseif ($isScoped -and $DryRun) {
+  }
+  elseif ($isScoped -and $DryRun) {
     Write-Info '[DryRun] No --access flag added; npm will show the effective access.'
   }
 
@@ -546,7 +628,8 @@ try {
     if ($published) {
       if ($DryRun) {
         Write-Success 'Publish preview completed.'
-      } else {
+      }
+      else {
         Write-Success 'Published successfully.'
       }
       break
@@ -582,9 +665,11 @@ try {
   if ($NoPush) {
     Write-Warn 'Skipping git push (-NoPush). Push manually when ready:'
     Write-Info "git push origin $branch --follow-tags"
-  } elseif ($DryRun) {
+  }
+  elseif ($DryRun) {
     Write-Info "[DryRun] git push origin $branch --follow-tags"
-  } else {
+  }
+  else {
     Write-Step "Pushing commits and tags to origin/$branch..."
     $pushed = Invoke-Timed -Command { git push origin $branch --follow-tags } `
       -FailMessage 'Failed to push to remote.' -SuccessMessage 'Pushed' -FailIsFatal:$false
@@ -601,7 +686,8 @@ try {
   $elapsed = Format-Duration $script:Stopwatch.Elapsed
   if ($DryRun) {
     Write-Success 'Dry-run completed successfully. No release side effects were made. 🔎'
-  } else {
+  }
+  else {
     Write-Success 'Release completed successfully! 🎉'
   }
 
@@ -614,9 +700,11 @@ try {
   Write-Host ''
   exit 0
 
-} catch {
+}
+catch {
   Write-Fail "Unexpected error: $($_.Exception.Message)"
   exit 1
-} finally {
+}
+finally {
   [Console]::ResetColor()
 }

@@ -31,7 +31,7 @@
     "build:lib": "tsup src/index.ts --format cjs,esm --dts --out-dir dist --clean",
     "preview": "vite preview",
     "prepare": "npm run build:lib",
-    "test": "echo \"No tests Available\" && exit 0"
+    "test": "node --test tests/*.test.ts"
   },
   "dependencies": {
     "detect-libc": "^2.1.2",
