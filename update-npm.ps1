@@ -155,11 +155,6 @@ if ([string]::IsNullOrWhiteSpace($Message)) {
 }
 $Message = ($Message -replace "[\r\n]+", " ").Trim()
 
-$existingVersion = npm view "$packageName@$newVersion" version --registry $registry 2>$null
-if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($existingVersion)) {
-  Fail "v$newVersion is already published"
-}
-
 $versionArgs = @("version", $Bump)
 if ($PreId) {
   $versionArgs += @("--preid", $PreId)
