@@ -295,3 +295,56 @@ export function supportsSvgBackdropFilter(): boolean {
     /Chrome|Chromium|Edg\//i.test(ua);
   return isChromium && t.style.backdropFilter.includes("url");
 }
+
+export interface TiltSpringProfile {
+  activeStiffness: number;
+  activeDamping: number;
+  restStiffness: number;
+  restDamping: number;
+  dampingRatio: number;
+}
+
+/**
+ * Compute critically/smoothly damped tilt spring parameters for active hover tracking
+ * and gentle cushioned return-to-rest settling.
+ */
+export function computeTiltSpringProfile(
+  tiltStiffness = 180,
+  tiltDamping = 25,
+  reducedMotion = false
+): TiltSpringProfile {
+  const safeStiffness = Math.max(40, Math.min(500, Number.isFinite(tiltStiffness) ? tiltStiffness : 180));
+  const safeDamping = Math.max(6, Math.min(60, Number.isFinite(tiltDamping) ? tiltDamping : 25));
+  const motionScale = reducedMotion ? 50 : 1;
+
+  const activeStiffness = safeStiffness / motionScale;
+  const activeDamping = safeDamping;
+  const restStiffness = (safeStiffness * 0.72) / motionScale;
+  const restDamping = safeDamping * 1.14;
+  const dampingRatio = activeDamping / (2 * Math.sqrt(Math.max(1, safeStiffness)));
+
+  return {
+    activeStiffness,
+    activeDamping,
+    restStiffness,
+    restDamping,
+    dampingRatio,
+  };
+}
+
+/**
+ * Smoothstep proximity attenuation outside an element rect across margin `M`.
+ * Returns `1` inside the element bounds and smoothly tapers to `0` at distance `M`.
+ */
+export function computeHoverProximityWeight(
+  dxOutside: number,
+  dyOutside: number,
+  marginPx: number
+): number {
+  if (marginPx <= 0) return dxOutside === 0 && dyOutside === 0 ? 1 : 0;
+  const dist = Math.hypot(Math.max(0, dxOutside), Math.max(0, dyOutside));
+  if (dist <= 0) return 1;
+  if (dist >= marginPx) return 0;
+  const t = 1 - dist / marginPx;
+  return t * t * (3 - 2 * t);
+}

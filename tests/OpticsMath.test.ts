@@ -8,9 +8,12 @@ import {
   computeFluidElasticDeform,
   computeFrostedGrainFilterParams,
   computeGelVelocitySkew,
+  computeHoverProximityWeight,
   computeSegmentedOpticsBounds,
   computeSquishTransform,
+  computeTiltSpringProfile,
 } from "../src/core/OpticsMath.ts";
+import { Spring } from "../src/core/Spring.ts";
 
 test("computeChromaticScales preserves monotonic R <= G <= B ordering even near saturation", () => {
   const low = computeChromaticScales(12, 38.72, 0.03);
@@ -220,4 +223,48 @@ test("encodeRgbaToPng produces valid single and multi-block PNGs inflatable by z
   const iendPos = 41 + idatLen + 4;
   assert.equal(view.getUint32(iendPos), 0);
   assert.equal(String.fromCharCode(...png.slice(iendPos + 4, iendPos + 8)), "IEND");
+});
+
+test("computeTiltSpringProfile provides critically damped hover transition and softer rest return", () => {
+  const cardProfile = computeTiltSpringProfile(150, 25, false);
+  assert.equal(cardProfile.activeStiffness, 150);
+  assert.equal(cardProfile.activeDamping, 25);
+  // Critical damping ratio >= 1 prevents oscillatory bounce on card hover
+  assert.ok(cardProfile.dampingRatio >= 1.0);
+  // Rest return uses gentler stiffness & slightly higher damping for cushioned settle
+  assert.ok(cardProfile.restStiffness < cardProfile.activeStiffness);
+  assert.ok(cardProfile.restDamping > cardProfile.activeDamping);
+
+  const reduced = computeTiltSpringProfile(150, 25, true);
+  assert.ok(reduced.activeStiffness < 10);
+});
+
+test("computeHoverProximityWeight smoothly ramps from 0 at margin boundary to 1 inside element", () => {
+  assert.equal(computeHoverProximityWeight(0, 0, 100), 1);
+  assert.equal(computeHoverProximityWeight(100, 0, 100), 0);
+  assert.equal(computeHoverProximityWeight(150, 0, 100), 0);
+  const mid = computeHoverProximityWeight(50, 0, 100);
+  const near = computeHoverProximityWeight(20, 0, 100);
+  assert.ok(mid > 0.45 && mid < 0.55);
+  assert.ok(near > mid && near < 1);
+});
+
+test("Spring setPhysics smoothly switches damping without overshoot spike", () => {
+  const sp = new Spring(0, 150, 25);
+  sp.setTarget(8);
+  let maxVal = 0;
+  for (let i = 0; i < 90; i++) {
+    maxVal = Math.max(maxVal, sp.update(0.016));
+  }
+  assert.ok(maxVal <= 8.05, `expected critically damped tilt with minimal overshoot, got ${maxVal}`);
+
+  // Switch to cushioned return-to-rest damping
+  const profile = computeTiltSpringProfile(150, 25, false);
+  sp.setPhysics(profile.restStiffness, profile.restDamping);
+  sp.setTarget(0);
+  let minVal = 8;
+  for (let i = 0; i < 90; i++) {
+    minVal = Math.min(minVal, sp.update(0.016));
+  }
+  assert.ok(minVal >= -0.05, `expected smooth cushioned return to 0 without negative bounce, got ${minVal}`);
 });

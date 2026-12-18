@@ -185,6 +185,23 @@ export class MathUtils {
         return dist;
     }
 
+    private static drawMaskContained(
+        ctx: CanvasRenderingContext2D,
+        maskImg: HTMLImageElement,
+        W: number,
+        H: number
+    ): void {
+        const natW = maskImg.naturalWidth || maskImg.width || W;
+        const natH = maskImg.naturalHeight || maskImg.height || H;
+        const scale = Math.min(W / Math.max(1, natW), H / Math.max(1, natH));
+        const drawW = natW * scale;
+        const drawH = natH * scale;
+        const dx = (W - drawW) * 0.5;
+        const dy = (H - drawH) * 0.5;
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(maskImg, dx, dy, drawW, drawH);
+    }
+
     /**
      * Calculate displacement map from a mask image's alpha channel using a true 2D
      * Euclidean Distance Field (EDT), giving custom shapes full `bezelWidth` dome
@@ -204,7 +221,7 @@ export class MathUtils {
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         if (!ctx) return new ImageData(W, H);
 
-        ctx.drawImage(maskImg, 0, 0, W, H);
+        this.drawMaskContained(ctx, maskImg, W, H);
         const srcData = ctx.getImageData(0, 0, W, H).data;
         const outImg = new ImageData(W, H);
         new Uint32Array(outImg.data.buffer).fill(0xff808080);
@@ -257,7 +274,7 @@ export class MathUtils {
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         if (!ctx) return new ImageData(W, H);
 
-        ctx.drawImage(maskImg, 0, 0, W, H);
+        this.drawMaskContained(ctx, maskImg, W, H);
         const srcData = ctx.getImageData(0, 0, W, H).data;
         const outImg = new ImageData(W, H);
         const outData = outImg.data;

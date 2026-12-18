@@ -139,63 +139,6 @@ export interface OpticalIntensitySnapshot {
     glowPulse: boolean;
   };
   glowPulseIntensity: number;
-  orbIntensity: number;
-}
-
-function clampNum(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
-}
-
-function parseRgbComponents(color?: string): [number, number, number] {
-  const fallback: [number, number, number] = [124, 140, 255];
-  if (typeof color !== "string") return fallback;
-  const trimmed = color.trim();
-  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(trimmed);
-  if (hexMatch) {
-    const hex = hexMatch[1];
-    if (hex.length === 3) {
-      return [
-        parseInt(hex[0] + hex[0], 16),
-        parseInt(hex[1] + hex[1], 16),
-        parseInt(hex[2] + hex[2], 16),
-      ];
-    }
-    return [
-      parseInt(hex.slice(0, 2), 16),
-      parseInt(hex.slice(2, 4), 16),
-      parseInt(hex.slice(4, 6), 16),
-    ];
-  }
-  const rgbMatch = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i.exec(trimmed);
-  if (rgbMatch) {
-    return [
-      clampNum(Math.round(Number(rgbMatch[1])), 0, 255),
-      clampNum(Math.round(Number(rgbMatch[2])), 0, 255),
-      clampNum(Math.round(Number(rgbMatch[3])), 0, 255),
-    ];
-  }
-  return fallback;
-}
-
-/**
- * Build a multi-stop luminous radial gradient for the cursor-following ambient orb
- * so it remains clearly visible behind glass surfaces and refracts through bevels.
- */
-export function buildAmbientOrbBackground(
-  color = "#7c8cff",
-  intensity = 1
-): string {
-  const [r, g, b] = parseRgbComponents(color);
-  const scale = clampNum(Number.isFinite(intensity) ? intensity : 1, 0.1, 2.5);
-  const coreR = Math.min(255, Math.round(r + (255 - r) * 0.68));
-  const coreG = Math.min(255, Math.round(g + (255 - g) * 0.68));
-  const coreB = Math.min(255, Math.round(b + (255 - b) * 0.68));
-
-  const coreA = Number(clampNum(0.68 * scale, 0.12, 0.96).toFixed(3));
-  const midA = Number(clampNum(0.4 * scale, 0.08, 0.76).toFixed(3));
-  const outerA = Number(clampNum(0.14 * scale, 0.02, 0.34).toFixed(3));
-
-  return `radial-gradient(circle closest-side, rgba(${coreR}, ${coreG}, ${coreB}, ${coreA}) 0%, rgba(${r}, ${g}, ${b}, ${midA}) 32%, rgba(${r}, ${g}, ${b}, ${outerA}) 64%, transparent 100%)`;
 }
 
 function lerpNum(a: number, b: number, t: number, decimals = 2): string {
@@ -230,6 +173,7 @@ export function computeIntensityProfile(percent: number): OpticalIntensitySnapsh
     "--lg-magnetic-pull": lerpNum(3, 16, warpT, 1),
     "--lg-elasticity": lerpNum(0.65, 2.4, warpT, 2),
     "--lg-hover-glow": lerpNum(0.55, 2.4, warpT, 2),
+    "--lg-caustics": lerpNum(0.35, 1.85, warpT, 2),
   };
 
   return {
@@ -250,6 +194,5 @@ export function computeIntensityProfile(percent: number): OpticalIntensitySnapsh
       glowPulse: t >= 0.7,
     },
     glowPulseIntensity: Number((0.75 + warpT * 0.7).toFixed(2)),
-    orbIntensity: Number((0.55 + warpT * 1.3).toFixed(2)),
   };
 }
