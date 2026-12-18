@@ -50,6 +50,10 @@ export class Spring {
         return this.value;
     }
 
+    public getVelocity(): number {
+        return this.velocity;
+    }
+
     public setValue(v: number): void {
         this.value = v;
     }

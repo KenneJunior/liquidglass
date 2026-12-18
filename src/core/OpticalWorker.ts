@@ -405,11 +405,138 @@ function bakeMask(srcData, W, H, bw, maxDisp, profile) {
   return { disp, spec };
 }
 
-async function encodePng(imgData) {
-  const c = new OffscreenCanvas(imgData.width, imgData.height);
-  const ctx = c.getContext("2d");
-  ctx.putImageData(imgData, 0, 0);
-  return c.convertToBlob({ type: "image/png" });
+const PNG_CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+function pngCrc32(bytes, start, length) {
+  let c = 0xffffffff;
+  const end = start + length;
+  for (let i = start; i < end; i++) {
+    c = PNG_CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function writeU32BE(buf, offset, val) {
+  buf[offset] = (val >>> 24) & 0xff;
+  buf[offset + 1] = (val >>> 16) & 0xff;
+  buf[offset + 2] = (val >>> 8) & 0xff;
+  buf[offset + 3] = val & 0xff;
+}
+
+function encodeRgbaToPngBytes(rgba, width, height) {
+  const rowBytes = width * 4;
+  const rawLen = height * (1 + rowBytes);
+  const blockCount = Math.max(1, Math.ceil(rawLen / 65535));
+  const idatPayloadLen = 2 + rawLen + blockCount * 5 + 4;
+  const totalLen = 8 + (12 + 13) + (12 + idatPayloadLen) + 12;
+  const out = new Uint8Array(totalLen);
+
+  // PNG signature
+  out.set([137, 80, 78, 71, 13, 10, 26, 10], 0);
+  let pos = 8;
+
+  // IHDR chunk
+  writeU32BE(out, pos, 13);
+  out.set([73, 72, 68, 82], pos + 4);
+  writeU32BE(out, pos + 8, width);
+  writeU32BE(out, pos + 12, height);
+  out[pos + 16] = 8; // bit depth
+  out[pos + 17] = 6; // RGBA
+  out[pos + 18] = 0; // compression
+  out[pos + 19] = 0; // filter
+  out[pos + 20] = 0; // interlace
+  writeU32BE(out, pos + 21, pngCrc32(out, pos + 4, 17));
+  pos += 25;
+
+  // IDAT chunk header
+  const idatStart = pos;
+  writeU32BE(out, pos, idatPayloadLen);
+  out.set([73, 68, 65, 84], pos + 4);
+  pos += 8;
+
+  // zlib header (CM=8, CINFO=7, no dict, fastest)
+  out[pos++] = 0x78;
+  out[pos++] = 0x01;
+
+  // Stream scanlines into stored DEFLATE blocks while tracking Adler-32
+  let s1 = 1;
+  let s2 = 0;
+  let remainingRaw = rawLen;
+  let currentBlockRem = Math.min(65535, remainingRaw);
+
+  const openBlock = (len, isLast) => {
+    out[pos++] = isLast ? 0x01 : 0x00;
+    out[pos++] = len & 0xff;
+    out[pos++] = (len >>> 8) & 0xff;
+    const nlen = (~len) & 0xffff;
+    out[pos++] = nlen & 0xff;
+    out[pos++] = (nlen >>> 8) & 0xff;
+  };
+
+  openBlock(currentBlockRem, remainingRaw <= 65535);
+
+  const pushByte = (b) => {
+    if (currentBlockRem === 0) {
+      currentBlockRem = Math.min(65535, remainingRaw);
+      openBlock(currentBlockRem, remainingRaw <= 65535);
+    }
+    out[pos++] = b;
+    s1 = (s1 + b) % 65521;
+    s2 = (s2 + s1) % 65521;
+    currentBlockRem--;
+    remainingRaw--;
+  };
+
+  for (let y = 0; y < height; y++) {
+    pushByte(0); // filter type 0 (None)
+    const rowStart = y * rowBytes;
+    const rowEnd = rowStart + rowBytes;
+    for (let i = rowStart; i < rowEnd; ) {
+      if (currentBlockRem >= 4) {
+        const take = Math.min(currentBlockRem, rowEnd - i);
+        for (let k = 0; k < take; k++) {
+          const b = rgba[i + k];
+          out[pos++] = b;
+          s1 += b;
+          s2 += s1;
+        }
+        s1 %= 65521;
+        s2 %= 65521;
+        i += take;
+        currentBlockRem -= take;
+        remainingRaw -= take;
+      } else {
+        pushByte(rgba[i++]);
+      }
+    }
+  }
+
+  const adler = ((s2 << 16) | s1) >>> 0;
+  writeU32BE(out, pos, adler);
+  pos += 4;
+  writeU32BE(out, pos, pngCrc32(out, idatStart + 4, 4 + idatPayloadLen));
+  pos += 4;
+
+  // IEND chunk
+  writeU32BE(out, pos, 0);
+  out.set([73, 69, 78, 68], pos + 4);
+  writeU32BE(out, pos + 8, pngCrc32(out, pos + 4, 4));
+  return out;
+}
+
+function encodePng(imgData) {
+  const bytes = encodeRgbaToPngBytes(imgData.data, imgData.width, imgData.height);
+  return new Blob([bytes], { type: "image/png" });
 }
 
 self.onmessage = async (ev) => {
@@ -448,10 +575,8 @@ self.onmessage = async (ev) => {
       );
     }
 
-    const [dispBlob, specBlob] = await Promise.all([
-      encodePng(maps.disp),
-      encodePng(maps.spec),
-    ]);
+    const dispBlob = encodePng(maps.disp);
+    const specBlob = encodePng(maps.spec);
 
     self.postMessage({ id, ok: true, dispBlob, specBlob, maxDisp });
   } catch (err) {
@@ -482,7 +607,6 @@ class OpticalWorkerPool {
     if (
       typeof window === "undefined" ||
       typeof Worker === "undefined" ||
-      typeof OffscreenCanvas === "undefined" ||
       typeof URL === "undefined" ||
       typeof Blob === "undefined"
     ) {
@@ -538,7 +662,17 @@ class OpticalWorkerPool {
 
     const id = this.nextId++;
     return new Promise((resolve) => {
-      this.pending.set(id, { resolve });
+      const timeoutId = setTimeout(() => {
+        if (this.pending.delete(id)) {
+          resolve(null);
+        }
+      }, 3000);
+      this.pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timeoutId);
+          resolve(value);
+        },
+      });
       try {
         if (job.maskBuffer) {
           worker.postMessage({ id, job }, [job.maskBuffer]);
@@ -547,6 +681,7 @@ class OpticalWorkerPool {
         }
       } catch {
         this.pending.delete(id);
+        clearTimeout(timeoutId);
         this.disabled = true;
         resolve(null);
       }
@@ -566,3 +701,126 @@ class OpticalWorkerPool {
 }
 
 export const sharedOpticalWorker = new OpticalWorkerPool();
+
+/**
+ * Encode raw RGBA pixel bytes into a valid PNG byte stream (uncompressed stored DEFLATE).
+ */
+export function encodeRgbaToPng(
+  rgba: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number
+): Uint8Array {
+  const rowBytes = width * 4;
+  const rawLen = height * (1 + rowBytes);
+  const blockCount = Math.max(1, Math.ceil(rawLen / 65535));
+  const idatPayloadLen = 2 + rawLen + blockCount * 5 + 4;
+  const totalLen = 8 + (12 + 13) + (12 + idatPayloadLen) + 12;
+  const out = new Uint8Array(totalLen);
+
+  const crcTable = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    crcTable[n] = c >>> 0;
+  }
+  const crc32 = (start: number, length: number) => {
+    let c = 0xffffffff;
+    for (let i = start; i < start + length; i++) {
+      c = crcTable[(c ^ out[i]) & 0xff] ^ (c >>> 8);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const writeU32 = (offset: number, val: number) => {
+    out[offset] = (val >>> 24) & 0xff;
+    out[offset + 1] = (val >>> 16) & 0xff;
+    out[offset + 2] = (val >>> 8) & 0xff;
+    out[offset + 3] = val & 0xff;
+  };
+
+  out.set([137, 80, 78, 71, 13, 10, 26, 10], 0);
+  let pos = 8;
+
+  writeU32(pos, 13);
+  out.set([73, 72, 68, 82], pos + 4);
+  writeU32(pos + 8, width);
+  writeU32(pos + 12, height);
+  out[pos + 16] = 8;
+  out[pos + 17] = 6;
+  out[pos + 18] = 0;
+  out[pos + 19] = 0;
+  out[pos + 20] = 0;
+  writeU32(pos + 21, crc32(pos + 4, 17));
+  pos += 25;
+
+  const idatStart = pos;
+  writeU32(pos, idatPayloadLen);
+  out.set([73, 68, 65, 84], pos + 4);
+  pos += 8;
+
+  out[pos++] = 0x78;
+  out[pos++] = 0x01;
+
+  let s1 = 1;
+  let s2 = 0;
+  let remainingRaw = rawLen;
+  let currentBlockRem = Math.min(65535, remainingRaw);
+
+  const openBlock = (len: number, isLast: boolean) => {
+    out[pos++] = isLast ? 0x01 : 0x00;
+    out[pos++] = len & 0xff;
+    out[pos++] = (len >>> 8) & 0xff;
+    const nlen = ~len & 0xffff;
+    out[pos++] = nlen & 0xff;
+    out[pos++] = (nlen >>> 8) & 0xff;
+  };
+
+  openBlock(currentBlockRem, remainingRaw <= 65535);
+
+  const pushByte = (b: number) => {
+    if (currentBlockRem === 0) {
+      currentBlockRem = Math.min(65535, remainingRaw);
+      openBlock(currentBlockRem, remainingRaw <= 65535);
+    }
+    out[pos++] = b;
+    s1 = (s1 + b) % 65521;
+    s2 = (s2 + s1) % 65521;
+    currentBlockRem--;
+    remainingRaw--;
+  };
+
+  for (let y = 0; y < height; y++) {
+    pushByte(0);
+    const rowStart = y * rowBytes;
+    const rowEnd = rowStart + rowBytes;
+    for (let i = rowStart; i < rowEnd; ) {
+      if (currentBlockRem >= 4) {
+        const take = Math.min(currentBlockRem, rowEnd - i);
+        for (let k = 0; k < take; k++) {
+          const b = rgba[i + k];
+          out[pos++] = b;
+          s1 += b;
+          s2 += s1;
+        }
+        s1 %= 65521;
+        s2 %= 65521;
+        i += take;
+        currentBlockRem -= take;
+        remainingRaw -= take;
+      } else {
+        pushByte(rgba[i++]);
+      }
+    }
+  }
+
+  writeU32(pos, ((s2 << 16) | s1) >>> 0);
+  pos += 4;
+  writeU32(pos, crc32(idatStart + 4, 4 + idatPayloadLen));
+  pos += 4;
+
+  writeU32(pos, 0);
+  out.set([73, 69, 78, 68], pos + 4);
+  writeU32(pos + 8, crc32(pos + 4, 4));
+  return out;
+}
