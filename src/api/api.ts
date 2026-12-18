@@ -15,6 +15,7 @@ import type {
   CardOptions,
   CircleOptions,
   DockOptions,
+  DropdownMenuOptions,
   InputOptions,
   KnobOptions,
   LiquidGlassOptions,
@@ -22,10 +23,14 @@ import type {
   MetaballClusterOptions,
   ModalOptions,
   PillOptions,
+  PopoverMenuOptions,
   RippleOptions,
   SegmentedOptions,
+  SelectMenuOptions,
   ShatterOptions,
+  SlideConfirmOptions,
   SliderOptions,
+  SplitActionOptions,
   SwitchOptions,
   ToastOptions,
 } from "../types/Types.ts";
@@ -43,13 +48,14 @@ import { LiquidGlassKnob } from "../components/knob.ts";
 import { LiquidGlassButton } from "../components/button.ts";
 import { LiquidGlassToast } from "../components/toast.ts";
 import { LiquidGlassModal } from "../components/modal.ts";
+import { LiquidGlassSplitAction } from "../components/splitAction.ts";
+import { LiquidGlassSlideConfirm } from "../components/slideConfirm.ts";
+import { LiquidGlassSelectMenu } from "../components/selectMenu.ts";
+import { LiquidGlassDropdownMenu } from "../components/dropdownMenu.ts";
+import { LiquidGlassPopoverMenu } from "../components/popoverMenu.ts";
 import { sharedFilterBuilder } from "../components/filters.ts";
 import { ShatterEngine } from "../effects/ShaterEngine.ts";
 import { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
-import {
-  DEFAULT_LIGHT_SOURCE,
-  type LightSourceState,
-} from "../core/CausticsUtils.ts";
 import { computeHoverProximityWeight } from "../core/OpticsMath.ts";
 import { MathUtils } from "../core/Mathutils.ts";
 import { Spring } from "../core/Spring.ts";
@@ -173,8 +179,6 @@ export class LiquidGlass {
   static instances = new Map<HTMLElement, LiquidGlassSurface>();
   static _glowPulses = new WeakMap<HTMLElement, GlowPulseInstance>();
   static orb: HTMLElement | null = null;
-  static _lightSource: LightSourceState | null = null;
-  static _lightListeners = new Set<(light: LightSourceState) => void>();
 
   static isTracking = false;
   static isMobileTracking = false;
@@ -390,17 +394,14 @@ export class LiquidGlass {
       if (existing) {
         if (existing.constructor === SurfaceCtor) {
           existing.updateOptions(options);
-          if (this._lightSource) existing.setGlobalLight(this._lightSource);
         } else {
           const placeholder = existing.releaseForReplacement();
           const next = new SurfaceCtor(el, options);
           if (placeholder) next.adoptPlaceholderFilter(placeholder);
-          if (this._lightSource) next.setGlobalLight(this._lightSource);
           this.instances.set(el, next);
         }
       } else {
         const next = new SurfaceCtor(el, options);
-        if (this._lightSource) next.setGlobalLight(this._lightSource);
         this.instances.set(el, next);
       }
     });
@@ -445,47 +446,6 @@ export class LiquidGlass {
       this.orb.remove();
       this.orb = null;
     }
-  }
-
-  /**
-   * Set the global directional/positional light source used for caustic projections
-   * and specular highlights across all active LiquidGlass surfaces.
-   */
-  static setLightSource(light: Partial<LightSourceState> | null): LightSourceState {
-    if (!light) {
-      this._lightSource = null;
-      this.instances.forEach((surface) => surface.setGlobalLight(null));
-      const def = { ...DEFAULT_LIGHT_SOURCE };
-      this._lightListeners.forEach((cb) => cb(def));
-      return def;
-    }
-    const base = this._lightSource ?? DEFAULT_LIGHT_SOURCE;
-    const next: LightSourceState = {
-      ...base,
-      ...light,
-    };
-    this._lightSource = next;
-    this.instances.forEach((surface) => surface.setGlobalLight(next));
-    this._lightListeners.forEach((cb) => cb(next));
-    return { ...next };
-  }
-
-  /** Get the active global light source state (or default). */
-  static getLightSource(): LightSourceState {
-    return { ...(this._lightSource ?? DEFAULT_LIGHT_SOURCE) };
-  }
-
-  /** Reset global light back to default 60° directional studio lighting. */
-  static resetLightSource(): LightSourceState {
-    return this.setLightSource(null);
-  }
-
-  /** Subscribe to global light source changes; returns an unsubscribe function. */
-  static onLightSourceChange(cb: (light: LightSourceState) => void): () => void {
-    this._lightListeners.add(cb);
-    return () => {
-      this._lightListeners.delete(cb);
-    };
   }
 
   /**
@@ -826,6 +786,66 @@ export class LiquidGlass {
             ? document.querySelector<HTMLElement>(container) ?? document.body
             : container;
     return new LiquidGlassModal(el, options);
+  }
+
+  /** Create a mergeable dual-key pill + arrow LiquidGlassSplitAction inside `container`. */
+  static createSplitAction(
+      container: string | HTMLElement,
+      options: SplitActionOptions = {}
+  ): LiquidGlassSplitAction {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassSplitAction(el, options);
+  }
+
+  /** Create a slide-to-confirm (alarm turn-off) LiquidGlassSlideConfirm inside `container`. */
+  static createSlideConfirm(
+      container: string | HTMLElement,
+      options: SlideConfirmOptions = {}
+  ): LiquidGlassSlideConfirm {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassSlideConfirm(el, options);
+  }
+
+  /** Create a single-value LiquidGlassSelectMenu inside `container`. */
+  static createSelectMenu(
+      container: string | HTMLElement,
+      options: SelectMenuOptions
+  ): LiquidGlassSelectMenu {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassSelectMenu(el, options);
+  }
+
+  /** Create a detached LiquidGlassDropdownMenu inside `container`. */
+  static createDropdownMenu(
+      container: string | HTMLElement,
+      options: DropdownMenuOptions
+  ): LiquidGlassDropdownMenu {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassDropdownMenu(el, options);
+  }
+
+  /** Create an anchored LiquidGlassPopoverMenu with directional glass caret inside `container`. */
+  static createPopoverMenu(
+      container: string | HTMLElement,
+      options: PopoverMenuOptions = {}
+  ): LiquidGlassPopoverMenu {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassPopoverMenu(el, options);
   }
 
   /**

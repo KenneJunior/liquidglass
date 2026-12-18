@@ -37,7 +37,6 @@ const SURFACE_OBSERVED_ATTRIBUTES = [
   "tilt-stiffness",
   "tilt-damping",
   "magnetic-pull",
-  "caustics",
   "blur",
   "saturation",
   "brightness",

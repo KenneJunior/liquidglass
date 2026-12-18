@@ -1,5 +1,3 @@
-import type { LightSourceState } from "../core/CausticsUtils.ts";
-
 /**
  * Supported optical glass shape geometries.
  * - `auto`: Infers circle / pill / card from element dimensions and border-radius
@@ -90,10 +88,6 @@ export interface LiquidGlassOptions {
   elasticity?: number;
   /** Hover glow halo & rim boost intensity multiplier (0 = off, 1 = standard, 2.5 = extreme). Default: 1 */
   hoverGlow?: number;
-  /** Transmitted caustic light arc projection intensity behind the glass (0 = off, 0.85 = standard, 2 = vivid). Default: 0.85 */
-  causticIntensity?: number;
-  /** Optional per-surface directional light override */
-  lightSource?: Partial<LightSourceState>;
 }
 
 /** Configuration options tailored for LiquidGlassCircle */
@@ -136,8 +130,6 @@ export type ResolvedSurfaceFilterOptions = Required<
     | "hoverGlow"
     | "tiltStiffness"
     | "tiltDamping"
-    | "causticIntensity"
-    | "lightSource"
   >
 > & {
   shape?: GlassShape;
@@ -147,8 +139,6 @@ export type ResolvedSurfaceFilterOptions = Required<
   hoverGlow?: number;
   tiltStiffness?: number;
   tiltDamping?: number;
-  causticIntensity?: number;
-  lightSource?: Partial<LightSourceState>;
 };
 
 /**
@@ -1038,4 +1028,250 @@ export interface MetaballClusterOptions {
   interactive?: boolean;
   /** Fired whenever connected droplet group count changes */
   onMergeChange?: (groupCount: number, totalDroplets: number) => void;
+}
+
+/**
+ * Configuration for LiquidGlassSplitAction (mergeable pill + adjacent arrow action button).
+ */
+export interface SplitActionOptions {
+  /** Primary pill button label. Default: 'Execute' */
+  label?: string;
+  /** Optional inline HTML/SVG icon rendered inside the primary pill */
+  icon?: string;
+  /** Optional inline HTML/SVG arrow icon rendered inside the adjacent arrow key */
+  arrowIcon?: string;
+  /** Optional label shown once merged (defaults to `label`) */
+  mergedLabel?: string;
+  /** Initial merged state. Default: false */
+  merged?: boolean;
+  /** Gap in px between the pill button and arrow key when separated. Default: 12 */
+  gap?: number;
+  /** Shared capsule height in px. Default: 50 */
+  height?: number;
+  /** Explicit width in px for the primary pill (auto-sizes if omitted) */
+  pillWidth?: number;
+  /** Visual tint style. Default: 'glass' */
+  variant?: "glass" | "primary" | "accent" | "danger";
+  /** Accent color for focus/rim glow and meniscus flash. Default: '#818cf8' */
+  accentColor?: string;
+  /** Optional delay in ms before automatically separating again after merge (0 = stay merged until clicked). Default: 0 */
+  autoResetMs?: number;
+  /** Refractive index of the merging glass surfaces. Default: 1.72 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 90 */
+  glassThickness?: number;
+  /** Rim bevel width in px. Default: 22 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.45 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.68 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+  /** Accessible aria-label override for primary button */
+  ariaLabel?: string;
+  /** Fired when either key is clicked and triggers the action */
+  onAction?: (source: "pill" | "arrow", merged: boolean) => void;
+  /** Fired specifically when merged state changes */
+  onMergeChange?: (merged: boolean) => void;
+}
+
+/**
+ * Configuration for LiquidGlassSlideConfirm (slide-to-turn-off alarm style glass track).
+ */
+export interface SlideConfirmOptions {
+  /** Shimmer hint text inside the track before confirmation. Default: 'Slide to turn off alarm' */
+  label?: string;
+  /** Optional subtle eyebrow/time label rendered above or beside the slider (e.g. '07:00 AM Alarm') */
+  alarmTime?: string;
+  /** Confirmation text shown once slid past threshold. Default: 'Alarm Turned Off' */
+  confirmedLabel?: string;
+  /** Optional inline HTML/SVG icon inside the draggable glass puck */
+  thumbIcon?: string;
+  /** Optional inline HTML/SVG icon rendered when confirmed */
+  confirmedIcon?: string;
+  /** Outer track width in px. Default: 336 */
+  width?: number;
+  /** Outer track height in px. Default: 66 */
+  height?: number;
+  /**Normalized threshold ratio [0.65–0.98] required to lock confirmation on release. Default: 0.84 */
+  threshold?: number;
+  /** Initial confirmed state. Default: false */
+  confirmed?: boolean;
+  /** Active progress wake color / accent. Default: '#f97316' */
+  accentColor?: string;
+  /** Confirmed emerald/success tint color. Default: '#34d399' */
+  confirmColor?: string;
+  /** Refractive index of the sliding glass puck. Default: 1.72 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 88 */
+  glassThickness?: number;
+  /** Rim bevel width in px. Default: 22 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.45 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.65 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+  /** Accessible aria-label. Default: 'Slide to confirm' */
+  ariaLabel?: string;
+  /** Fired continuously while dragging (progress 0..1) */
+  onProgress?: (progress: number) => void;
+  /** Fired when user slides past threshold and confirms */
+  onConfirm?: () => void;
+  /** Fired when the control is reset back to ready state */
+  onReset?: () => void;
+}
+
+/** Single option entry for LiquidGlassSelectMenu */
+export interface SelectMenuOption {
+  value: string;
+  label: string;
+  description?: string;
+  icon?: string;
+  disabled?: boolean;
+}
+
+/**
+ * Configuration for LiquidGlassSelectMenu (single-value glass select listbox).
+ */
+export interface SelectMenuOptions {
+  /** Selectable options */
+  options: SelectMenuOption[];
+  /** Currently selected value */
+  value?: string;
+  /** Placeholder when no value is matched. Default: 'Select material…' */
+  placeholder?: string;
+  /** Trigger and dropdown width in px. Default: 248 */
+  width?: number;
+  /** Trigger height in px. Default: 46 */
+  height?: number;
+  /** Maximum height of the floating listbox in px. Default: 240 */
+  maxHeight?: number;
+  /** Initial open state. Default: false */
+  open?: boolean;
+  /** Accent tint for checked option and hover rim. Default: '#818cf8' */
+  accentColor?: string;
+  /** Refractive index of trigger & floating menu. Default: 1.68 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 92 */
+  glassThickness?: number;
+  /** Rim bevel width in px. Default: 22 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.35 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.62 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+  /** Accessible aria-label. Default: 'Select option' */
+  ariaLabel?: string;
+  /** Fired when the selected option changes */
+  onChange?: (option: SelectMenuOption, index: number) => void;
+  /** Fired when the dropdown opens or closes */
+  onOpenChange?: (open: boolean) => void;
+}
+
+/** Action item for LiquidGlassDropdownMenu */
+export interface DropdownMenuItem {
+  id: string;
+  label: string;
+  icon?: string;
+  shortcut?: string;
+  section?: string;
+  dividerBefore?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+/**
+ * Configuration for LiquidGlassDropdownMenu (detached glass dropdown action menu).
+ */
+export interface DropdownMenuOptions {
+  /** Trigger button text. Default: 'Options' */
+  triggerLabel?: string;
+  /** Optional inline HTML/SVG trigger icon */
+  triggerIcon?: string;
+  /** Action items */
+  items: DropdownMenuItem[];
+  /** Initial open state. Default: false */
+  open?: boolean;
+  /** Horizontal alignment relative to trigger button. Default: 'left' */
+  align?: "left" | "center" | "right";
+  /** Floating dropdown panel width in px. Default: 236 */
+  menuWidth?: number;
+  /** Accent tint for sliding row highlight. Default: '#818cf8' */
+  accentColor?: string;
+  /** Refractive index. Default: 1.68 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 94 */
+  glassThickness?: number;
+  /** Rim bevel width in px. Default: 22 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.35 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.64 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+  /** Accessible aria-label. Default: 'Dropdown menu' */
+  ariaLabel?: string;
+  /** Fired when an action item is selected */
+  onSelect?: (item: DropdownMenuItem, index: number) => void;
+  /** Fired when dropdown opens or closes */
+  onOpenChange?: (open: boolean) => void;
+}
+
+/** Entry inside LiquidGlassPopoverMenu */
+export interface PopoverMenuItem {
+  id: string;
+  label: string;
+  description?: string;
+  icon?: string;
+  toggleable?: boolean;
+  checked?: boolean;
+  danger?: boolean;
+}
+
+/**
+ * Configuration for LiquidGlassPopoverMenu (anchored floating popover with directional glass caret).
+ */
+export interface PopoverMenuOptions {
+  /** Trigger button text. Default: 'Quick Lens' */
+  triggerLabel?: string;
+  /** Optional inline HTML/SVG icon on trigger button */
+  triggerIcon?: string;
+  /** Popover header title. Default: 'Surface Optics' */
+  title?: string;
+  /** Optional header subtitle. Default: 'Adjust active layer behavior' */
+  subtitle?: string;
+  /** Interactive rows or toggles rendered inside the popover */
+  items?: PopoverMenuItem[];
+  /** Preferred placement side relative to trigger. Default: 'bottom' */
+  placement?: "bottom" | "top";
+  /** Initial open state. Default: false */
+  open?: boolean;
+  /** Popover panel width in px. Default: 276 */
+  width?: number;
+  /** Accent tint. Default: '#818cf8' */
+  accentColor?: string;
+  /** Refractive index. Default: 1.72 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 96 */
+  glassThickness?: number;
+  /** Rim bevel width in px. Default: 24 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.4 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.66 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.48 */
+  aberration?: number;
+  /** Accessible aria-label. Default: 'Popover menu' */
+  ariaLabel?: string;
+  /** Fired when a popover item is clicked or toggled */
+  onSelect?: (item: PopoverMenuItem, index: number) => void;
+  /** Fired when popover opens or closes */
+  onOpenChange?: (open: boolean) => void;
 }

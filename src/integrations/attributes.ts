@@ -51,7 +51,6 @@ export function parseSurfaceAttributes(
     tiltStiffness: get("tilt-stiffness"),
     tiltDamping: get("tilt-damping"),
     magneticPull: get("magnetic-pull") ?? get("pull"),
-    causticIntensity: get("caustics"),
     cornerSmoothing: get("corner-smoothing"),
     domeCurvature: get("dome-curvature"),
     elasticity: get("elasticity"),

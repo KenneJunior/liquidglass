@@ -49,6 +49,11 @@ export { LiquidGlassKnob } from "./components/knob.ts";
 export { LiquidGlassButton } from "./components/button.ts";
 export { LiquidGlassToast } from "./components/toast.ts";
 export { LiquidGlassModal } from "./components/modal.ts";
+export { LiquidGlassSplitAction } from "./components/splitAction.ts";
+export { LiquidGlassSlideConfirm } from "./components/slideConfirm.ts";
+export { LiquidGlassSelectMenu } from "./components/selectMenu.ts";
+export { LiquidGlassDropdownMenu } from "./components/dropdownMenu.ts";
+export { LiquidGlassPopoverMenu } from "./components/popoverMenu.ts";
 export { LiquidGlassMetaballCluster } from "./effects/MetaballCluster.ts";
 
 export {
@@ -77,12 +82,44 @@ export {
   BUTTON_SIZE_METRICS,
   MODAL_SIZE_MAP,
   STAGE_BACKDROP_PRESETS,
+  TOAST_LIQUID_SPRINGS,
+  DOCK_LIQUID_SPRINGS,
+  MENU_LIQUID_SPRINGS,
+  MODAL_LIQUID_SPRINGS,
+  SEGMENTED_LIQUID_SPRINGS,
+  SPLIT_ACTION_LIQUID_SPRINGS,
+  SLIDE_CONFIRM_LIQUID_SPRINGS,
+  POPOVER_LIQUID_SPRINGS,
   resolveButtonMetrics,
   resolveButtonVariantStyle,
   resolveToastToneStyle,
   computeToastEvictions,
+  computeToastStackTransition,
+  computeDockPressImpulse,
+  computeMenuMorphGeometry,
+  computeMenuHighlightStretch,
+  computeModalLockedBounce,
+  computeSegmentedDragTarget,
+  computeSplitMergeGeometry,
+  computeSlideConfirmProgress,
+  shouldConfirmSlide,
+  computeFloatingMenuPlacement,
   resolveModalDimensions,
   normalizeStageBackdropMode,
+} from "./core/ComponentUtils.ts";
+export type {
+  ToastTransitionPhase,
+  ToastStackTransitionSpec,
+  DockPressImpulse,
+  MenuMorphInput,
+  MenuMorphGeometry,
+  ModalLockedBounce,
+  SegmentedMetric,
+  SegmentedDragTarget,
+  SplitMergeInput,
+  SplitMergeGeometry,
+  FloatingPlacementInput,
+  FloatingPlacementResult,
 } from "./core/ComponentUtils.ts";
 export {
   ALPHA_MASK_PRESETS,
@@ -95,6 +132,24 @@ export {
   createTypographyMaskUrl,
   normalizeSvgMaskMarkup,
 } from "./core/AlphaMaskUtils.ts";
+export {
+  cloneStockAssets,
+  computeStockStats7D,
+  computeSmoothSplinePath,
+  computeStockChartScene,
+  findNearestChartIndex,
+  stepSimulatedMarketTick,
+} from "./core/StockChartUtils.ts";
+export type {
+  StockPricePoint,
+  StockCardAsset,
+  StockStats7D,
+  ChartBounds,
+  ChartCoordinatePoint,
+  ChartGridTick,
+  StockChartSeriesLayout,
+  StockChartScene,
+} from "./core/StockChartUtils.ts";
 
 export type {
   AlphaMaskCategory,
@@ -124,16 +179,6 @@ export type {
   GlowPulseOptions,
   GlowPulseInstance,
 } from "./api/api.ts";
-
-export {
-  computeCausticProjection,
-  DEFAULT_LIGHT_SOURCE,
-} from "./core/CausticsUtils.ts";
-export type {
-  LightSourceState,
-  CausticProjectionInput,
-  CausticProjectionResult,
-} from "./core/CausticsUtils.ts";
 
 export {
   computeTiltSpringProfile,
@@ -194,6 +239,14 @@ export type {
   ToastOptions,
   ModalSize,
   ModalOptions,
+  SplitActionOptions,
+  SlideConfirmOptions,
+  SelectMenuOption,
+  SelectMenuOptions,
+  DropdownMenuItem,
+  DropdownMenuOptions,
+  PopoverMenuItem,
+  PopoverMenuOptions,
   MetaballDropletInput,
   MetaballClusterOptions,
   StageBackdropMode,
