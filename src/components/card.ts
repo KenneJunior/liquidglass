@@ -33,17 +33,7 @@ export class LiquidGlassCard extends LiquidGlassSurface {
     }
   }
 
-  protected override computeTransform(
-    tx: number,
-    ty: number,
-    rx: number,
-    ry: number,
-    scale = 1
-  ): string {
-    return `perspective(1000px) translate3d(${tx.toFixed(2)}px, ${ty.toFixed(
-      2
-    )}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(
-      2
-    )}deg) scale(${scale.toFixed(4)})`;
+  protected override getPerspectivePx(): number {
+    return 1000;
   }
 }

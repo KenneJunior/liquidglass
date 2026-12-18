@@ -13,6 +13,10 @@ import type {
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
 import { buildGlassFilterAsync } from "./filters.ts";
+import {
+  computeChromaticScales,
+  supportsSvgBackdropFilter,
+} from "../core/OpticsMath.ts";
 import { Spring } from "../core/Spring.ts";
 
 const SP_MORPH = [540, 42] as const;
@@ -75,10 +79,7 @@ export class LiquidGlassMenu {
   private static _useBackdrop: boolean | null = null;
   private static get useBackdrop(): boolean {
     if (this._useBackdrop === null) {
-      const t = document.createElement("div");
-      t.style.backdropFilter = "url(#test)";
-      this._useBackdrop =
-        !!(window as any).chrome && t.style.backdropFilter.includes("url");
+      this._useBackdrop = supportsSvgBackdropFilter();
     }
     return this._useBackdrop;
   }
@@ -597,22 +598,18 @@ export class LiquidGlassMenu {
     this._applyMorph(p, pressScale);
 
     if (this.filter) {
-      const maxSafe = this.filter.maxSafeScale;
-      const softClamp = (raw: number) => maxSafe * Math.tanh(raw / maxSafe);
-      const baseScale = softClamp(
-        this.filter.maxDisp * this.cfg.refractionScale * refr
+      const dispSpread = this.filter.isChromatic
+        ? Math.min(0.06, this.cfg.aberration * 0.03)
+        : 0;
+      const { scaleR, scaleG, scaleB } = computeChromaticScales(
+        this.filter.maxDisp * this.cfg.refractionScale * refr,
+        this.filter.maxSafeScale,
+        dispSpread
       );
-      this.filter.mapElG?.setAttribute("scale", baseScale.toFixed(3));
+      this.filter.mapElG?.setAttribute("scale", scaleG.toFixed(3));
       if (this.filter.isChromatic) {
-        const dispSpread = Math.min(0.06, this.cfg.aberration * 0.03);
-        this.filter.mapElR?.setAttribute(
-          "scale",
-          (baseScale * (1 - dispSpread)).toFixed(3)
-        );
-        this.filter.mapElB?.setAttribute(
-          "scale",
-          softClamp(baseScale * (1 + dispSpread)).toFixed(3)
-        );
+        this.filter.mapElR?.setAttribute("scale", scaleR.toFixed(3));
+        this.filter.mapElB?.setAttribute("scale", scaleB.toFixed(3));
       }
     }
 

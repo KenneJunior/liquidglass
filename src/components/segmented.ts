@@ -13,13 +13,22 @@ import type {
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
 import { buildGlassFilterAsync } from "./filters.ts";
+import {
+  computeChromaticScales,
+  computeGelVelocitySkew,
+  computeSegmentedOpticsBounds,
+  computeSquishTransform,
+  supportsSvgBackdropFilter,
+} from "../core/OpticsMath.ts";
 import { Spring } from "../core/Spring.ts";
 
-const SP_X = [780, 56] as const;
-const SP_W = [780, 58] as const;
-const SP_STRETCH = [650, 34] as const;
-const SP_REFR = [180, 14] as const;
-const SP_PRESS = [1400, 72] as const;
+const SP_X = [430, 22] as const;
+const SP_W = [400, 21] as const;
+const SP_STRETCH = [300, 11.5] as const;
+const SP_REFR = [210, 13] as const;
+const SP_PRESS = [420, 13.5] as const;
+const SP_BIAS = [360, 20] as const;
+const SP_SKEW = [320, 16] as const;
 
 function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
   Object.assign(el.style, props);
@@ -57,6 +66,8 @@ export class LiquidGlassSegmented {
   private spStretch: Spring;
   private spRefr: Spring;
   private spPress: Spring;
+  private spDragBias: Spring;
+  private spSkew: Spring;
 
   private root!: HTMLElement;
   private thumb!: HTMLElement;
@@ -76,10 +87,7 @@ export class LiquidGlassSegmented {
   private static _useBackdrop: boolean | null = null;
   private static get useBackdrop(): boolean {
     if (this._useBackdrop === null) {
-      const t = document.createElement("div");
-      t.style.backdropFilter = "url(#test)";
-      this._useBackdrop =
-        !!(window as any).chrome && t.style.backdropFilter.includes("url");
+      this._useBackdrop = supportsSvgBackdropFilter();
     }
     return this._useBackdrop;
   }
@@ -163,6 +171,8 @@ export class LiquidGlassSegmented {
     this.spStretch = new Spring(0, ...SP_STRETCH);
     this.spRefr = new Spring(0.75, ...SP_REFR);
     this.spPress = new Spring(1, ...SP_PRESS);
+    this.spDragBias = new Spring(0, ...SP_BIAS);
+    this.spSkew = new Spring(0, ...SP_SKEW);
 
     this.onResizeBound = () => {
       if (!this.isDestroyed) this._measureAndSnap(false);
@@ -208,7 +218,7 @@ export class LiquidGlassSegmented {
       boxSizing: "border-box",
       touchAction: "none",
       userSelect: "none",
-      overflow: "hidden",
+      overflow: "visible",
     });
     (root.style as any).webkitBackdropFilter = "blur(14px) saturate(140%)";
 
@@ -357,18 +367,23 @@ export class LiquidGlassSegmented {
     const H = Math.max(20, Math.round(this.cfg.height - this.cfg.padding * 2));
     const R = H / 2;
 
+    const { effectiveBezel, maxSafeScale } = computeSegmentedOpticsBounds(
+      H,
+      this.cfg.bezelWidth
+    );
+
     const opts: ResolvedSurfaceFilterOptions = {
       shape: "pill",
       domeCurvature: 2.4,
       glassThickness: this.cfg.glassThickness,
-      bezelWidth: this.cfg.bezelWidth,
+      bezelWidth: effectiveBezel,
       refractiveIndex: this.cfg.refractiveIndex,
       refractionScale: this.cfg.refractionScale,
       specularAlpha: this.cfg.specularAlpha,
-      backdrop: { blur: 0.9, saturation: 1.45, brightness: 1.1 },
+      backdrop: { blur: 0, saturation: 1.48, brightness: 1.07 },
       maxTilt: 0,
       reducedMotion: false,
-      aberration: this.cfg.aberration,
+      aberration: 0,
       magneticPull: 0,
     };
 
@@ -399,6 +414,13 @@ export class LiquidGlassSegmented {
     this.lastFilterW = W;
     this.lastFilterH = H;
 
+    const initialScale = computeChromaticScales(
+      result.maxDisp * this.cfg.refractionScale * this.spRefr.getValue(),
+      maxSafeScale,
+      0
+    ).scaleG;
+    result.mapElG?.setAttribute("scale", initialScale.toFixed(3));
+
     const placeholder = this.thumb.querySelector("svg");
     if (placeholder) placeholder.replaceWith(result.svg);
     else this.thumb.appendChild(result.svg);
@@ -415,22 +437,38 @@ export class LiquidGlassSegmented {
     x: number,
     w: number,
     stretch: number,
-    pressScale: number
+    pressScale: number,
+    dragBias = 0,
+    skewDeg = 0
   ): void {
-    const sx = pressScale * (1 + stretch);
-    const sy = pressScale * (1 - stretch * 0.36);
+    const { sx, sy } = computeSquishTransform(pressScale, stretch);
     this.thumb.style.width = `${w.toFixed(2)}px`;
-    this.thumb.style.transform = `translate3d(${(x - this.cfg.padding).toFixed(
-      2
-    )}px, 0, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+    this.thumb.style.transform = `translate3d(${(
+      x +
+      dragBias -
+      this.cfg.padding
+    ).toFixed(2)}px, 0, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(
+      4
+    )}) skewX(${skewDeg.toFixed(2)}deg)`;
 
-    // Gliding rim highlight shifts smoothly across track
+    // Gliding rim highlight + smooth speckle-free chromatic edge sheen
     const rootW = Math.max(1, this.root.offsetWidth);
-    const pct = Math.max(15, Math.min(85, ((x + w / 2) / rootW) * 100));
+    const pct = Math.max(
+      15,
+      Math.min(85, ((x + dragBias + w / 2) / rootW) * 100)
+    );
+    const prismAlpha = Math.min(0.28, Math.max(0, this.cfg.aberration) * 0.16);
     this.thumbRim.style.background = `radial-gradient(circle at ${pct.toFixed(
       1
     )}% 14%, rgba(255,255,255,0.36) 0%, rgba(255,255,255,0.06) 46%, transparent 76%)`;
-    this.thumbRim.style.boxShadow = `inset 0 0 18px color-mix(in srgb, ${this.cfg.accentColor} 18%, transparent)`;
+    this.thumbRim.style.boxShadow =
+      prismAlpha > 0.005
+        ? `inset 0 0 18px color-mix(in srgb, ${
+            this.cfg.accentColor
+          } 18%, transparent), inset 1.5px 0 6px rgba(56, 189, 248, ${prismAlpha.toFixed(
+            3
+          )}), inset -1.5px 0 6px rgba(192, 132, 252, ${prismAlpha.toFixed(3)})`
+        : `inset 0 0 18px color-mix(in srgb, ${this.cfg.accentColor} 18%, transparent)`;
 
     if (this.filter) {
       const roundW = Math.round(w);
@@ -460,34 +498,33 @@ export class LiquidGlassSegmented {
     const x = this.spX.update(dt);
     const w = this.spW.update(dt);
 
-    const speed = Math.abs(x - prevX) / dt;
-    const targetStretch = Math.min(this.cfg.thumbStretch, speed / 1800);
+    const vx = (x - prevX) / dt;
+    const speed = Math.abs(vx);
+    const targetStretch = Math.min(this.cfg.thumbStretch * 1.85, speed / 680);
     this.spStretch.setTarget(targetStretch);
 
     const stretch = this.spStretch.update(dt);
     const refrBoost = this.spRefr.update(dt);
     const pressScale = this.spPress.update(dt);
+    const dragBias = this.spDragBias.update(dt);
 
-    this._applyThumbTransform(x, w, stretch, pressScale);
+    this.spSkew.setTarget(computeGelVelocitySkew(vx, dragBias));
+    const skewDeg = this.spSkew.update(dt);
+
+    this._applyThumbTransform(x, w, stretch, pressScale, dragBias, skewDeg);
 
     if (this.filter) {
-      const maxSafe = this.filter.maxSafeScale;
-      const softClamp = (raw: number) => maxSafe * Math.tanh(raw / maxSafe);
-      const baseScale = softClamp(
-        this.filter.maxDisp * this.cfg.refractionScale * refrBoost
+      const thumbH = Math.max(20, Math.round(this.cfg.height - this.cfg.padding * 2));
+      const { maxSafeScale } = computeSegmentedOpticsBounds(
+        thumbH,
+        this.cfg.bezelWidth
       );
-      this.filter.mapElG?.setAttribute("scale", baseScale.toFixed(3));
-      if (this.filter.isChromatic) {
-        const dispSpread = Math.min(0.06, this.cfg.aberration * 0.03);
-        this.filter.mapElR?.setAttribute(
-          "scale",
-          (baseScale * (1 - dispSpread)).toFixed(3)
-        );
-        this.filter.mapElB?.setAttribute(
-          "scale",
-          softClamp(baseScale * (1 + dispSpread)).toFixed(3)
-        );
-      }
+      const { scaleG } = computeChromaticScales(
+        this.filter.maxDisp * this.cfg.refractionScale * refrBoost,
+        maxSafeScale,
+        0
+      );
+      this.filter.mapElG?.setAttribute("scale", scaleG.toFixed(3));
     }
 
     const settled =
@@ -495,7 +532,9 @@ export class LiquidGlassSegmented {
       this.spW.isSettled() &&
       this.spStretch.isSettled() &&
       this.spRefr.isSettled() &&
-      this.spPress.isSettled();
+      this.spPress.isSettled() &&
+      this.spDragBias.isSettled() &&
+      this.spSkew.isSettled();
 
     this.rafId =
       settled || this.isDestroyed
@@ -531,8 +570,9 @@ export class LiquidGlassSegmented {
       this.spW.setTarget(m.width);
     }
     if (changed) {
+      this.spPress.setValue(Math.min(this.spPress.getValue(), 0.79));
       this.spRefr.setValue(1.38);
-      this.spRefr.setTarget(0.8);
+      this.spRefr.setTarget(this.isPressed ? 1.18 : 0.8);
       if (emit) this.cfg.onChange(this.cfg.value, idx);
     }
     this._kick();
@@ -561,8 +601,8 @@ export class LiquidGlassSegmented {
       this.isPressed = true;
       this.dragStartX = e.clientX;
       this.root.setPointerCapture(e.pointerId);
-      this.spPress.setTarget(0.95);
-      this.spRefr.setTarget(1.15);
+      this.spPress.setTarget(0.78);
+      this.spRefr.setTarget(1.18);
 
       const idx = this._indexAtClientX(e.clientX);
       this.buttons[idx]?.focus({ preventScroll: true });
@@ -572,11 +612,20 @@ export class LiquidGlassSegmented {
 
     this.root.addEventListener("pointermove", (e: PointerEvent) => {
       if (this.isDestroyed || !this.pointerDown) return;
+      const rootRect = this.root.getBoundingClientRect();
+      const localX = e.clientX - rootRect.left;
       if (Math.abs(e.clientX - this.dragStartX) >= 3) {
         const idx = this._indexAtClientX(e.clientX);
         if (idx !== this.activeIndex) {
           this._selectIndex(idx, true);
         }
+      }
+      const m = this.segmentMetrics[this.activeIndex];
+      if (m) {
+        const center = m.left + m.width / 2;
+        const pull = Math.max(-18, Math.min(18, (localX - center) * 0.28));
+        this.spDragBias.setTarget(pull);
+        this._kick();
       }
     });
 
@@ -586,6 +635,7 @@ export class LiquidGlassSegmented {
       this.isPressed = false;
       this.spPress.setTarget(1);
       this.spRefr.setTarget(0.75);
+      this.spDragBias.setTarget(0);
       this._kick();
     };
 
@@ -594,11 +644,13 @@ export class LiquidGlassSegmented {
 
     this.root.addEventListener("pointerenter", () => {
       if (this.isDestroyed || this.isPressed) return;
+      this.spPress.setTarget(0.94);
       this.spRefr.setTarget(0.96);
       this._kick();
     });
     this.root.addEventListener("pointerleave", () => {
       if (this.isDestroyed || this.isPressed) return;
+      this.spPress.setTarget(1);
       this.spRefr.setTarget(0.75);
       this._kick();
     });
@@ -698,9 +750,7 @@ export class LiquidGlassSegmented {
       (partial.glassThickness !== undefined &&
         partial.glassThickness !== this.cfg.glassThickness) ||
       (partial.bezelWidth !== undefined &&
-        partial.bezelWidth !== this.cfg.bezelWidth) ||
-      (partial.aberration !== undefined &&
-        partial.aberration !== this.cfg.aberration);
+        partial.bezelWidth !== this.cfg.bezelWidth);
 
     if (partial.refractiveIndex !== undefined)
       this.cfg.refractiveIndex = partial.refractiveIndex;

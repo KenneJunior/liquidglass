@@ -17,6 +17,13 @@ import type {
 } from "../types/Types.ts";
 import { buildGlassFilterAsync } from "./filters.ts";
 import { MathUtils } from "../core/Mathutils.ts";
+import {
+  computeCardHoverGlow,
+  computeChromaticScales,
+  computeFluidElasticDeform,
+  type FluidElasticDeform,
+  supportsSvgBackdropFilter,
+} from "../core/OpticsMath.ts";
 import { Spring } from "../core/Spring.ts";
 
 export class LiquidGlassSurface {
@@ -39,6 +46,10 @@ export class LiquidGlassSurface {
     transX: Spring;
     transY: Spring;
     scale: Spring;
+    hoverGlow: Spring;
+    pressSquish: Spring;
+    stretchX: Spring;
+    stretchY: Spring;
   };
   protected _inner?: HTMLDivElement;
   private _filter?: FilterCacheResult;
@@ -55,15 +66,31 @@ export class LiquidGlassSurface {
   private _rebuildRaf: number | null = null;
   private _isDestroyed = false;
   private static readonly _supportsSvgBackdrop: boolean =
-    typeof window !== "undefined" &&
-    !!(window as unknown as { chrome?: unknown }).chrome;
+    supportsSvgBackdropFilter();
 
   private _isPressed = false;
+  private _isHovered = false;
+  private _pressOriginNx = 0;
+  private _pressOriginNy = 0;
+  private _lastAimNx = 0;
+  private _lastAimNy = 0;
+  private _lastAimTime = 0;
   private _pressTimer: number | null = null;
   private _buildSeq = 0;
+  private _orbitGlow: {
+    lx: number;
+    ly: number;
+    alpha: number;
+    rimDeg: number;
+    spotX: number;
+    spotY: number;
+    pulseGlow: number;
+  } | null = null;
 
   private readonly _onPointerDownBound: (e: PointerEvent) => void;
   private readonly _onPointerUpBound: () => void;
+  private readonly _onPointerEnterBound: () => void;
+  private readonly _onPointerLeaveBound: () => void;
   private readonly _onKeyDownBound: (e: KeyboardEvent) => void;
 
   constructor(
@@ -99,15 +126,42 @@ export class LiquidGlassSurface {
       shadowBlur: new Spring(12, 380 / motionScale, 26),
       shadowA: new Spring(0.12, 200 / motionScale, 18),
       refrScale: new Spring(1, 380 / motionScale, 26),
-      scale: new Spring(1, 520 / motionScale, 28),
+      scale: new Spring(1, 420 / motionScale, 16),
+      hoverGlow: new Spring(0, 320 / motionScale, 15),
+      pressSquish: new Spring(0, 480 / motionScale, 15),
+      stretchX: new Spring(0, 340 / motionScale, 16),
+      stretchY: new Spring(0, 340 / motionScale, 16),
     };
 
     this._onPointerDownBound = (e: PointerEvent) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
-      this.press();
+      const rect = this.el.getBoundingClientRect();
+      const nx =
+        rect.width > 0
+          ? MathUtils.clamp(
+              (e.clientX - (rect.left + rect.width / 2)) / (rect.width / 2),
+              -1,
+              1
+            )
+          : 0;
+      const ny =
+        rect.height > 0
+          ? MathUtils.clamp(
+              (e.clientY - (rect.top + rect.height / 2)) / (rect.height / 2),
+              -1,
+              1
+            )
+          : 0;
+      this.press(nx, ny);
     };
     this._onPointerUpBound = () => {
       if (this._isPressed) this.release();
+    };
+    this._onPointerEnterBound = () => {
+      this._setHovered(true);
+    };
+    this._onPointerLeaveBound = () => {
+      this._setHovered(false);
     };
     this._onKeyDownBound = (e: KeyboardEvent) => {
       if (this._isDestroyed) return;
@@ -159,18 +213,41 @@ export class LiquidGlassSurface {
     return [nx, ny];
   }
 
+  protected getPerspectivePx(): number {
+    return 900;
+  }
+
   protected computeTransform(
     tx: number,
     ty: number,
     rx: number,
     ry: number,
-    scale = 1
+    scale = 1,
+    deform?: FluidElasticDeform
   ): string {
-    return `perspective(900px) translate3d(${tx.toFixed(2)}px, ${ty.toFixed(
+    const base = `perspective(${this.getPerspectivePx()}px) translate3d(${tx.toFixed(
       2
-    )}px, 0) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(
+    )}px, ${ty.toFixed(2)}px, 0) rotateX(${rx.toFixed(
       2
-    )}deg) scale(${scale.toFixed(4)})`;
+    )}deg) rotateY(${ry.toFixed(2)}deg)`;
+
+    if (!deform) {
+      return `${base} scale(${scale.toFixed(4)})`;
+    }
+
+    const pressScale =
+      Math.abs(deform.pressSx - 1) > 0.0004 || Math.abs(deform.pressSy - 1) > 0.0004
+        ? ` scale(${deform.pressSx.toFixed(4)}, ${deform.pressSy.toFixed(4)})`
+        : "";
+
+    if (Math.abs(deform.dragMajor - deform.dragMinor) > 0.0005) {
+      const ang = deform.angleDeg.toFixed(2);
+      return `${base}${pressScale} rotateZ(${ang}deg) scale(${deform.dragMajor.toFixed(
+        4
+      )}, ${deform.dragMinor.toFixed(4)}) rotateZ(${(-deform.angleDeg).toFixed(2)}deg)`;
+    }
+
+    return `${base}${pressScale} scale(${deform.dragMajor.toFixed(4)})`;
   }
 
   syncCssVariables() {
@@ -235,6 +312,16 @@ export class LiquidGlassSurface {
         "--lg-magnetic-pull",
         this.jsOptions.magneticPull ?? 15
       ),
+      elasticity: MathUtils.getCssVar(
+        this.el,
+        "--lg-elasticity",
+        this.jsOptions.elasticity ?? 1
+      ),
+      hoverGlow: MathUtils.getCssVar(
+        this.el,
+        "--lg-hover-glow",
+        this.jsOptions.hoverGlow ?? 1
+      ),
       backdrop: {
         blur: MathUtils.getCssVar(
           this.el,
@@ -251,14 +338,27 @@ export class LiquidGlassSurface {
           "--lg-brightness",
           this.jsOptions.backdrop?.brightness ?? 1.0
         ),
+        grain: MathUtils.getCssVar(
+          this.el,
+          "--lg-grain",
+          this.jsOptions.backdrop?.grain ?? 0
+        ),
       },
     };
+    const hgLevel = this.opts.hoverGlow ?? 1;
+    if (hgLevel <= 0.005) {
+      this.el.setAttribute("data-lg-hover-glow", "off");
+    } else if (hgLevel >= 1.35) {
+      this.el.setAttribute("data-lg-hover-glow", "intense");
+    } else {
+      this.el.removeAttribute("data-lg-hover-glow");
+    }
   }
 
   /**
-   * Apply dynamic optical parameters (blur, saturation, brightness, specularAlpha,
-   * refractionScale, aberration) directly to the active SVG filter and sheen layer
-   * in place, avoiding expensive displacement-map re-baking.
+   * Apply dynamic optical parameters (blur, saturation, brightness, grain,
+   * specularAlpha, refractionScale, aberration) directly to the active SVG
+   * filter and sheen layer in place, avoiding expensive displacement-map re-baking.
    */
   refreshLiveVars(): void {
     if (this._isDestroyed) return;
@@ -268,8 +368,11 @@ export class LiquidGlassSurface {
     if (!LiquidGlassSurface._supportsSvgBackdrop) return;
 
     const wantsChromatic = this.opts.aberration > 0.001;
+    const wantsFrosted = (this.opts.backdrop.grain ?? 0) > 0.001;
     const topologyChanged =
-      this._filter !== undefined && this._filter.isChromatic !== wantsChromatic;
+      this._filter !== undefined &&
+      (this._filter.isChromatic !== wantsChromatic ||
+        this._filter.isFrosted !== wantsFrosted);
 
     const { W, H, R } = this._getElementBox();
     const sig = this._computeSignature(W, H, R);
@@ -317,9 +420,19 @@ export class LiquidGlassSurface {
   }
 
   private _applyLiveFilterParams(): void {
+    const hoverGlowVal = this.sp ? this.sp.hoverGlow.getValue() : 0;
+    const glow = computeCardHoverGlow(
+      hoverGlowVal,
+      this.sp ? this.sp.shadowY.getValue() : 4,
+      this.sp ? this.sp.shadowBlur.getValue() : 12,
+      this.sp ? this.sp.shadowA.getValue() : 0.12,
+      this.opts.specularAlpha,
+      this.opts.hoverGlow ?? 1
+    );
+
     if (this._inner) {
       const innerOpacity = MathUtils.clamp(
-        0.38 + this.opts.specularAlpha * 0.62,
+        0.38 + this.opts.specularAlpha * 0.62 + glow.innerOpacityBoost,
         0.2,
         1
       );
@@ -345,8 +458,99 @@ export class LiquidGlassSurface {
       fn.setAttribute("slope", String(this.opts.backdrop.brightness))
     );
 
-    this._filter.setSpecularAlpha(this.opts.specularAlpha);
+    this._filter.setFrostedGrain(
+      this.opts.backdrop.grain ?? 0,
+      this.opts.backdrop.blur ?? 0
+    );
+    if (this._orbitGlow && !this._isHovered) {
+      this._applyOrbitVisuals();
+    } else {
+      this._filter.setSpecularAlpha(glow.specularAlpha);
+    }
     this._applyFilterScales(this.sp.refrScale.getValue());
+  }
+
+  /**
+   * Used by LiquidGlass.addGlowPulse() to drive an orbiting rim specular highlight
+   * without fighting pointer hover/rest physics.
+   */
+  setOrbitGlow(
+    state: {
+      lx: number;
+      ly: number;
+      alpha: number;
+      rimDeg: number;
+      spotX: number;
+      spotY: number;
+      pulseGlow: number;
+    } | null
+  ): void {
+    if (this._isDestroyed) return;
+    this._orbitGlow = state;
+    if (!state) {
+      if (!this._af) {
+        this._filter?.setSpecularLight(0, -1);
+        this._applyLiveFilterParams();
+        if (!this._isHovered) {
+          this._withInternalStyle(() => {
+            this.el.style.boxShadow = computeCardHoverGlow(
+              0,
+              this.sp.shadowY.getValue(),
+              this.sp.shadowBlur.getValue(),
+              this.sp.shadowA.getValue(),
+              this.opts.specularAlpha,
+              this.opts.hoverGlow ?? 1
+            ).boxShadow;
+          });
+          if (this._inner) {
+            this._inner.style.setProperty("--lg-spot-x", "50%");
+            this._inner.style.setProperty("--lg-spot-y", "-20%");
+            this._inner.style.setProperty("--lg-rim-angle", "135deg");
+            this._inner.style.setProperty("--lg-glow-strength", "0");
+          }
+        }
+      }
+      return;
+    }
+    if (!this._af && !this._isHovered) {
+      this._applyOrbitVisuals();
+    }
+  }
+
+  private _applyOrbitVisuals(): void {
+    if (!this._orbitGlow) return;
+    const o = this._orbitGlow;
+    const sy = this.sp ? this.sp.shadowY.getValue() : 4;
+    const sb = this.sp ? this.sp.shadowBlur.getValue() : 12;
+    const sa = this.sp ? this.sp.shadowA.getValue() : 0.12;
+    const orbitGlow = computeCardHoverGlow(
+      o.pulseGlow,
+      sy,
+      sb,
+      sa,
+      o.alpha
+    );
+    this._withInternalStyle(() => {
+      this.el.style.boxShadow = orbitGlow.boxShadow;
+    });
+    if (this._inner) {
+      this._inner.style.setProperty("--lg-spot-x", `${o.spotX.toFixed(1)}%`);
+      this._inner.style.setProperty("--lg-spot-y", `${o.spotY.toFixed(1)}%`);
+      this._inner.style.setProperty("--lg-rim-angle", `${o.rimDeg.toFixed(1)}deg`);
+      this._inner.style.setProperty(
+        "--lg-glow-strength",
+        orbitGlow.clampedGlow.toFixed(3)
+      );
+      this._inner.style.opacity = MathUtils.clamp(
+        0.38 + o.alpha * 0.56 + orbitGlow.innerOpacityBoost * 0.75,
+        0.2,
+        1
+      ).toFixed(3);
+    }
+    if (this._filter) {
+      this._filter.setSpecularLight(o.lx, o.ly);
+      this._filter.setSpecularAlpha(o.alpha);
+    }
   }
 
   private _getElementBox(): { W: number; H: number; R: number } {
@@ -467,21 +671,58 @@ export class LiquidGlassSurface {
       borderRadius: "inherit",
       pointerEvents: "none",
       zIndex: "2",
-      transition: this.opts.reducedMotion
-        ? "none"
-        : "border-radius 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.25s ease",
       background:
-        "radial-gradient(circle at var(--lg-spot-x, 50%) var(--lg-spot-y, -20%), rgba(255,255,255,0.26) 0%, rgba(255,255,255,0.07) 26%, transparent 72%), linear-gradient(var(--lg-rim-angle, 135deg), rgba(255,255,255,0.18) 0%, transparent 42%, rgba(255,255,255,0.07) 100%)",
-      boxShadow:
-        "inset 0 1px 1px rgba(255,255,255,0.45), inset 0 -1px 1px rgba(0,0,0,0.14)",
+        "radial-gradient(circle at var(--lg-spot-x, 50%) var(--lg-spot-y, -20%), rgba(255,255,255,var(--lg-spot-a, 0.28)) 0%, rgba(190,205,255,var(--lg-spot-mid-a, 0.08)) 28%, transparent 74%), linear-gradient(var(--lg-rim-angle, 135deg), rgba(255,255,255,var(--lg-rim-a, 0.20)) 0%, transparent 44%, rgba(190,205,255,var(--lg-rim-b, 0.09)) 100%)",
       mixBlendMode: "screen",
     });
     this.el.appendChild(d);
     this._inner = d;
   }
 
+  private _setHovered(hovered: boolean): void {
+    if (this._isDestroyed) return;
+    this._isHovered = hovered;
+    if (hovered) {
+      this.el.setAttribute("data-lg-hovered", "true");
+    } else {
+      this.el.removeAttribute("data-lg-hovered");
+    }
+
+    if (this.opts.reducedMotion) {
+      const glowLevel = hovered ? 1 : 0;
+      const glow = computeCardHoverGlow(
+        glowLevel,
+        hovered ? 12 : 4,
+        hovered ? 20 : 12,
+        hovered ? 0.2 : 0.12,
+        this.opts.specularAlpha,
+        this.opts.hoverGlow ?? 1
+      );
+      this._withInternalStyle(() => {
+        this.el.style.boxShadow = glow.boxShadow;
+      });
+      this._filter?.setSpecularAlpha(glow.specularAlpha);
+      if (this._inner) {
+        this._inner.style.opacity = MathUtils.clamp(
+          0.38 + this.opts.specularAlpha * 0.62 + glow.innerOpacityBoost,
+          0.2,
+          1
+        ).toFixed(3);
+      }
+      return;
+    }
+
+    this.sp.hoverGlow.setTarget(hovered ? 1 : 0);
+    if (!this._isPressed) {
+      this.sp.scale.setTarget(hovered ? 1.028 : 1);
+    }
+    this._kick();
+  }
+
   private _bindInteractionEvents(): void {
     this.el.addEventListener("pointerdown", this._onPointerDownBound);
+    this.el.addEventListener("pointerenter", this._onPointerEnterBound);
+    this.el.addEventListener("pointerleave", this._onPointerLeaveBound);
     window.addEventListener("pointerup", this._onPointerUpBound);
     window.addEventListener("pointercancel", this._onPointerUpBound);
     this.el.addEventListener("keydown", this._onKeyDownBound);
@@ -489,6 +730,8 @@ export class LiquidGlassSurface {
 
   private _unbindInteractionEvents(): void {
     this.el.removeEventListener("pointerdown", this._onPointerDownBound);
+    this.el.removeEventListener("pointerenter", this._onPointerEnterBound);
+    this.el.removeEventListener("pointerleave", this._onPointerLeaveBound);
     window.removeEventListener("pointerup", this._onPointerUpBound);
     window.removeEventListener("pointercancel", this._onPointerUpBound);
     this.el.removeEventListener("keydown", this._onKeyDownBound);
@@ -698,20 +941,30 @@ export class LiquidGlassSurface {
   }
 
   /**
-   * Tactile press-down depth response (scale squish + refraction pulse)
+   * Tactile fluid press-down response (droplet cushion squish + refraction pulse)
    */
-  press(): void {
+  press(localNx = 0, localNy = 0): void {
     if (this._isDestroyed) return;
     this._isPressed = true;
+    this._pressOriginNx = MathUtils.clamp(localNx, -1, 1);
+    this._pressOriginNy = MathUtils.clamp(localNy, -1, 1);
 
     if (this.opts.reducedMotion) {
+      const deform = computeFluidElasticDeform({
+        baseScale: 0.985,
+        pressDepth: 0.65,
+        stretchX: 0,
+        stretchY: 0,
+        elasticity: this.opts.elasticity ?? 1,
+      });
       this._withInternalStyle(() => {
-        this.el.style.transform = this.computeTransform(0, 0, 0, 0, 0.97);
+        this.el.style.transform = this.computeTransform(0, 0, 0, 0, 1, deform);
       });
       return;
     }
 
-    this.sp.scale.setTarget(0.968);
+    this.sp.pressSquish.setTarget(1);
+    this.sp.scale.setTarget(0.992);
     this.sp.shadowY.setTarget(2);
     this.sp.shadowBlur.setTarget(8);
     this.sp.shadowA.setTarget(0.24);
@@ -721,11 +974,13 @@ export class LiquidGlassSurface {
   }
 
   /**
-   * Release press-down compression back to hover/rest state
+   * Release press-down compression with elastic droplet rebound
    */
   release(): void {
     if (this._isDestroyed) return;
     this._isPressed = false;
+    this._pressOriginNx = 0;
+    this._pressOriginNy = 0;
 
     if (this.opts.reducedMotion) {
       this._withInternalStyle(() => {
@@ -734,10 +989,15 @@ export class LiquidGlassSurface {
       return;
     }
 
-    this.sp.scale.setTarget(1);
-    this.sp.shadowY.setTarget(4);
-    this.sp.shadowBlur.setTarget(12);
-    this.sp.shadowA.setTarget(0.12);
+    this.sp.pressSquish.setTarget(0);
+    this.sp.scale.setTarget(this._isHovered ? 1.028 : 1);
+    if (!this._isHovered) {
+      this.sp.stretchX.setTarget(0);
+      this.sp.stretchY.setTarget(0);
+    }
+    this.sp.shadowY.setTarget(this._isHovered ? 12 : 4);
+    this.sp.shadowBlur.setTarget(this._isHovered ? 20 : 12);
+    this.sp.shadowA.setTarget(this._isHovered ? 0.2 : 0.12);
     this.sp.refrScale.setTarget(1);
     this._kick();
   }
@@ -746,23 +1006,69 @@ export class LiquidGlassSurface {
     if (this._isDestroyed) return;
     this.syncCssVariables();
     const [ax, ay] = this.normalizeAim(nx, ny);
+    const hoveringDirect = this._isHovered || this.el.matches(":hover");
+    if (hoveringDirect && !this._isHovered) {
+      this._setHovered(true);
+    }
+
+    const now = performance.now();
+    const dt = this._lastAimTime > 0 ? Math.max(0.008, Math.min(0.08, (now - this._lastAimTime) / 1000)) : 0.016;
+    const velX = (ax - this._lastAimNx) / dt;
+    const velY = (ay - this._lastAimNy) / dt;
+    this._lastAimNx = ax;
+    this._lastAimNy = ay;
+    this._lastAimTime = now;
+
+    // Fluid drag + velocity stretch vector (works both on hover pull and press-drag)
+    const dragDeltaX = this._isPressed ? (ax - this._pressOriginNx) * 1.15 : 0;
+    const dragDeltaY = this._isPressed ? (ay - this._pressOriginNy) * 1.15 : 0;
+    const pullFactor = this.opts.magneticPull > 0 ? 0.36 : 0.2;
+    const targetStretchX = MathUtils.clamp(
+      ax * pullFactor + dragDeltaX + velX * 0.06,
+      -1.4,
+      1.4
+    );
+    const targetStretchY = MathUtils.clamp(
+      ay * pullFactor + dragDeltaY + velY * 0.06,
+      -1.4,
+      1.4
+    );
 
     if (this.opts.reducedMotion) {
+      const sy = 12 + Math.abs(ay) * 14,
+        sb = 18 + Math.abs(ay) * 22,
+        sa = 0.18 + Math.abs(ay) * 0.14;
+      const glow = computeCardHoverGlow(
+        hoveringDirect ? 1 : 0,
+        sy,
+        sb,
+        sa,
+        this.opts.specularAlpha,
+        this.opts.hoverGlow ?? 1
+      );
+      const deform = computeFluidElasticDeform({
+        baseScale: this._isPressed ? 0.985 : hoveringDirect ? 1.02 : 1,
+        pressDepth: this._isPressed ? 0.65 : 0,
+        stretchX: targetStretchX * 0.4,
+        stretchY: targetStretchY * 0.4,
+        elasticity: this.opts.elasticity ?? 1,
+      });
       this._withInternalStyle(() => {
         this.el.style.transform = this.computeTransform(
           ax * this.opts.magneticPull,
           ay * this.opts.magneticPull,
           ay * -this.opts.maxTilt,
           ax * this.opts.maxTilt,
-          this._isPressed ? 0.97 : 1
+          1,
+          deform
         );
-        const sy = 12 + Math.abs(ay) * 14,
-          sb = 18 + Math.abs(ay) * 22,
-          sa = 0.18 + Math.abs(ay) * 0.14;
-        this.el.style.boxShadow = `0 ${sy}px ${sb}px rgba(0,0,0,${sa})`;
+        this.el.style.boxShadow = glow.boxShadow;
       });
       if (this._filter) {
-        this._filter.setSpecularLight(ax * 60, ay * 60);
+        if (hoveringDirect || !this._orbitGlow) {
+          this._filter.setSpecularLight(ax * 60, ay * 60);
+          this._filter.setSpecularAlpha(glow.specularAlpha);
+        }
         if (this._filter.mapElG) {
           this._applyFilterScales(1 + Math.sqrt(ax * ax + ay * ay) * 0.22, ax, ay);
         }
@@ -774,6 +1080,8 @@ export class LiquidGlassSurface {
     this.sp.tiltY.setTarget(ax * this.opts.maxTilt);
     this.sp.transX.setTarget(ax * this.opts.magneticPull);
     this.sp.transY.setTarget(ay * this.opts.magneticPull);
+    this.sp.stretchX.setTarget(targetStretchX);
+    this.sp.stretchY.setTarget(targetStretchY);
     this.sp.contentX.setTarget(-ax * 5);
     this.sp.contentY.setTarget(-ay * 5);
     this.sp.lightX.setTarget(50 + ax * 60);
@@ -782,14 +1090,29 @@ export class LiquidGlassSurface {
       this.sp.shadowY.setTarget(12 + Math.abs(ay) * 14);
       this.sp.shadowBlur.setTarget(18 + Math.abs(ay) * 22);
       this.sp.shadowA.setTarget(0.18 + Math.abs(ay) * 0.14);
-      this.sp.refrScale.setTarget(1 + Math.sqrt(ax * ax + ay * ay) * 0.22);
+      this.sp.refrScale.setTarget(
+        1 + Math.sqrt(ax * ax + ay * ay) * 0.22 + (hoveringDirect ? 0.08 : 0)
+      );
     }
     this._kick();
   }
 
   rest() {
     if (this._isDestroyed) return;
+    if (this._isHovered && !this.el.matches(":hover")) {
+      this._isHovered = false;
+      this.el.removeAttribute("data-lg-hovered");
+    }
+    this._lastAimTime = 0;
     if (this.opts.reducedMotion) {
+      const glow = computeCardHoverGlow(
+        this._isHovered ? 1 : 0,
+        4,
+        12,
+        0.12,
+        this.opts.specularAlpha,
+        this.opts.hoverGlow ?? 1
+      );
       this._withInternalStyle(() => {
         this.el.style.transform = this.computeTransform(
           0,
@@ -798,13 +1121,16 @@ export class LiquidGlassSurface {
           0,
           this._isPressed ? 0.97 : 1
         );
-        this.el.style.boxShadow = `0 4px 12px rgba(0,0,0,0.12)`;
+        this.el.style.boxShadow = glow.boxShadow;
       });
-      if (this._filter) {
+      if (this._orbitGlow && !this._isHovered) {
+        this._applyOrbitVisuals();
+      } else if (this._filter) {
         this._filter.setSpecularLight(0, -1);
-        if (this._filter.mapElG) {
-          this._applyFilterScales(1, 0, 0);
-        }
+        this._filter.setSpecularAlpha(glow.specularAlpha);
+      }
+      if (this._filter?.mapElG) {
+        this._applyFilterScales(1, 0, 0);
       }
       return;
     }
@@ -813,10 +1139,19 @@ export class LiquidGlassSurface {
     this.sp.tiltY.setTarget(0);
     this.sp.transX.setTarget(0);
     this.sp.transY.setTarget(0);
+    this.sp.stretchX.setTarget(0);
+    this.sp.stretchY.setTarget(0);
     this.sp.lightX.setTarget(50);
     this.sp.lightY.setTarget(-20);
     this.sp.contentX.setTarget(0);
     this.sp.contentY.setTarget(0);
+    if (!this._isHovered) {
+      this.sp.hoverGlow.setTarget(0);
+      if (!this._isPressed) {
+        this.sp.scale.setTarget(1);
+        this.sp.pressSquish.setTarget(0);
+      }
+    }
     if (!this._isPressed) {
       this.sp.shadowY.setTarget(4);
       this.sp.shadowBlur.setTarget(12);
@@ -853,6 +1188,10 @@ export class LiquidGlassSurface {
       sa = this.sp.shadowA.update(dt);
     const rs = this.sp.refrScale.update(dt);
     const sc = this.sp.scale.update(dt);
+    const hg = this.sp.hoverGlow.update(dt);
+    const ps = this.sp.pressSquish.update(dt);
+    const sx = this.sp.stretchX.update(dt);
+    const syVec = this.sp.stretchY.update(dt);
 
     const tx = this.sp.transX.update(dt);
     const ty = this.sp.transY.update(dt);
@@ -863,24 +1202,67 @@ export class LiquidGlassSurface {
     this.sp.contentX.update(dt);
     this.sp.contentY.update(dt);
 
-    this._withInternalStyle(() => {
-      this.el.style.transform = this.computeTransform(tx, ty, rx, ry, sc);
-      this.el.style.boxShadow = `0 ${sy.toFixed(2)}px ${sb.toFixed(
-        2
-      )}px rgba(0,0,0,${sa.toFixed(3)})`;
+    const deform = computeFluidElasticDeform({
+      baseScale: sc,
+      pressDepth: ps,
+      stretchX: sx + this.sp.transX.getVelocity() * 0.008,
+      stretchY: syVec + this.sp.transY.getVelocity() * 0.008,
+      elasticity: this.opts.elasticity ?? 1,
     });
 
-    const dirX = lx - 50;
-    const dirY = ly - 50;
+    const useOrbit = Boolean(this._orbitGlow) && !this._isHovered && hg < 0.05;
+    const glow = computeCardHoverGlow(
+      useOrbit ? this._orbitGlow!.pulseGlow : hg,
+      sy,
+      sb,
+      sa,
+      useOrbit ? this._orbitGlow!.alpha : this.opts.specularAlpha,
+      useOrbit ? 1 : this.opts.hoverGlow ?? 1
+    );
+
+    this._withInternalStyle(() => {
+      this.el.style.transform = this.computeTransform(tx, ty, rx, ry, sc, deform);
+      this.el.style.boxShadow = glow.boxShadow;
+    });
+
+    const dirX = useOrbit ? this._orbitGlow!.lx : lx - 50;
+    const dirY = useOrbit ? this._orbitGlow!.ly : ly - 50;
 
     if (this._inner) {
-      this._inner.style.setProperty("--lg-spot-x", `${lx}%`);
-      this._inner.style.setProperty("--lg-spot-y", `${ly}%`);
-      const rimDeg = (Math.atan2(dirY, dirX) * 180) / Math.PI + 90;
-      this._inner.style.setProperty("--lg-rim-angle", `${rimDeg.toFixed(1)}deg`);
+      if (useOrbit) {
+        this._inner.style.setProperty("--lg-spot-x", `${this._orbitGlow!.spotX.toFixed(1)}%`);
+        this._inner.style.setProperty("--lg-spot-y", `${this._orbitGlow!.spotY.toFixed(1)}%`);
+        this._inner.style.setProperty("--lg-rim-angle", `${this._orbitGlow!.rimDeg.toFixed(1)}deg`);
+        this._inner.style.setProperty(
+          "--lg-glow-strength",
+          glow.clampedGlow.toFixed(3)
+        );
+        this._inner.style.opacity = MathUtils.clamp(
+          0.38 + this._orbitGlow!.alpha * 0.56 + glow.innerOpacityBoost * 0.75,
+          0.2,
+          1
+        ).toFixed(3);
+      } else {
+        this._inner.style.setProperty("--lg-spot-x", `${lx}%`);
+        this._inner.style.setProperty("--lg-spot-y", `${ly}%`);
+        const rimDeg = (Math.atan2(dirY, dirX) * 180) / Math.PI + 90;
+        this._inner.style.setProperty("--lg-rim-angle", `${rimDeg.toFixed(1)}deg`);
+        this._inner.style.setProperty(
+          "--lg-glow-strength",
+          glow.clampedGlow.toFixed(3)
+        );
+        this._inner.style.opacity = MathUtils.clamp(
+          0.38 + this.opts.specularAlpha * 0.62 + glow.innerOpacityBoost,
+          0.2,
+          1
+        ).toFixed(3);
+      }
     }
     if (this._filter) {
       this._filter.setSpecularLight(dirX, dirY);
+      this._filter.setSpecularAlpha(
+        useOrbit ? this._orbitGlow!.alpha : glow.specularAlpha
+      );
       if (this._filter.mapElG) {
         this._applyFilterScales(rs, dirX / 60, dirY / 60);
       }
@@ -895,32 +1277,29 @@ export class LiquidGlassSurface {
   private _applyFilterScales(rs: number, aimX = 0, aimY = 0): void {
     if (!this._filter?.mapElG) return;
     const maxSafe = this._filter.maxSafeScale;
-    const softClamp = (raw: number) => maxSafe * Math.tanh(raw / maxSafe);
-
-    const baseScale = softClamp(
-      this._filter.maxDisp * this.opts.refractionScale * rs
-    );
-    this._lastAppliedBaseScale = baseScale;
+    const rawBase = this._filter.maxDisp * this.opts.refractionScale * rs;
 
     if (!this._filter.isChromatic) {
-      this._filter.mapElG.setAttribute("scale", baseScale.toString());
+      const { scaleG } = computeChromaticScales(rawBase, maxSafe, 0);
+      this._lastAppliedBaseScale = scaleG;
+      this._filter.mapElG.setAttribute("scale", scaleG.toString());
       return;
     }
 
-    const dispSpread = Math.min(0.24, this.opts.aberration * 0.12);
+    const dispSpread = Math.min(0.42, this.opts.aberration * 0.14);
+    const { scaleR, scaleG, scaleB } = computeChromaticScales(
+      rawBase,
+      maxSafe,
+      dispSpread
+    );
+    this._lastAppliedBaseScale = scaleG;
 
-    this._filter.mapElR?.setAttribute(
-      "scale",
-      (baseScale * (1 - dispSpread)).toString()
-    );
-    this._filter.mapElG.setAttribute("scale", baseScale.toString());
-    this._filter.mapElB?.setAttribute(
-      "scale",
-      softClamp(baseScale * (1 + dispSpread)).toString()
-    );
+    this._filter.mapElR?.setAttribute("scale", scaleR.toString());
+    this._filter.mapElG.setAttribute("scale", scaleG.toString());
+    this._filter.mapElB?.setAttribute("scale", scaleB.toString());
 
     if (this._filter.offsetR || this._filter.offsetB) {
-      const shift = Math.min(0.9, this.opts.aberration * 4.5);
+      const shift = Math.min(2.2, this.opts.aberration * 0.75);
       const dx = aimX * shift;
       const dy = aimY * shift;
       this._filter.offsetR?.setAttribute("dx", (-dx).toFixed(2));
@@ -991,6 +1370,7 @@ export class LiquidGlassSurface {
     this._inner?.remove();
     this._inner = undefined;
     this.el.removeAttribute("data-lg-surface");
+    this.el.removeAttribute("data-lg-hovered");
     this._withInternalStyle(() => {
       this.el.style.backdropFilter = "";
       this.el.style.removeProperty("-webkit-backdrop-filter");
