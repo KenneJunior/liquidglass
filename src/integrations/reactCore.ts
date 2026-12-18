@@ -1,0 +1,293 @@
+import type {
+  ButtonOptions,
+  CardOptions,
+  CircleOptions,
+  DockOptions,
+  InputOptions,
+  KnobOptions,
+  LiquidGlassOptions,
+  MenuOptions,
+  MetaballClusterOptions,
+  PillOptions,
+  SegmentedOptions,
+  SliderOptions,
+  SwitchOptions,
+} from "../types/Types.ts";
+import type { LightSourceState } from "../core/CausticsUtils.ts";
+import type { LiquidGlassButton } from "../components/button.ts";
+import type { LiquidGlassDock } from "../components/dock.ts";
+import type { LiquidGlassInput } from "../components/input.ts";
+import type { LiquidGlassKnob } from "../components/knob.ts";
+import type { LiquidGlassMenu } from "../components/menu.ts";
+import type { LiquidGlassSegmented } from "../components/segmented.ts";
+import type { LiquidGlassSlider } from "../components/slider.ts";
+import type { LiquidGlassSurface } from "../components/surface.ts";
+import type { LiquidGlassSwitch } from "../components/switch.ts";
+import type { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
+
+/** Structural subset of React hooks API needed by createLiquidGlassHooks(React) */
+export interface ReactHooksApi {
+  useRef<T>(initialValue: T): { current: T };
+  useEffect(effect: () => void | (() => void), deps?: readonly unknown[]): void;
+  useState<S>(
+    initialState: S | (() => S)
+  ): [S, (next: S | ((prev: S) => S)) => void];
+}
+
+export type ReactCleanupRefCallback<T extends HTMLElement = HTMLElement> = (
+  el: T | null
+) => () => void;
+
+export interface LiquidGlassRuntimeAdapter {
+  instances: Map<HTMLElement, LiquidGlassSurface>;
+  init(el: HTMLElement, options?: LiquidGlassOptions): void;
+  initCard(el: HTMLElement, options?: CardOptions): void;
+  initPill(el: HTMLElement, options?: PillOptions): void;
+  initCircle(el: HTMLElement, options?: CircleOptions): void;
+  destroy(el: HTMLElement): void;
+  createSlider(el: HTMLElement, options?: SliderOptions): LiquidGlassSlider;
+  createSwitch(el: HTMLElement, options: SwitchOptions): LiquidGlassSwitch;
+  createSegmented(el: HTMLElement, options: SegmentedOptions): LiquidGlassSegmented;
+  createDock(el: HTMLElement, options: DockOptions): LiquidGlassDock;
+  createMenu(el: HTMLElement, options: MenuOptions): LiquidGlassMenu;
+  createInput(el: HTMLElement, options?: InputOptions): LiquidGlassInput;
+  createKnob(el: HTMLElement, options?: KnobOptions): LiquidGlassKnob;
+  createButton(el: HTMLElement, options?: ButtonOptions): LiquidGlassButton;
+  createMetaballCluster(
+    el: HTMLElement,
+    options?: MetaballClusterOptions
+  ): LiquidGlassMetaballCluster;
+  setLightSource(light: Partial<LightSourceState> | null): LightSourceState;
+  getLightSource(): LightSourceState;
+  onLightSourceChange(cb: (light: LightSourceState) => void): () => void;
+}
+
+export function createSurfaceCleanupRef<
+  TOpts extends LiquidGlassOptions,
+  T extends HTMLElement
+>(
+  runtime: Pick<LiquidGlassRuntimeAdapter, "destroy">,
+  initFn: (el: HTMLElement, opts: TOpts) => void,
+  options: TOpts
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    initFn(el, options);
+    return () => {
+      runtime.destroy(el);
+    };
+  };
+}
+
+export function createLiquidGlassHooksWithRuntime(
+  react: ReactHooksApi,
+  runtime: LiquidGlassRuntimeAdapter
+) {
+  function useSurfaceHook<T extends HTMLElement, TOpts extends LiquidGlassOptions>(
+    initFn: (el: HTMLElement, opts: TOpts) => void,
+    options: TOpts,
+    deps: readonly unknown[] = []
+  ) {
+    const ref = react.useRef<T | null>(null);
+    const [surface, setSurface] = react.useState<LiquidGlassSurface | null>(null);
+    const latestOpts = react.useRef(options);
+    latestOpts.current = options;
+
+    react.useEffect(() => {
+      const el = ref.current;
+      if (!el) return;
+      initFn(el, latestOpts.current);
+      setSurface(runtime.instances.get(el) ?? null);
+      return () => {
+        runtime.destroy(el);
+        setSurface(null);
+      };
+    }, []);
+
+    react.useEffect(() => {
+      const el = ref.current;
+      if (!el) return;
+      runtime.instances.get(el)?.updateOptions(options);
+    }, deps);
+
+    return { ref, surface };
+  }
+
+  function useWidgetHook<
+    TInstance extends { destroy(): void; updateOptions?(opts: TOpts): void },
+    TOpts,
+    T extends HTMLElement = HTMLDivElement
+  >(
+    factory: (el: HTMLElement, opts: TOpts) => TInstance,
+    options: TOpts,
+    deps: readonly unknown[] = []
+  ) {
+    const ref = react.useRef<T | null>(null);
+    const [instance, setInstance] = react.useState<TInstance | null>(null);
+    const latestOpts = react.useRef(options);
+    latestOpts.current = options;
+
+    react.useEffect(() => {
+      const el = ref.current;
+      if (!el) return;
+      const created = factory(el, latestOpts.current);
+      setInstance(created);
+      return () => {
+        created.destroy();
+        setInstance(null);
+      };
+    }, []);
+
+    react.useEffect(() => {
+      if (instance && typeof instance.updateOptions === "function") {
+        instance.updateOptions(options);
+      }
+    }, deps);
+
+    return { ref, instance };
+  }
+
+  return {
+    useLiquidGlass: <T extends HTMLElement = HTMLDivElement>(
+      options: LiquidGlassOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useSurfaceHook<T, LiquidGlassOptions>(
+        (el, o) => runtime.init(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassCard: <T extends HTMLElement = HTMLDivElement>(
+      options: CardOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useSurfaceHook<T, CardOptions>(
+        (el, o) => runtime.initCard(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassPill: <T extends HTMLElement = HTMLDivElement>(
+      options: PillOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useSurfaceHook<T, PillOptions>(
+        (el, o) => runtime.initPill(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassCircle: <T extends HTMLElement = HTMLDivElement>(
+      options: CircleOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useSurfaceHook<T, CircleOptions>(
+        (el, o) => runtime.initCircle(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassSlider: <T extends HTMLElement = HTMLDivElement>(
+      options: SliderOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassSlider, SliderOptions, T>(
+        (el, o) => runtime.createSlider(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassSwitch: <T extends HTMLElement = HTMLDivElement>(
+      options: SwitchOptions,
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassSwitch, SwitchOptions, T>(
+        (el, o) => runtime.createSwitch(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassSegmented: <T extends HTMLElement = HTMLDivElement>(
+      options: SegmentedOptions,
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassSegmented, SegmentedOptions, T>(
+        (el, o) => runtime.createSegmented(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassDock: <T extends HTMLElement = HTMLDivElement>(
+      options: DockOptions,
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassDock, DockOptions, T>(
+        (el, o) => runtime.createDock(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassMenu: <T extends HTMLElement = HTMLDivElement>(
+      options: MenuOptions,
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassMenu, MenuOptions, T>(
+        (el, o) => runtime.createMenu(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassInput: <T extends HTMLElement = HTMLDivElement>(
+      options: InputOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassInput, InputOptions, T>(
+        (el, o) => runtime.createInput(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassKnob: <T extends HTMLElement = HTMLDivElement>(
+      options: KnobOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassKnob, KnobOptions, T>(
+        (el, o) => runtime.createKnob(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassButton: <T extends HTMLElement = HTMLDivElement>(
+      options: ButtonOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassButton, ButtonOptions, T>(
+        (el, o) => runtime.createButton(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassMetaballs: <T extends HTMLElement = HTMLDivElement>(
+      options: MetaballClusterOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassMetaballCluster, MetaballClusterOptions, T>(
+        (el, o) => runtime.createMetaballCluster(el, o),
+        options,
+        deps
+      ),
+
+    useLightSource: (initial?: Partial<LightSourceState>) => {
+      const [light, setLight] = react.useState<LightSourceState>(() =>
+        initial ? runtime.setLightSource(initial) : runtime.getLightSource()
+      );
+      react.useEffect(() => {
+        return runtime.onLightSourceChange(setLight);
+      }, []);
+      const updateLight = (next: Partial<LightSourceState> | null) =>
+        runtime.setLightSource(next);
+      return [light, updateLight] as const;
+    },
+  };
+}
