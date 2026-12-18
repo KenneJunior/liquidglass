@@ -189,6 +189,8 @@ export class GlassFilterBuilder {
 
     if (maskUrl) {
       this.applyElementMask(el, maskUrl);
+    } else {
+      this.clearElementMask(el);
     }
 
     const id = this.generateFilterId();
@@ -292,8 +294,6 @@ export class GlassFilterBuilder {
 
     if (maskUrl) {
       maskImg = await MathUtils.loadImage(maskUrl);
-      maskImg.width = W;
-      maskImg.height = H;
       this.applyElementMask(el, maskUrl);
 
       const c = document.createElement("canvas");
@@ -301,7 +301,15 @@ export class GlassFilterBuilder {
       c.height = H;
       const ctx = c.getContext("2d", { willReadFrequently: true });
       if (ctx) {
-        ctx.drawImage(maskImg, 0, 0, W, H);
+        const natW = maskImg.naturalWidth || maskImg.width || W;
+        const natH = maskImg.naturalHeight || maskImg.height || H;
+        const scale = Math.min(W / Math.max(1, natW), H / Math.max(1, natH));
+        const drawW = natW * scale;
+        const drawH = natH * scale;
+        const dx = (W - drawW) * 0.5;
+        const dy = (H - drawH) * 0.5;
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(maskImg, dx, dy, drawW, drawH);
         const imgData = ctx.getImageData(0, 0, W, H);
         maskBuffer = imgData.data.buffer;
       }
@@ -425,14 +433,39 @@ export class GlassFilterBuilder {
     const s = el.style as CSSStyleDeclaration & {
       webkitMaskImage?: string;
       webkitMaskSize?: string;
+      webkitMaskPosition?: string;
       webkitMaskRepeat?: string;
     };
-    s.maskImage = `url('${maskUrl}')`;
-    s.webkitMaskImage = `url('${maskUrl}')`;
-    s.maskSize = "100% 100%";
-    s.webkitMaskSize = "100% 100%";
-    s.maskRepeat = "no-repeat";
-    s.webkitMaskRepeat = "no-repeat";
+    const nextMask = `url("${maskUrl}")`;
+    if (s.maskImage !== nextMask) s.maskImage = nextMask;
+    if (s.webkitMaskImage !== nextMask) s.webkitMaskImage = nextMask;
+    if (s.maskSize !== "contain") s.maskSize = "contain";
+    if (s.webkitMaskSize !== "contain") s.webkitMaskSize = "contain";
+    if (s.maskPosition !== "center") s.maskPosition = "center";
+    if (s.webkitMaskPosition !== "center") s.webkitMaskPosition = "center";
+    if (s.maskRepeat !== "no-repeat") s.maskRepeat = "no-repeat";
+    if (s.webkitMaskRepeat !== "no-repeat") s.webkitMaskRepeat = "no-repeat";
+  }
+
+  /**
+   * Clear inline CSS mask image properties when `data-lg-mask` is removed
+   */
+  private clearElementMask(el: HTMLElement): void {
+    const s = el.style as CSSStyleDeclaration & {
+      webkitMaskImage?: string;
+      webkitMaskSize?: string;
+      webkitMaskPosition?: string;
+      webkitMaskRepeat?: string;
+    };
+    if (!s.maskImage && !s.webkitMaskImage) return;
+    s.maskImage = "";
+    s.webkitMaskImage = "";
+    s.maskSize = "";
+    s.webkitMaskSize = "";
+    s.maskPosition = "";
+    s.webkitMaskPosition = "";
+    s.maskRepeat = "";
+    s.webkitMaskRepeat = "";
   }
 
   /**

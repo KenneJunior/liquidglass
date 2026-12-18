@@ -1,3 +1,5 @@
+import type { LightSourceState } from "../core/CausticsUtils.ts";
+
 /**
  * Supported optical glass shape geometries.
  * - `auto`: Infers circle / pill / card from element dimensions and border-radius
@@ -62,20 +64,20 @@ export interface LiquidGlassOptions {
   /** Maximum tilt angle in degrees when tilting based on pointer. Default: 7 */
   maxTilt?: number;
 
+  /** Spring stiffness for hover 3D tilt (higher = snappier). Default: 180 (150 on cards) */
+  tiltStiffness?: number;
+
+  /** Spring damping for hover 3D tilt transitions (higher = smoother viscous glide). Default: 25 */
+  tiltDamping?: number;
+
   /** Respect system prefers-reduced-motion setting. Default: false */
   reducedMotion?: boolean;
 
   /** Enable the ambient orb effects following the pointer. Default: true */
   enableOrb?: boolean;
 
-  /** Color of the orb as a CSS hex, rgb(), or rgba() string. Default: '#7c8cff' */
+  /** Color of the orb as an rgba() string. Default: soft indigo glow ('rgba(165,180,252,0.42)') */
   orbColor?: string;
-
-  /** Diameter of the ambient orb in pixels. Default: 420 */
-  orbSize?: number;
-
-  /** Luminance multiplier for the ambient orb (0.1–2.5). Default: 1 */
-  orbIntensity?: number;
 
   /** Enable mobile device orientation (gyroscope) support. Default: true */
   enableMobileSupport?: boolean;
@@ -88,6 +90,10 @@ export interface LiquidGlassOptions {
   elasticity?: number;
   /** Hover glow halo & rim boost intensity multiplier (0 = off, 1 = standard, 2.5 = extreme). Default: 1 */
   hoverGlow?: number;
+  /** Transmitted caustic light arc projection intensity behind the glass (0 = off, 0.85 = standard, 2 = vivid). Default: 0.85 */
+  causticIntensity?: number;
+  /** Optional per-surface directional light override */
+  lightSource?: Partial<LightSourceState>;
 }
 
 /** Configuration options tailored for LiquidGlassCircle */
@@ -122,14 +128,16 @@ export type ResolvedSurfaceFilterOptions = Required<
     LiquidGlassOptions,
     | "enableOrb"
     | "orbColor"
-    | "orbSize"
-    | "orbIntensity"
     | "enableMobileSupport"
     | "shape"
     | "domeCurvature"
     | "cornerSmoothing"
     | "elasticity"
     | "hoverGlow"
+    | "tiltStiffness"
+    | "tiltDamping"
+    | "causticIntensity"
+    | "lightSource"
   >
 > & {
   shape?: GlassShape;
@@ -137,6 +145,10 @@ export type ResolvedSurfaceFilterOptions = Required<
   cornerSmoothing?: number;
   elasticity?: number;
   hoverGlow?: number;
+  tiltStiffness?: number;
+  tiltDamping?: number;
+  causticIntensity?: number;
+  lightSource?: Partial<LightSourceState>;
 };
 
 /**
@@ -800,4 +812,230 @@ export interface KnobOptions {
   onChange?: (value: number) => void;
   /** Fired when a drag, wheel, or keyboard adjustment finishes */
   onCommit?: (value: number) => void;
+}
+
+export type {
+  ButtonSize,
+  ButtonVariant,
+  ModalSize,
+  StageBackdropMode,
+  ToastPosition,
+  ToastTone,
+} from "../core/ComponentUtils.ts";
+
+/**
+ * Configuration for LiquidGlassButton.
+ */
+export interface ButtonOptions {
+  /** Visible button label. Default: 'Refract' */
+  label?: string;
+  /** Optional inline HTML/SVG icon rendered beside the label */
+  icon?: string;
+  /** Icon placement relative to label. Default: 'left' */
+  iconPosition?: "left" | "right";
+  /** Visual variant. Default: 'glass' */
+  variant?: "glass" | "primary" | "accent" | "danger";
+  /** Size preset. Default: 'md' */
+  size?: "sm" | "md" | "lg";
+  /** Use full capsule border-radius (true) or rounded-rect (false). Default: true */
+  pill?: boolean;
+  /** Explicit border-radius override in px when pill is false */
+  borderRadius?: number;
+  /** Optional explicit width in px (auto-sizes to content when omitted) */
+  width?: number;
+  /** Show an animated loading spinner and pause interaction. Default: false */
+  loading?: boolean;
+  /** Disable pointer & keyboard activation. Default: false */
+  disabled?: boolean;
+  /** Emit LiquidGlass.addRipple wave on click. Default: true */
+  ripple?: boolean;
+  /** Accent tint hex or CSS color. Default: '#818cf8' */
+  accentColor?: string;
+  /** Spring scale multiplier on press (0.85–1). Default: 0.94 */
+  pressScale?: number;
+  /** Hover lift scale multiplier (1–1.1). Default: 1.03 */
+  hoverScale?: number;
+  /** Refractive index of the glass button. Default: 1.7 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 90 */
+  glassThickness?: number;
+  /** Rim transition width in px. Default: 22 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.4 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.65 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+  /** Accessible aria-label override */
+  ariaLabel?: string;
+  /** Click callback */
+  onClick?: (event: MouseEvent) => void;
+}
+
+/**
+ * Payload for showing a single toast notification via LiquidGlassToast.
+ */
+export interface ToastItemOptions {
+  /** Optional stable identifier */
+  id?: string;
+  /** Main notification headline */
+  title: string;
+  /** Optional secondary detail text */
+  detail?: string;
+  /** Optional monospace pill badge (e.g. '2.4ms', 'Saved') */
+  badge?: string;
+  /** Semantic tone affecting icon and edge tint. Default: 'info' */
+  tone?: "info" | "success" | "warn" | "error";
+  /** Auto-dismiss delay in ms (0 disables auto-dismiss). Default: 3800 */
+  duration?: number;
+  /** Show manual close button. Default: true */
+  dismissible?: boolean;
+  /** Optional inline action button label */
+  actionLabel?: string;
+  /** Callback when the action button is clicked */
+  onAction?: () => void;
+  /** Callback when this toast is dismissed */
+  onDismiss?: () => void;
+}
+
+/**
+ * Configuration for LiquidGlassToast stack manager.
+ */
+export interface ToastOptions {
+  /** Corner or edge position inside container/viewport. Default: 'bottom-right' */
+  position?: "top-right" | "top-center" | "bottom-right" | "bottom-center";
+  /** Positioning mode: 'fixed' viewport overlay or 'contained' inside container. Default: 'contained' */
+  placement?: "contained" | "fixed";
+  /** Maximum simultaneous visible toasts before evicting oldest. Default: 3 */
+  maxVisible?: number;
+  /** Default auto-dismiss duration in ms for show(). Default: 3800 */
+  duration?: number;
+  /** Toast width in px. Default: 340 */
+  width?: number;
+  /** Pause countdown timer while pointer hovers a toast. Default: true */
+  pauseOnHover?: boolean;
+  /** Accent tint for 'info' toasts. Default: '#818cf8' */
+  accentColor?: string;
+  /** Refractive index of toast cards. Default: 1.65 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 88 */
+  glassThickness?: number;
+  /** Rim transition width in px. Default: 24 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.3 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.6 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.45 */
+  aberration?: number;
+}
+
+/**
+ * Configuration for LiquidGlassModal.
+ */
+export interface ModalOptions {
+  /** Dialog heading */
+  title?: string;
+  /** Optional small eyebrow/badge beside title */
+  badge?: string;
+  /** Dialog body text or HTML content */
+  content?: string | HTMLElement;
+  /** Initial open state. Default: false */
+  open?: boolean;
+  /** Size preset. Default: 'md' */
+  size?: "sm" | "md" | "lg";
+  /** Explicit dialog width override in px */
+  width?: number;
+  /** Dialog corner radius override in px */
+  borderRadius?: number;
+  /** Render inside container ('contained') or viewport overlay ('fixed'). Default: 'fixed' */
+  placement?: "fixed" | "contained";
+  /** Dimming/blur backdrop scrim opacity (0–0.85). Default: 0.52 */
+  scrimOpacity?: number;
+  /** Allow closing by clicking outside the dialog card. Default: true */
+  closeOnBackdrop?: boolean;
+  /** Allow closing with Escape key. Default: true */
+  closeOnEscape?: boolean;
+  /** Show top-right close button. Default: true */
+  showCloseButton?: boolean;
+  /** Primary confirm action label (omit to hide confirm button). Default: 'Apply Optics' */
+  confirmLabel?: string;
+  /** Secondary cancel action label (omit to hide cancel button). Default: 'Cancel' */
+  cancelLabel?: string;
+  /** Accent tint for confirm action & rim glow. Default: '#818cf8' */
+  accentColor?: string;
+  /** Refractive index of modal surface. Default: 1.75 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 110 */
+  glassThickness?: number;
+  /** Rim transition width in px. Default: 28 */
+  bezelWidth?: number;
+  /** Global refraction multiplier. Default: 1.45 */
+  refractionScale?: number;
+  /** Specular highlight opacity (0–1). Default: 0.7 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.55 */
+  aberration?: number;
+  /** Accessible aria-label override */
+  ariaLabel?: string;
+  /** Fired when primary confirm button is clicked */
+  onConfirm?: () => void;
+  /** Fired when cancel button or dismiss is triggered */
+  onCancel?: () => void;
+  /** Fired when open state changes */
+  onOpenChange?: (open: boolean) => void;
+}
+
+/** Initial droplet configuration inside a MetaballCluster */
+export interface MetaballDropletInput {
+  id?: string;
+  /** Horizontal center in px inside the cluster arena */
+  x: number;
+  /** Vertical center in px inside the cluster arena */
+  y: number;
+  /** Droplet radius in px. Default: 42 */
+  r?: number;
+  /** Optional micro label rendered near the droplet handle on hover */
+  label?: string;
+}
+
+/**
+ * Configuration for LiquidGlassMetaballCluster (liquid droplet merge & meniscus refraction).
+ */
+export interface MetaballClusterOptions {
+  /** Cluster arena width in px. Default: 460 */
+  width?: number;
+  /** Cluster arena height in px. Default: 240 */
+  height?: number;
+  /** Initial droplet definitions */
+  droplets?: MetaballDropletInput[];
+  /** Smooth-min liquid bridge radius in px. Default: 34 */
+  smoothK?: number;
+  /** Motion choreography mode ('free' | 'orbit' | 'coalesce' | 'scatter'). Default: 'free' */
+  motionMode?: "free" | "orbit" | "coalesce" | "scatter";
+  /** Mutual liquid tension pull strength (0–1). Default: 0.4 */
+  cohesion?: number;
+  /** Refractive index of liquid droplets. Default: 1.85 */
+  refractiveIndex?: number;
+  /** Virtual glass slab thickness in px. Default: 110 */
+  glassThickness?: number;
+  /** Rim bevel width in px. Default: 26 */
+  bezelWidth?: number;
+  /** Global refraction displacement multiplier. Default: 1.65 */
+  refractionScale?: number;
+  /** Specular Fresnel rim highlight alpha (0–1.35). Default: 0.8 */
+  specularAlpha?: number;
+  /** Chromatic aberration intensity (0–3). Default: 0.75 */
+  aberration?: number;
+  /** Backdrop blur radius inside liquid droplets. Default: 1.2 */
+  blur?: number;
+  /** Backdrop color saturation inside droplets. Default: 1.85 */
+  saturation?: number;
+  /** Backdrop brightness multiplier inside droplets. Default: 0.96 */
+  brightness?: number;
+  /** Allow dragging droplets directly with pointer. Default: true */
+  interactive?: boolean;
+  /** Fired whenever connected droplet group count changes */
+  onMergeChange?: (groupCount: number, totalDroplets: number) => void;
 }

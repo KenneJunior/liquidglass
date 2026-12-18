@@ -11,6 +11,7 @@
  */
 
 import type {
+  ButtonOptions,
   CardOptions,
   CircleOptions,
   DockOptions,
@@ -18,12 +19,15 @@ import type {
   KnobOptions,
   LiquidGlassOptions,
   MenuOptions,
+  MetaballClusterOptions,
+  ModalOptions,
   PillOptions,
   RippleOptions,
   SegmentedOptions,
   ShatterOptions,
   SliderOptions,
   SwitchOptions,
+  ToastOptions,
 } from "../types/Types.ts";
 import { LiquidGlassSurface } from "../components/surface.ts";
 import { LiquidGlassCircle } from "../components/circle.ts";
@@ -36,11 +40,25 @@ import { LiquidGlassDock } from "../components/dock.ts";
 import { LiquidGlassMenu } from "../components/menu.ts";
 import { LiquidGlassInput } from "../components/input.ts";
 import { LiquidGlassKnob } from "../components/knob.ts";
+import { LiquidGlassButton } from "../components/button.ts";
+import { LiquidGlassToast } from "../components/toast.ts";
+import { LiquidGlassModal } from "../components/modal.ts";
 import { sharedFilterBuilder } from "../components/filters.ts";
 import { ShatterEngine } from "../effects/ShaterEngine.ts";
+import { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
+import {
+  DEFAULT_LIGHT_SOURCE,
+  type LightSourceState,
+} from "../core/CausticsUtils.ts";
+import { computeHoverProximityWeight } from "../core/OpticsMath.ts";
 import { MathUtils } from "../core/Mathutils.ts";
-import { buildAmbientOrbBackground } from "../core/PresetUtils.ts";
 import { Spring } from "../core/Spring.ts";
+import {
+  createPresetMaskUrl,
+  createTypographyMaskUrl,
+  type AlphaMaskShapeId,
+  type TypographyMaskOptions,
+} from "../core/AlphaMaskUtils.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FEATURE OPTION TYPES
@@ -155,10 +173,8 @@ export class LiquidGlass {
   static instances = new Map<HTMLElement, LiquidGlassSurface>();
   static _glowPulses = new WeakMap<HTMLElement, GlowPulseInstance>();
   static orb: HTMLElement | null = null;
-  static _orbEnabled = true;
-  static _orbColor = "#7c8cff";
-  static _orbSize = 480;
-  static _orbIntensity = 1;
+  static _lightSource: LightSourceState | null = null;
+  static _lightListeners = new Set<(light: LightSourceState) => void>();
 
   static isTracking = false;
   static isMobileTracking = false;
@@ -301,10 +317,10 @@ export class LiquidGlass {
    * });
    *
    */
-  static init(selector: string, options?: LiquidGlassOptions): void;
-  static init(selectors: string[], options?: LiquidGlassOptions): void;
+  static init(selector: string | HTMLElement, options?: LiquidGlassOptions): void;
+  static init(selectors: Array<string | HTMLElement>, options?: LiquidGlassOptions): void;
   static init(
-    selectorOrSelectors: string | string[],
+    selectorOrSelectors: string | HTMLElement | Array<string | HTMLElement>,
     options: LiquidGlassOptions = {}
   ): void {
     this.initSurfaceWithCtor(selectorOrSelectors, options, LiquidGlassSurface);
@@ -313,10 +329,10 @@ export class LiquidGlass {
   /**
    * Initialize precision circular dome-lens glass on matching elements
    */
-  static initCircle(selector: string, options?: CircleOptions): void;
-  static initCircle(selectors: string[], options?: CircleOptions): void;
+  static initCircle(selector: string | HTMLElement, options?: CircleOptions): void;
+  static initCircle(selectors: Array<string | HTMLElement>, options?: CircleOptions): void;
   static initCircle(
-    selectorOrSelectors: string | string[],
+    selectorOrSelectors: string | HTMLElement | Array<string | HTMLElement>,
     options: CircleOptions = {}
   ): void {
     this.initSurfaceWithCtor(selectorOrSelectors, options, LiquidGlassCircle);
@@ -325,10 +341,10 @@ export class LiquidGlass {
   /**
    * Initialize precision stadium/capsule pill glass on matching elements
    */
-  static initPill(selector: string, options?: PillOptions): void;
-  static initPill(selectors: string[], options?: PillOptions): void;
+  static initPill(selector: string | HTMLElement, options?: PillOptions): void;
+  static initPill(selectors: Array<string | HTMLElement>, options?: PillOptions): void;
   static initPill(
-    selectorOrSelectors: string | string[],
+    selectorOrSelectors: string | HTMLElement | Array<string | HTMLElement>,
     options: PillOptions = {}
   ): void {
     this.initSurfaceWithCtor(selectorOrSelectors, options, LiquidGlassPill);
@@ -337,10 +353,10 @@ export class LiquidGlass {
   /**
    * Initialize precision architectural rounded-rect / squircle card glass on matching elements
    */
-  static initCard(selector: string, options?: CardOptions): void;
-  static initCard(selectors: string[], options?: CardOptions): void;
+  static initCard(selector: string | HTMLElement, options?: CardOptions): void;
+  static initCard(selectors: Array<string | HTMLElement>, options?: CardOptions): void;
   static initCard(
-    selectorOrSelectors: string | string[],
+    selectorOrSelectors: string | HTMLElement | Array<string | HTMLElement>,
     options: CardOptions = {}
   ): void {
     this.initSurfaceWithCtor(selectorOrSelectors, options, LiquidGlassCard);
@@ -350,7 +366,7 @@ export class LiquidGlass {
     TOpts extends LiquidGlassOptions,
     TSurface extends LiquidGlassSurface
   >(
-    selectorOrSelectors: string | string[],
+    selectorOrSelectors: string | HTMLElement | Array<string | HTMLElement>,
     options: TOpts,
     SurfaceCtor: new (el: HTMLElement, opts: TOpts) => TSurface
   ): void {
@@ -361,38 +377,35 @@ export class LiquidGlass {
       return;
     }
 
-    const selector = selectorOrSelectors;
+    const targets: HTMLElement[] =
+      typeof selectorOrSelectors === "string"
+        ? Array.from(document.querySelectorAll<HTMLElement>(selectorOrSelectors))
+        : selectorOrSelectors
+          ? [selectorOrSelectors]
+          : [];
 
     this.injectBaseStyles();
-    document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+    targets.forEach((el) => {
       const existing = this.instances.get(el);
       if (existing) {
         if (existing.constructor === SurfaceCtor) {
           existing.updateOptions(options);
+          if (this._lightSource) existing.setGlobalLight(this._lightSource);
         } else {
           const placeholder = existing.releaseForReplacement();
           const next = new SurfaceCtor(el, options);
           if (placeholder) next.adoptPlaceholderFilter(placeholder);
+          if (this._lightSource) next.setGlobalLight(this._lightSource);
           this.instances.set(el, next);
         }
       } else {
-        this.instances.set(el, new SurfaceCtor(el, options));
+        const next = new SurfaceCtor(el, options);
+        if (this._lightSource) next.setGlobalLight(this._lightSource);
+        this.instances.set(el, next);
       }
     });
 
-    if (options.enableOrb !== undefined) {
-      this._orbEnabled = options.enableOrb;
-    }
-    if (options.orbColor !== undefined) {
-      this._orbColor = options.orbColor;
-    }
-    if (options.orbSize !== undefined && Number.isFinite(options.orbSize)) {
-      this._orbSize = MathUtils.clamp(options.orbSize, 120, 900);
-    }
-    if (options.orbIntensity !== undefined && Number.isFinite(options.orbIntensity)) {
-      this._orbIntensity = MathUtils.clamp(options.orbIntensity, 0.1, 2.5);
-    }
-    this.syncOrbAppearance();
+    this.setOrbEnabled(options.enableOrb !== false, options.orbColor);
 
     // Set up pointer tracking only once globally
     if (!this.isTracking) {
@@ -408,11 +421,15 @@ export class LiquidGlass {
   }
 
   /**
-   * Destroy initialized glass surfaces (all instances or matching a selector)
+   * Destroy initialized glass surfaces (all instances, a selector, or an HTMLElement)
    */
-  static destroy(selector?: string): void {
-    if (selector) {
-      document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+  static destroy(target?: string | HTMLElement): void {
+    if (target) {
+      const els =
+        typeof target === "string"
+          ? Array.from(document.querySelectorAll<HTMLElement>(target))
+          : [target];
+      els.forEach((el) => {
         const surface = this.instances.get(el);
         if (surface) {
           surface.destroy();
@@ -428,6 +445,47 @@ export class LiquidGlass {
       this.orb.remove();
       this.orb = null;
     }
+  }
+
+  /**
+   * Set the global directional/positional light source used for caustic projections
+   * and specular highlights across all active LiquidGlass surfaces.
+   */
+  static setLightSource(light: Partial<LightSourceState> | null): LightSourceState {
+    if (!light) {
+      this._lightSource = null;
+      this.instances.forEach((surface) => surface.setGlobalLight(null));
+      const def = { ...DEFAULT_LIGHT_SOURCE };
+      this._lightListeners.forEach((cb) => cb(def));
+      return def;
+    }
+    const base = this._lightSource ?? DEFAULT_LIGHT_SOURCE;
+    const next: LightSourceState = {
+      ...base,
+      ...light,
+    };
+    this._lightSource = next;
+    this.instances.forEach((surface) => surface.setGlobalLight(next));
+    this._lightListeners.forEach((cb) => cb(next));
+    return { ...next };
+  }
+
+  /** Get the active global light source state (or default). */
+  static getLightSource(): LightSourceState {
+    return { ...(this._lightSource ?? DEFAULT_LIGHT_SOURCE) };
+  }
+
+  /** Reset global light back to default 60° directional studio lighting. */
+  static resetLightSource(): LightSourceState {
+    return this.setLightSource(null);
+  }
+
+  /** Subscribe to global light source changes; returns an unsubscribe function. */
+  static onLightSourceChange(cb: (light: LightSourceState) => void): () => void {
+    this._lightListeners.add(cb);
+    return () => {
+      this._lightListeners.delete(cb);
+    };
   }
 
   /**
@@ -452,101 +510,56 @@ export class LiquidGlass {
   }
 
   /**
-   * Synchronize the ambient orb DOM node with current enable/style state.
+   * Enable or disable the ambient pointer orb globally without re-initializing surfaces.
    */
-  private static syncOrbAppearance(): void {
-    if (!this._orbEnabled) {
+  static setOrbEnabled(enabled: boolean, orbColor?: string): void {
+    if (!enabled) {
       if (this.orb) {
-        this.orb.style.opacity = "0";
         this.orb.style.display = "none";
+        this.orb.style.opacity = "0";
       }
       return;
     }
+
     if (!this.orb) {
-      this.createOrb(this._orbColor);
+      this.createOrb(orbColor);
     } else {
       this.orb.style.display = "";
-      this.orb.style.width = `${this._orbSize}px`;
-      this.orb.style.height = `${this._orbSize}px`;
-      this.orb.style.background = buildAmbientOrbBackground(
-        this._orbColor,
-        this._orbIntensity
-      );
-    }
-  }
-
-  /**
-   * Toggle the cursor-following ambient orb on or off without rebuilding surfaces.
-   * When enabled while the pointer hasn't entered the canvas yet, an optional
-   * fallback viewport anchor immediately illuminates the orb behind glass surfaces.
-   */
-  static setOrbEnabled(
-    enabled: boolean,
-    fallbackAnchor?: { x: number; y: number }
-  ): void {
-    this._orbEnabled = enabled;
-    this.syncOrbAppearance();
-    if (enabled && this.orb) {
-      if (fallbackAnchor) {
-        this.orb.style.left = `${fallbackAnchor.x}px`;
-        this.orb.style.top = `${fallbackAnchor.y}px`;
-        this.orb.style.opacity = "1";
-      } else if (this._lx >= 0 && this._ly >= 0) {
-        this.orb.style.left = `${this._lx}px`;
-        this.orb.style.top = `${this._ly}px`;
-        this.orb.style.opacity = "1";
+      if (orbColor) {
+        this.orb.style.background = `radial-gradient(circle, ${orbColor} 0%, transparent 70%)`;
       }
     }
-  }
 
-  /**
-   * Update ambient orb color, diameter, or brightness multiplier in place.
-   */
-  static setOrbOptions(options: {
-    color?: string;
-    size?: number;
-    intensity?: number;
-  }): void {
-    if (options.color !== undefined) this._orbColor = options.color;
-    if (options.size !== undefined && Number.isFinite(options.size)) {
-      this._orbSize = MathUtils.clamp(options.size, 120, 900);
-    }
-    if (options.intensity !== undefined && Number.isFinite(options.intensity)) {
-      this._orbIntensity = MathUtils.clamp(options.intensity, 0.1, 2.5);
-    }
-    if (this.orb) {
-      this.orb.style.width = `${this._orbSize}px`;
-      this.orb.style.height = `${this._orbSize}px`;
-      this.orb.style.background = buildAmbientOrbBackground(
-        this._orbColor,
-        this._orbIntensity
-      );
+    if (this.orb && this._lx >= 0 && this._ly >= 0) {
+      this.orb.style.left = this._lx + "px";
+      this.orb.style.top = this._ly + "px";
+      this.orb.style.opacity = "1";
     }
   }
 
   /**
    * Create the ambient orb element
-   * Follows the mouse cursor with a luminous refractive glow behind glass surfaces
-   * @param color CSS color string. Default: '#7c8cff'
+   * Follows the mouse cursor with a soft luminous radial glow
+   * @param color Optional CSS color string. Uses a soft indigo glow when omitted.
    */
-  static createOrb(color = this._orbColor) {
-    this._orbColor = color;
+  static createOrb(color?: string) {
     const o = document.createElement("div");
     o.setAttribute("aria-hidden", "true");
-    o.setAttribute("data-lg-ambient-orb", "true");
+    const background = color
+      ? `radial-gradient(circle, ${color} 0%, transparent 70%)`
+      : "radial-gradient(circle, rgba(165, 180, 252, 0.42) 0%, rgba(129, 140, 248, 0.2) 36%, transparent 72%)";
     Object.assign(o.style, {
       position: "fixed",
-      width: `${this._orbSize}px`,
-      height: `${this._orbSize}px`,
+      width: "420px",
+      height: "420px",
       borderRadius: "50%",
-      background: buildAmbientOrbBackground(this._orbColor, this._orbIntensity),
+      background,
       mixBlendMode: "screen",
       pointerEvents: "none",
       zIndex: "0",
       transform: "translate(-50%,-50%)",
-      transition: "opacity .35s ease, width .25s ease, height .25s ease",
+      transition: "opacity .35s ease",
       opacity: "0",
-      display: this._orbEnabled ? "" : "none",
       willChange: "left,top,opacity",
     });
     document.body.appendChild(o);
@@ -567,24 +580,25 @@ export class LiquidGlass {
         }
         const rect = el.getBoundingClientRect();
         const M = 100; // detection margin in pixels
-        const near =
-            this._lx > rect.left - M &&
-            this._lx < rect.right + M &&
-            this._ly > rect.top - M &&
-            this._ly < rect.bottom + M;
+        const dxOutside = Math.max(rect.left - this._lx, this._lx - rect.right, 0);
+        const dyOutside = Math.max(rect.top - this._ly, this._ly - rect.bottom, 0);
+        const proximity = computeHoverProximityWeight(dxOutside, dyOutside, M);
 
-        if (near) {
-          // Normalize coordinates to -1..1 range relative to element center
-          const nx = MathUtils.clamp(
+        if (proximity > 0.001) {
+          // Normalize coordinates to -1..1 range relative to element center,
+          // eased smoothly across the outer proximity halo so entry never snaps
+          const nx =
+            MathUtils.clamp(
               (this._lx - (rect.left + rect.width / 2)) / (rect.width / 2),
               -1,
               1
-          );
-          const ny = MathUtils.clamp(
+            ) * proximity;
+          const ny =
+            MathUtils.clamp(
               (this._ly - (rect.top + rect.height / 2)) / (rect.height / 2),
               -1,
               1
-          );
+            ) * proximity;
           surface.aim(nx, ny);
         } else {
           surface.rest();
@@ -596,7 +610,7 @@ export class LiquidGlass {
       this._lx = e.clientX;
       this._ly = e.clientY;
 
-      if (this.orb && this._orbEnabled && e.pointerType !== "touch") {
+      if (this.orb && this.orb.style.display !== "none" && e.pointerType !== "touch") {
         this.orb.style.left = this._lx + "px";
         this.orb.style.top = this._ly + "px";
         this.orb.style.opacity = "1";
@@ -776,6 +790,73 @@ export class LiquidGlass {
             ? document.querySelector<HTMLElement>(container)!
             : container;
     return new LiquidGlassKnob(el, options);
+  }
+
+  /** Create a LiquidGlassButton refractive glass button inside `container`. */
+  static createButton(
+      container: string | HTMLElement,
+      options: ButtonOptions = {}
+  ): LiquidGlassButton {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassButton(el, options);
+  }
+
+  /** Create a LiquidGlassToast refractive notification stack inside `container` (or document.body). */
+  static createToast(
+      container: string | HTMLElement = document.body,
+      options: ToastOptions = {}
+  ): LiquidGlassToast {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container) ?? document.body
+            : container;
+    return new LiquidGlassToast(el, options);
+  }
+
+  /** Create a LiquidGlassModal refractive dialog overlay inside `container` (or document.body). */
+  static createModal(
+      container: string | HTMLElement = document.body,
+      options: ModalOptions = {}
+  ): LiquidGlassModal {
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container) ?? document.body
+            : container;
+    return new LiquidGlassModal(el, options);
+  }
+
+  /**
+   * Generate a `data:image/svg+xml` URL for a built-in icon or badge alpha mask
+   * suitable for the `data-lg-mask` attribute.
+   */
+  static createPresetMask(presetId: AlphaMaskShapeId, size = 240): string {
+    return createPresetMaskUrl(presetId, size);
+  }
+
+  /**
+   * Generate a `data:image/svg+xml` URL for bold typography or monogram alpha masks
+   * suitable for the `data-lg-mask` attribute.
+   */
+  static createTextMask(text: string, options: TypographyMaskOptions = {}): string {
+    return createTypographyMaskUrl(text, options);
+  }
+
+  /**
+   * Create an interactive LiquidGlassMetaballCluster inside `container` with
+   * real-time fusing meniscus refraction and draggable liquid droplets.
+   */
+  static createMetaballCluster(
+    container: string | HTMLElement,
+    options: MetaballClusterOptions = {}
+  ): LiquidGlassMetaballCluster {
+    const el =
+      typeof container === "string"
+        ? document.querySelector<HTMLElement>(container)!
+        : container;
+    return new LiquidGlassMetaballCluster(el, options);
   }
 
   /**

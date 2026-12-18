@@ -46,6 +46,10 @@ export { LiquidGlassDock } from "./components/dock.ts";
 export { LiquidGlassMenu } from "./components/menu.ts";
 export { LiquidGlassInput } from "./components/input.ts";
 export { LiquidGlassKnob } from "./components/knob.ts";
+export { LiquidGlassButton } from "./components/button.ts";
+export { LiquidGlassToast } from "./components/toast.ts";
+export { LiquidGlassModal } from "./components/modal.ts";
+export { LiquidGlassMetaballCluster } from "./effects/MetaballCluster.ts";
 
 export {
   buildGlassFilterAsync,
@@ -55,6 +59,12 @@ export {
 export { MathUtils } from "./core/Mathutils.ts";
 export { Spring } from "./core/Spring.ts";
 export {
+  evaluateMetaballField,
+  bakeMetaballOpticalBuffers,
+  countConnectedDropletGroups,
+  stepDropletPhysics,
+} from "./core/MetaballUtils.ts";
+export {
   DEFAULT_PRESET_CATEGORY,
   normalizePresetCategory,
   parsePresetTags,
@@ -62,8 +72,47 @@ export {
   collectPresetTagCounts,
   filterCustomPresetEntries,
   computeIntensityProfile,
-  buildAmbientOrbBackground,
 } from "./core/PresetUtils.ts";
+export {
+  BUTTON_SIZE_METRICS,
+  MODAL_SIZE_MAP,
+  STAGE_BACKDROP_PRESETS,
+  resolveButtonMetrics,
+  resolveButtonVariantStyle,
+  resolveToastToneStyle,
+  computeToastEvictions,
+  resolveModalDimensions,
+  normalizeStageBackdropMode,
+} from "./core/ComponentUtils.ts";
+export {
+  ALPHA_MASK_PRESETS,
+  escapeXmlText,
+  svgToMaskDataUrl,
+  computeTypographyFontSize,
+  createPresetMaskSvg,
+  createPresetMaskUrl,
+  createTypographyMaskSvg,
+  createTypographyMaskUrl,
+  normalizeSvgMaskMarkup,
+} from "./core/AlphaMaskUtils.ts";
+
+export type {
+  AlphaMaskCategory,
+  AlphaMaskIconId,
+  AlphaMaskBadgeId,
+  AlphaMaskShapeId,
+  AlphaMaskPresetId,
+  AlphaMaskPreset,
+  TypographyMaskOptions,
+} from "./core/AlphaMaskUtils.ts";
+
+export type {
+  MetaballMotionMode,
+  MetaballDroplet,
+  MetaballSample,
+  MetaballOpticalBuffers,
+  MetaballPhysicsOptions,
+} from "./core/MetaballUtils.ts";
 
 export type {
   CustomPresetRecord,
@@ -75,6 +124,50 @@ export type {
   GlowPulseOptions,
   GlowPulseInstance,
 } from "./api/api.ts";
+
+export {
+  computeCausticProjection,
+  DEFAULT_LIGHT_SOURCE,
+} from "./core/CausticsUtils.ts";
+export type {
+  LightSourceState,
+  CausticProjectionInput,
+  CausticProjectionResult,
+} from "./core/CausticsUtils.ts";
+
+export {
+  computeTiltSpringProfile,
+  computeHoverProximityWeight,
+} from "./core/OpticsMath.ts";
+export type { TiltSpringProfile } from "./core/OpticsMath.ts";
+
+export {
+  LiquidGlassHostElement,
+  LiquidGlassCardElement,
+  LiquidGlassPillElement,
+  LiquidGlassCircleElement,
+  LiquidGlassButtonElement,
+  LiquidGlassMetaballsElement,
+  parseSurfaceAttributes,
+  defineLiquidGlassElements,
+  enableAutoHydration,
+} from "./integrations/elements.ts";
+
+export {
+  liquidGlassRef,
+  liquidGlassCardRef,
+  liquidGlassPillRef,
+  liquidGlassCircleRef,
+  liquidGlassSliderRef,
+  liquidGlassButtonRef,
+  liquidGlassKnobRef,
+  liquidGlassMetaballsRef,
+  createLiquidGlassHooks,
+} from "./integrations/react.ts";
+export type {
+  ReactHooksApi,
+  ReactCleanupRefCallback,
+} from "./integrations/react.ts";
 
 export type {
   GlassShape,
@@ -92,6 +185,18 @@ export type {
   MenuOptions,
   InputOptions,
   KnobOptions,
+  ButtonVariant,
+  ButtonSize,
+  ButtonOptions,
+  ToastTone,
+  ToastPosition,
+  ToastItemOptions,
+  ToastOptions,
+  ModalSize,
+  ModalOptions,
+  MetaballDropletInput,
+  MetaballClusterOptions,
+  StageBackdropMode,
   RippleOptions,
   ShatterOptions,
 } from "./types/Types.ts";

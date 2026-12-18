@@ -26,6 +26,14 @@ export class LiquidGlassCard extends LiquidGlassSurface {
     return 2.8;
   }
 
+  protected override getDefaultTiltStiffness(): number {
+    return 150;
+  }
+
+  protected override getDefaultTiltDamping(): number {
+    return 25;
+  }
+
   protected override configureElement(): void {
     const cardOpts = this.jsOptions as CardOptions;
     if (typeof cardOpts.borderRadius === "number") {
