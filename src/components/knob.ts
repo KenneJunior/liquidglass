@@ -13,6 +13,10 @@ import type {
 } from "../types/Types.ts";
 import { buildGlassFilterAsync } from "./filters.ts";
 import {
+  isLightCssColor,
+  resolveContrastForeground,
+} from "../core/ComponentUtils.ts";
+import {
   computeChromaticScales,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
@@ -21,6 +25,7 @@ import { Spring } from "../core/Spring.ts";
 const SP_ANGLE = [540, 40] as const;
 const SP_PRESS = [1200, 64] as const;
 const SP_REFR = [180, 14] as const;
+const SP_GLASS = [380, 24] as const;
 
 function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
   Object.assign(el.style, props);
@@ -40,6 +45,7 @@ interface InternalKnobConfig {
   unit: string;
   label: string;
   accentColor: string;
+  thumbColor?: string;
   refractiveIndex: number;
   glassThickness: number;
   bezelWidth: number;
@@ -65,12 +71,14 @@ export class LiquidGlassKnob {
   private spAngle: Spring;
   private spPress: Spring;
   private spRefr: Spring;
+  private spGlass: Spring;
 
   private stageEl!: HTMLElement;
   private ticksSvg!: SVGSVGElement;
   private tickLines: SVGLineElement[] = [];
   private arcActiveEl?: SVGPathElement;
   private domeEl!: HTMLElement;
+  private domeSolidEl!: HTMLElement;
   private lensEl!: HTMLElement;
   private rimEl!: HTMLElement;
   private dialHandEl!: HTMLElement;
@@ -79,8 +87,10 @@ export class LiquidGlassKnob {
   private labelEl!: HTMLElement;
 
   private filter?: FilterCacheResult;
+  private filterRef = "";
   private filterBuildToken = 0;
   private rafId: number | null = null;
+  private lastFrameTime = 0;
 
   private static _useBackdrop: boolean | null = null;
   private static get useBackdrop(): boolean {
@@ -96,9 +106,23 @@ export class LiquidGlassKnob {
     style.id = "lg-knob-base-styles";
     style.textContent = `
       .lg-knob-stage:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.78);
+        outline: 2px solid #818cf8;
         outline-offset: 8px;
         border-radius: 50%;
+        box-shadow: 0 0 0 10px rgba(15, 23, 42, 0.14);
+      }
+      body[data-stage-backdrop="light"] .lg-knob-label {
+        color: rgba(15, 23, 42, 0.78) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-knob-recess {
+        fill: rgba(255, 255, 255, 0.62) !important;
+        stroke: rgba(15, 23, 42, 0.18) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-knob-arc-track {
+        stroke: rgba(15, 23, 42, 0.16) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-knob-scale-ring {
+        stroke: rgba(15, 23, 42, 0.2) !important;
       }
       @media (prefers-reduced-motion: reduce) {
         .lg-knob-stage * {
@@ -129,6 +153,7 @@ export class LiquidGlassKnob {
       unit: options.unit ?? "%",
       label: options.label ?? "Gain",
       accentColor: options.accentColor ?? "#818cf8",
+      thumbColor: options.thumbColor,
       refractiveIndex: options.refractiveIndex ?? 1.75,
       glassThickness: options.glassThickness ?? 95,
       bezelWidth: options.bezelWidth ?? 26,
@@ -148,10 +173,11 @@ export class LiquidGlassKnob {
     this.spAngle = new Spring(initialAngle, ...SP_ANGLE);
     this.spPress = new Spring(1, ...SP_PRESS);
     this.spRefr = new Spring(0.88, ...SP_REFR);
+    this.spGlass = new Spring(this.cfg.thumbColor ? 0 : 1, ...SP_GLASS);
 
     LiquidGlassKnob._injectStyles();
     this._buildDOM();
-    this._applyVisualAngle(initialAngle, 1);
+    this._applyVisualAngle(initialAngle, 1, this.spGlass.getValue());
     this._syncAria();
     this._buildFilter();
     this._bindEvents();
@@ -263,6 +289,7 @@ export class LiquidGlassKnob {
     recessRing.setAttribute("cx", String(cx));
     recessRing.setAttribute("cy", String(cy));
     recessRing.setAttribute("r", String(size / 2 + 12));
+    recessRing.setAttribute("class", "lg-knob-recess");
     recessRing.setAttribute("fill", "rgba(10, 12, 22, 0.42)");
     recessRing.setAttribute("stroke", "rgba(255, 255, 255, 0.1)");
     recessRing.setAttribute("stroke-width", "1");
@@ -272,6 +299,7 @@ export class LiquidGlassKnob {
       "http://www.w3.org/2000/svg",
       "circle"
     );
+    innerScaleRing.setAttribute("class", "lg-knob-scale-ring");
     innerScaleRing.setAttribute("cx", String(cx));
     innerScaleRing.setAttribute("cy", String(cy));
     innerScaleRing.setAttribute("r", String(Math.max(18, size / 2 - 14)));
@@ -286,6 +314,7 @@ export class LiquidGlassKnob {
       "http://www.w3.org/2000/svg",
       "path"
     );
+    arcTrack.setAttribute("class", "lg-knob-arc-track");
     arcTrack.setAttribute(
       "d",
       this._describeArc(cx, cy, arcRadius, this.cfg.startAngle, this.cfg.endAngle)
@@ -355,6 +384,19 @@ export class LiquidGlassKnob {
       willChange: "transform",
     });
 
+    const hasSolidRest = Boolean(this.cfg.thumbColor);
+    const domeSolidEl = document.createElement("div");
+    domeSolidEl.setAttribute("aria-hidden", "true");
+    css(domeSolidEl, {
+      position: "absolute",
+      inset: "0",
+      borderRadius: "50%",
+      pointerEvents: "none",
+      zIndex: "1",
+      background: this.cfg.thumbColor ?? "transparent",
+      opacity: hasSolidRest ? "1" : "0",
+    });
+
     const lensEl = document.createElement("div");
     lensEl.setAttribute("aria-hidden", "true");
     css(lensEl, {
@@ -364,7 +406,7 @@ export class LiquidGlassKnob {
       pointerEvents: "none",
       zIndex: "1",
     });
-    if (!LiquidGlassKnob.useBackdrop) {
+    if (!LiquidGlassKnob.useBackdrop && !hasSolidRest) {
       domeEl.style.backdropFilter = "blur(8px) saturate(155%) brightness(1.12)";
       (domeEl.style as any).webkitBackdropFilter =
         "blur(8px) saturate(155%) brightness(1.12)";
@@ -381,6 +423,7 @@ export class LiquidGlassKnob {
       border: "1px solid rgba(255, 255, 255, 0.34)",
       background:
         "radial-gradient(circle at 50% 14%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.07) 44%, transparent 72%)",
+      opacity: hasSolidRest ? "0" : "1",
     });
 
     // Rotating dial hand + indicator pip inside the dome
@@ -404,10 +447,17 @@ export class LiquidGlassKnob {
       height: `${pipSize * 2.1}px`,
       transform: "translateX(-50%)",
       borderRadius: "999px",
-      background: `linear-gradient(180deg, #FFFFFF 0%, ${this.cfg.accentColor} 100%)`,
+      background:
+        hasSolidRest && isLightCssColor(this.cfg.thumbColor!)
+          ? this.cfg.accentColor
+          : `linear-gradient(180deg, #FFFFFF 0%, ${this.cfg.accentColor} 100%)`,
       boxShadow: `0 0 12px ${this.cfg.accentColor}, 0 1px 2px rgba(0, 0, 0, 0.45)`,
     });
     dialHandEl.appendChild(pipEl);
+
+    const restReadoutColor = this.cfg.thumbColor
+      ? resolveContrastForeground("#FFFFFF", this.cfg.thumbColor, 4.5)
+      : "rgba(255, 255, 255, 0.94)";
 
     // Subtle concentric readout badge at the center of the dome
     const readoutEl = document.createElement("div");
@@ -422,8 +472,8 @@ export class LiquidGlassKnob {
       zIndex: "4",
       font: `700 ${Math.max(13, Math.round(size * 0.155))}px/1 'JetBrains Mono', ui-monospace, monospace`,
       letterSpacing: "-0.02em",
-      color: "rgba(255, 255, 255, 0.94)",
-      textShadow: "0 2px 10px rgba(0, 0, 0, 0.48)",
+      color: restReadoutColor,
+      textShadow: hasSolidRest ? "none" : "0 2px 10px rgba(0, 0, 0, 0.48)",
       fontVariantNumeric: "tabular-nums",
     });
 
@@ -439,10 +489,11 @@ export class LiquidGlassKnob {
       overflow: "hidden",
     });
 
-    domeEl.append(lensEl, rimEl, dialHandEl, readoutEl, placeholderSvg);
+    domeEl.append(domeSolidEl, lensEl, rimEl, dialHandEl, readoutEl, placeholderSvg);
     stageEl.append(ticksSvg, domeEl);
 
     const labelEl = document.createElement("div");
+    labelEl.className = "lg-knob-label";
     labelEl.textContent = label;
     css(labelEl, {
       display: label ? "block" : "none",
@@ -458,6 +509,7 @@ export class LiquidGlassKnob {
     this.stageEl = stageEl;
     this.ticksSvg = ticksSvg;
     this.domeEl = domeEl;
+    this.domeSolidEl = domeSolidEl;
     this.lensEl = lensEl;
     this.rimEl = rimEl;
     this.dialHandEl = dialHandEl;
@@ -534,23 +586,72 @@ export class LiquidGlassKnob {
     else this.domeEl.appendChild(result.svg);
 
     if (LiquidGlassKnob.useBackdrop) {
-      const ref = `url(#${result.id})`;
-      this.domeEl.style.backdropFilter = ref;
-      (this.domeEl.style as any).webkitBackdropFilter = ref;
+      this.filterRef = `url(#${result.id})`;
+    } else {
+      this.filterRef = "blur(8px) saturate(155%) brightness(1.12)";
     }
-    this._applyVisualAngle(this.spAngle.getValue(), this.spPress.getValue());
+    this._applyVisualAngle(
+      this.spAngle.getValue(),
+      this.spPress.getValue(),
+      this.spGlass.getValue()
+    );
     this._kick();
   }
 
-  private _applyVisualAngle(angleDeg: number, pressScale: number): void {
+  private _applyVisualAngle(
+    angleDeg: number,
+    pressScale: number,
+    glassLevel = 1
+  ): void {
     const span = this.cfg.endAngle - this.cfg.startAngle;
     const liveRatio =
       Math.abs(span) > 1e-4
         ? Math.max(0, Math.min(1, (angleDeg - this.cfg.startAngle) / span))
         : 0;
+    const hasSolidRest = Boolean(this.cfg.thumbColor);
+    const g = hasSolidRest ? Math.max(0, Math.min(1, glassLevel)) : 1;
 
     this.dialHandEl.style.transform = `rotate(${angleDeg.toFixed(2)}deg)`;
     this.domeEl.style.transform = `scale(${pressScale.toFixed(4)})`;
+
+    this.domeSolidEl.style.opacity = hasSolidRest
+      ? (1 - g * 0.92).toFixed(3)
+      : "0";
+    this.rimEl.style.opacity = g.toFixed(3);
+
+    if (this.filterRef) {
+      const bf = g > 0.02 ? this.filterRef : "none";
+      if (this.domeEl.style.backdropFilter !== bf) {
+        this.domeEl.style.backdropFilter = bf;
+        (this.domeEl.style as unknown as Record<string, string>).webkitBackdropFilter =
+          bf;
+      }
+    }
+
+    const isLightStage =
+      document.body.getAttribute("data-stage-backdrop") === "light";
+    if (hasSolidRest) {
+      const restText = resolveContrastForeground(
+        "#FFFFFF",
+        this.cfg.thumbColor!,
+        4.5
+      );
+      const glassText = isLightStage ? "#0F172A" : "rgba(255, 255, 255, 0.95)";
+      this.readoutEl.style.color = g > 0.4 ? glassText : restText;
+      this.readoutEl.style.textShadow =
+        g > 0.4 && !isLightStage ? "0 2px 10px rgba(0, 0, 0, 0.48)" : "none";
+      this.pipEl.style.background =
+        g < 0.4 && isLightCssColor(this.cfg.thumbColor!)
+          ? this.cfg.accentColor
+          : `linear-gradient(180deg, #FFFFFF 0%, ${this.cfg.accentColor} 100%)`;
+    } else {
+      this.readoutEl.style.color = isLightStage
+        ? "#0F172A"
+        : "rgba(255, 255, 255, 0.94)";
+      this.readoutEl.style.textShadow = isLightStage
+        ? "none"
+        : "0 2px 10px rgba(0, 0, 0, 0.48)";
+    }
 
     // Specular highlight tracks the rotation angle continuously around the circular rim
     const rad = ((angleDeg - 90) * Math.PI) / 180;
@@ -583,6 +684,9 @@ export class LiquidGlassKnob {
       this.arcActiveEl.style.opacity = liveRatio > 0.005 ? "0.9" : "0";
     }
 
+    const inactiveTickColor = isLightStage
+      ? "rgba(15, 23, 42, 0.25)"
+      : "rgba(255, 255, 255, 0.28)";
     const totalTicks = this.tickLines.length;
     for (let i = 0; i < totalTicks; i++) {
       const t = totalTicks > 1 ? i / (totalTicks - 1) : 0;
@@ -592,7 +696,7 @@ export class LiquidGlassKnob {
         line.setAttribute("stroke", this.cfg.accentColor);
         line.setAttribute("stroke-opacity", "0.95");
       } else {
-        line.setAttribute("stroke", "rgba(255, 255, 255, 0.28)");
+        line.setAttribute("stroke", inactiveTickColor);
         line.setAttribute("stroke-opacity", "1");
       }
     }
@@ -600,17 +704,35 @@ export class LiquidGlassKnob {
 
   private _kick(): void {
     if (!this.rafId && !this.isDestroyed) {
-      this.rafId = requestAnimationFrame(() => this._loop());
+      this.lastFrameTime = performance.now();
+      this.rafId = requestAnimationFrame((now) => this._loop(now));
     }
   }
 
-  private _loop(): void {
-    const dt = Math.min(0.032, 1 / 60);
-    const angle = this.spAngle.update(dt);
-    const pressScale = this.spPress.update(dt);
-    const refr = this.spRefr.update(dt);
+  private _loop(now = performance.now()): void {
+    if (this.isDestroyed) return;
+    const rawDt = Math.min(
+      0.08,
+      Math.max(0.001, (now - this.lastFrameTime) / 1000)
+    );
+    this.lastFrameTime = now;
 
-    this._applyVisualAngle(angle, pressScale);
+    let remaining = rawDt;
+    let angle = this.spAngle.getValue();
+    let pressScale = this.spPress.getValue();
+    let refr = this.spRefr.getValue();
+    let glass = this.spGlass.getValue();
+
+    while (remaining > 0.0005) {
+      const step = Math.min(remaining, 1 / 60);
+      angle = this.spAngle.update(step);
+      pressScale = this.spPress.update(step);
+      refr = this.spRefr.update(step);
+      glass = this.spGlass.update(step);
+      remaining -= step;
+    }
+
+    this._applyVisualAngle(angle, pressScale, glass);
 
     if (this.filter) {
       const dispSpread = this.filter.isChromatic
@@ -631,12 +753,13 @@ export class LiquidGlassKnob {
     const settled =
       this.spAngle.isSettled() &&
       this.spPress.isSettled() &&
-      this.spRefr.isSettled();
+      this.spRefr.isSettled() &&
+      this.spGlass.isSettled();
 
     this.rafId =
       settled || this.isDestroyed
         ? null
-        : requestAnimationFrame(() => this._loop());
+        : requestAnimationFrame((nextNow) => this._loop(nextNow));
   }
 
   private _commitValue(nextVal: number, emitChange: boolean): void {
@@ -694,11 +817,16 @@ export class LiquidGlassKnob {
       this.dragStartY = e.clientY;
       this.dragStartRatio = this._valueToRatio(this.value);
       this.stageEl.style.cursor = "grabbing";
-      this.stageEl.setPointerCapture(e.pointerId);
+      try {
+        this.stageEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic environments
+      }
       this.stageEl.focus({ preventScroll: true });
 
       this.spPress.setTarget(0.955);
       this.spRefr.setTarget(1.25);
+      this.spGlass.setTarget(1);
 
       const ratio = this._ratioFromPointer(e.clientX, e.clientY);
       this._commitValue(this._ratioToValue(ratio), true);
@@ -713,12 +841,16 @@ export class LiquidGlassKnob {
       }
     });
 
-    const finishDrag = () => {
+    const finishDrag = (e?: PointerEvent) => {
       if (!this.isDragging) return;
       this.isDragging = false;
+      if (e?.pointerType === "touch") this.isHovered = false;
       this.stageEl.style.cursor = "grab";
       this.spPress.setTarget(1);
       this.spRefr.setTarget(this.isHovered ? 1.05 : 0.88);
+      this.spGlass.setTarget(
+        this.cfg.thumbColor ? (this.isHovered ? 1 : 0) : 1
+      );
       this.cfg.onCommit(this.value);
       this._kick();
     };
@@ -726,10 +858,11 @@ export class LiquidGlassKnob {
     this.stageEl.addEventListener("pointerup", finishDrag);
     this.stageEl.addEventListener("pointercancel", finishDrag);
 
-    this.stageEl.addEventListener("pointerenter", () => {
-      if (this.isDestroyed || this.isDragging) return;
+    this.stageEl.addEventListener("pointerenter", (e: PointerEvent) => {
+      if (this.isDestroyed || this.isDragging || e.pointerType === "touch") return;
       this.isHovered = true;
       this.spRefr.setTarget(1.06);
+      this.spGlass.setTarget(1);
       this._kick();
     });
 
@@ -737,6 +870,7 @@ export class LiquidGlassKnob {
       if (this.isDestroyed || this.isDragging) return;
       this.isHovered = false;
       this.spRefr.setTarget(0.88);
+      if (this.cfg.thumbColor) this.spGlass.setTarget(0);
       this._kick();
     });
 
@@ -752,6 +886,10 @@ export class LiquidGlassKnob {
         this._commitValue(this.value + dir * deltaUnit, true);
         this.spRefr.setValue(1.22);
         this.spRefr.setTarget(this.isHovered ? 1.05 : 0.88);
+        if (this.cfg.thumbColor && !this.isHovered) {
+          this.spGlass.setValue(0.95);
+          this.spGlass.setTarget(0);
+        }
         if (this.wheelCommitTimer !== null) {
           window.clearTimeout(this.wheelCommitTimer);
         }
@@ -768,12 +906,13 @@ export class LiquidGlassKnob {
       const span = this.cfg.max - this.cfg.min;
       const baseStep =
         this.cfg.step > 0 ? this.cfg.step : Math.max(span / 100, 0.5);
+      const mult = e.shiftKey ? 10 : 1;
       let next: number | null = null;
 
       if (e.key === "ArrowUp" || e.key === "ArrowRight") {
-        next = this.value + baseStep;
+        next = this.value + baseStep * mult;
       } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
-        next = this.value - baseStep;
+        next = this.value - baseStep * mult;
       } else if (e.key === "PageUp") {
         next = this.value + baseStep * 10;
       } else if (e.key === "PageDown") {
@@ -786,6 +925,10 @@ export class LiquidGlassKnob {
 
       if (next !== null) {
         e.preventDefault();
+        if (this.cfg.thumbColor && !this.isHovered && !this.isDragging) {
+          this.spGlass.setValue(0.95);
+          this.spGlass.setTarget(0);
+        }
         this._commitValue(next, true);
         this.cfg.onCommit(this.value);
       }
@@ -868,6 +1011,13 @@ export class LiquidGlassKnob {
       this.pipEl.style.background = `linear-gradient(180deg, #FFFFFF 0%, ${partial.accentColor} 100%)`;
       this.pipEl.style.boxShadow = `0 0 12px ${partial.accentColor}, 0 1px 2px rgba(0, 0, 0, 0.45)`;
     }
+    if ("thumbColor" in partial) {
+      this.cfg.thumbColor = partial.thumbColor || undefined;
+      this.domeSolidEl.style.background = this.cfg.thumbColor ?? "transparent";
+      this.spGlass.setTarget(
+        this.cfg.thumbColor ? (this.isHovered || this.isDragging ? 1 : 0) : 1
+      );
+    }
     if (partial.ariaLabel !== undefined) {
       this.cfg.ariaLabel = partial.ariaLabel;
       this.stageEl.setAttribute("aria-label", partial.ariaLabel);
@@ -910,12 +1060,20 @@ export class LiquidGlassKnob {
     if (rebuildDom) {
       this._buildDOM();
       this._bindEvents();
-      this._applyVisualAngle(angle, this.spPress.getValue());
+      this._applyVisualAngle(
+        angle,
+        this.spPress.getValue(),
+        this.spGlass.getValue()
+      );
       this._syncAria();
     } else {
       this.readoutEl.textContent = this._formatReadout(this.value);
       this._syncAria();
-      this._applyVisualAngle(this.spAngle.getValue(), this.spPress.getValue());
+      this._applyVisualAngle(
+        this.spAngle.getValue(),
+        this.spPress.getValue(),
+        this.spGlass.getValue()
+      );
     }
 
     if (rebuildFilter) this._buildFilter();

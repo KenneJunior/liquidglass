@@ -26,6 +26,7 @@ import { Spring } from "../core/Spring.ts";
 const SP_POS = [1100, 82] as const;
 const SP_SCALE = [2000, 80] as const;
 const SP_BRIGHTNESS = [1400, 70] as const;
+const SP_GLASS = [380, 24] as const;
 const SP_REFR = [140, 12] as const;
 const SP_STRETCH = [700, 32] as const;
 
@@ -99,6 +100,7 @@ interface InternalSliderConfig {
   thumbWidth: number;
   thumbHeight: number;
   thumbRadius: number;
+  thumbColor?: string;
   pressScale: number;
   min: number;
   max: number;
@@ -140,6 +142,7 @@ export class LiquidGlassSlider {
   private spPos: Spring;
   private spScale: Spring;
   private spBrightness: Spring;
+  private spGlass: Spring;
   private spRefr: Spring;
   private spStretch: Spring;
 
@@ -150,6 +153,7 @@ export class LiquidGlassSlider {
   private tickEls: HTMLElement[] = [];
   private tickRatios: number[] = [];
   private thumb!: HTMLElement;
+  private thumbSolidEl!: HTMLElement;
   private thumbClone!: HTMLElement;
   private thumbInner!: HTMLElement;
   private cloneInner!: HTMLElement;
@@ -160,9 +164,11 @@ export class LiquidGlassSlider {
   // ── Filter ────────────────────────────────────────────────────────────────
   private filter?: FilterCacheResult;
   private filterId?: string;
+  private filterRef = "";
   private specAlphaEl: SVGFEFuncAElement | null = null;
   private maxDisp = 0;
   private rafId: number | null = null;
+  private lastFrameTime = 0;
 
   // ── Digit roll state ──────────────────────────────────────────────────────
   private prevDisplayText = "";
@@ -182,11 +188,31 @@ export class LiquidGlassSlider {
     style.id = "lg-slider-base-styles";
     style.textContent = `
       .lg-slider-track:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.72);
+        outline: 2px solid #818cf8;
         outline-offset: 6px;
+        box-shadow: 0 0 0 8px rgba(15, 23, 42, 0.16);
       }
       .lg-slider-track {
         transition: box-shadow 0.2s ease, border-color 0.2s ease;
+      }
+      body[data-stage-backdrop="light"] .lg-slider-track {
+        border-color: rgba(15, 23, 42, 0.2) !important;
+        background: rgba(15, 23, 42, 0.12) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-slider-label {
+        color: rgba(15, 23, 42, 0.9) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-slider-label--pill {
+        background: rgba(255, 255, 255, 0.88) !important;
+        color: #0F172A !important;
+        border-color: rgba(15, 23, 42, 0.16) !important;
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14) !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lg-slider-track *,
+        .lg-slider-label {
+          transition-duration: 0.01ms !important;
+        }
       }
     `;
     document.head.appendChild(style);
@@ -217,6 +243,7 @@ export class LiquidGlassSlider {
       thumbWidth: options.thumbWidth ?? 90,
       thumbHeight: options.thumbHeight ?? 60,
       thumbRadius: options.thumbRadius ?? 30,
+      thumbColor: options.thumbColor,
       pressScale: options.pressScale ?? 1,
       min: Math.min(min, max),
       max: Math.max(min, max),
@@ -240,9 +267,11 @@ export class LiquidGlassSlider {
     this.lastSteppedVal = this.value;
 
     const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
+    const hasSolidRest = Boolean(this.cfg.thumbColor);
     this.spPos = new Spring(initialRatio, ...SP_POS);
     this.spScale = new Spring(restScale, ...SP_SCALE);
     this.spBrightness = new Spring(0.22, ...SP_BRIGHTNESS);
+    this.spGlass = new Spring(hasSolidRest ? 0 : 1, ...SP_GLASS);
     this.spRefr = new Spring(0.65, ...SP_REFR);
     this.spStretch = new Spring(0, ...SP_STRETCH);
     this.onResizeBound = () => {
@@ -332,10 +361,12 @@ export class LiquidGlassSlider {
     const trackTop = (containerH - trackHeight) / 2;
     const pct = this._valueToRatio(this.value) * 100;
 
+    const hasSolidRest = Boolean(this.cfg.thumbColor);
     this.container.innerHTML = `
           <div class="lg-slider-track"
             role="slider"
             tabindex="0"
+            aria-orientation="horizontal"
             aria-label="${ariaLabel.replace(/"/g, "&quot;")}"
             aria-valuemin="${this.cfg.min}"
             aria-valuemax="${this.cfg.max}"
@@ -384,7 +415,7 @@ export class LiquidGlassSlider {
             transform-origin:center center;
             cursor:grab;
             touch-action:none; user-select:none;
-            background-color:rgba(255,255,255,0.22);
+            background-color:${hasSolidRest ? "transparent" : "rgba(255,255,255,0.22)"};
             box-shadow:
               0 8px 24px rgba(0,0,0,0.36),
               0 1px 3px  rgba(0,0,0,0.22),
@@ -394,10 +425,18 @@ export class LiquidGlassSlider {
             z-index:10;
             isolation:isolate;
           ">
+            <div class="lg-slider-thumb-solid" aria-hidden="true" style="
+              position:absolute; inset:0; box-sizing:border-box;
+              border-radius:inherit; pointer-events:none;
+              z-index:1;
+              background:${this.cfg.thumbColor ?? "transparent"};
+              opacity:${hasSolidRest ? "1" : "0"};
+            "></div>
+
             <div class="lg-slider-thumb-clone" style="
               position:absolute; inset:0; box-sizing:border-box;
               overflow:hidden; border-radius:inherit;
-              z-index:1; opacity:0.78; will-change:opacity;
+              z-index:1; opacity:${hasSolidRest ? "0" : "0.78"}; will-change:opacity;
               ${LiquidGlassSlider.useBackdrop ? "display:none;" : ""}
             ">
               <div class="lg-slider-thumb-clone-inner" style="
@@ -411,6 +450,7 @@ export class LiquidGlassSlider {
               border-radius:inherit; z-index:3; pointer-events:none;
               background:radial-gradient(circle at 50% 18%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 36%, transparent 72%);
               box-shadow:inset 0 1px 1px rgba(255,255,255,0.48), inset 0 -1px 1px rgba(0,0,0,0.14);
+              opacity:${hasSolidRest ? "0" : "1"};
             "></div>
 
             <svg style="position:absolute;width:0;height:0;overflow:hidden;"
@@ -423,6 +463,7 @@ export class LiquidGlassSlider {
     this.fill = this.container.querySelector(".lg-slider-fill")!;
     this.ticksEl = this.container.querySelector(".lg-slider-ticks")!;
     this.thumb = this.container.querySelector(".lg-slider-thumb")!;
+    this.thumbSolidEl = this.container.querySelector(".lg-slider-thumb-solid")!;
     this.thumbClone = this.container.querySelector(".lg-slider-thumb-clone")!;
     this.thumbInner = this.container.querySelector(".lg-slider-thumb-inner")!;
     this.cloneInner = this.container.querySelector(
@@ -511,6 +552,7 @@ export class LiquidGlassSlider {
     };
 
     if (isVerticalPill) {
+      label.classList.add("lg-slider-label--pill");
       Object.assign(baseStyle, {
         padding: "4px 9px",
         borderRadius: "999px",
@@ -600,9 +642,10 @@ export class LiquidGlassSlider {
       magneticPull: 0,
     };
 
-    const fakeEl = Object.assign(document.createElement("div"), {
-      style: { borderRadius: `${R}px` },
-      getBoundingClientRect: () => ({
+    const fakeEl = document.createElement("div");
+    fakeEl.style.borderRadius = `${R}px`;
+    Object.defineProperty(fakeEl, "getBoundingClientRect", {
+      value: () => ({
         width: W,
         height: H,
         top: 0,
@@ -613,8 +656,7 @@ export class LiquidGlassSlider {
         y: 0,
         toJSON: () => ({}),
       }),
-      getAttribute: () => null,
-    }) as unknown as HTMLElement;
+    });
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
 
@@ -635,17 +677,18 @@ export class LiquidGlassSlider {
     else this.thumb.appendChild(result.svg);
 
     if (LiquidGlassSlider.useBackdrop) {
-      const ref = `url(#${this.filterId})`;
-      this.thumbInner.style.backdropFilter = ref;
-      (this.thumbInner.style as any).webkitBackdropFilter = ref;
+      this.filterRef = `url(#${this.filterId})`;
     } else {
       this.cloneInner.style.filter = `url(#${this.filterId})`;
       this.cloneInner.style.background = MathUtils.resolveBackdropBackground(
         this.container
       );
-      this.thumbInner.style.backdropFilter = "blur(8px) saturate(160%)";
-      (this.thumbInner.style as any).webkitBackdropFilter =
-        "blur(8px) saturate(160%)";
+      this.filterRef = "blur(8px) saturate(160%)";
+    }
+    if (!this.cfg.thumbColor) {
+      this.thumbInner.style.backdropFilter = this.filterRef;
+      (this.thumbInner.style as unknown as Record<string, string>).webkitBackdropFilter =
+        this.filterRef;
     }
 
     this._kick();
@@ -909,32 +952,76 @@ export class LiquidGlassSlider {
 
   private _kick(): void {
     if (!this.rafId && !this.isDestroyed) {
-      this.rafId = requestAnimationFrame(() => this._loop());
+      this.lastFrameTime = performance.now();
+      this.rafId = requestAnimationFrame((now) => this._loop(now));
     }
   }
 
-  private _loop(): void {
-    const dt = Math.min(0.032, 1 / 60);
+  private _loop(now = performance.now()): void {
+    if (this.isDestroyed) return;
+    const rawDt = Math.min(
+      0.08,
+      Math.max(0.001, (now - this.lastFrameTime) / 1000)
+    );
+    this.lastFrameTime = now;
+
     if (!this.isPressed || performance.now() - this.lastPointerTs > 36) {
       this.spStretch.setTarget(0);
     }
 
-    const posRatio = this.spPos.update(dt);
-    const sc = this.spScale.update(dt);
-    const bo = this.spBrightness.update(dt);
-    const sr = this.spRefr.update(dt);
-    const stretch = this.spStretch.update(dt);
+    let remaining = rawDt;
+    let posRatio = this.spPos.getValue();
+    let sc = this.spScale.getValue();
+    let bo = this.spBrightness.getValue();
+    let glass = this.spGlass.getValue();
+    let sr = this.spRefr.getValue();
+    let stretch = this.spStretch.getValue();
+
+    while (remaining > 0.0005) {
+      const step = Math.min(remaining, 1 / 60);
+      posRatio = this.spPos.update(step);
+      sc = this.spScale.update(step);
+      bo = this.spBrightness.update(step);
+      glass = this.spGlass.update(step);
+      sr = this.spRefr.update(step);
+      stretch = this.spStretch.update(step);
+      remaining -= step;
+    }
 
     const sx = sc * (1 + stretch);
     const sy = sc * (1 - stretch * 0.45);
+    const hasSolidRest = Boolean(this.cfg.thumbColor);
+    const g = Math.max(0, Math.min(1, glass));
 
     this.thumb.style.transform = `scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-    this.thumb.style.backgroundColor = `rgba(255,255,255,${bo.toFixed(3)})`;
+
+    if (hasSolidRest) {
+      const solidAlpha = 1 - g * 0.92;
+      this.thumb.style.backgroundColor = "transparent";
+      this.thumbSolidEl.style.opacity = solidAlpha.toFixed(3);
+      this.thumbInner.style.opacity = g.toFixed(3);
+      this.thumbClone.style.opacity = (g * (1 - solidAlpha)).toFixed(3);
+      if (this.filterRef) {
+        const bf = g > 0.02 ? this.filterRef : "none";
+        this.thumbInner.style.backdropFilter = bf;
+        (this.thumbInner.style as unknown as Record<string, string>).webkitBackdropFilter =
+          bf;
+      }
+    } else {
+      this.thumbSolidEl.style.opacity = "0";
+      this.thumbInner.style.opacity = "1";
+      this.thumb.style.backgroundColor = `rgba(255,255,255,${bo.toFixed(3)})`;
+      this.thumbClone.style.opacity = (1 - bo).toFixed(3);
+      if (this.filterRef && this.thumbInner.style.backdropFilter !== this.filterRef) {
+        this.thumbInner.style.backdropFilter = this.filterRef;
+        (this.thumbInner.style as unknown as Record<string, string>).webkitBackdropFilter =
+          this.filterRef;
+      }
+    }
+
     this.thumb.style.boxShadow = this.isPressed
       ? "0 4px 18px rgba(0,0,0,0.20), inset 2px 6px 20px rgba(0,0,0,0.09), inset -2px -6px 20px rgba(255,255,255,0.16)"
       : "0 8px 24px rgba(0,0,0,0.36), 0 1px 3px rgba(0,0,0,0.22), inset 0 1px 1px rgba(255,255,255,0.65)";
-
-    this.thumbClone.style.opacity = (1 - bo).toFixed(3);
 
     this._renderPosition(posRatio);
 
@@ -953,13 +1040,14 @@ export class LiquidGlassSlider {
       this.spPos.isSettled() &&
       this.spScale.isSettled() &&
       this.spBrightness.isSettled() &&
+      this.spGlass.isSettled() &&
       this.spRefr.isSettled() &&
       this.spStretch.isSettled();
 
     this.rafId =
       settled || this.isDestroyed
         ? null
-        : requestAnimationFrame(() => this._loop());
+        : requestAnimationFrame((nextNow) => this._loop(nextNow));
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -970,9 +1058,11 @@ export class LiquidGlassSlider {
     const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
 
     const applyRestTargets = () => {
+      const hasSolidRest = Boolean(this.cfg.thumbColor);
       this.spScale.setTarget(restScale);
       this.spBrightness.setTarget(this.isHovered ? 0.14 : 0.22);
-      this.spRefr.setTarget(this.isHovered ? 0.82 : 0.65);
+      this.spGlass.setTarget(hasSolidRest ? (this.isHovered ? 1 : 0) : 1);
+      this.spRefr.setTarget(this.isHovered ? 0.88 : 0.65);
       this.spStretch.setTarget(0);
     };
 
@@ -984,6 +1074,7 @@ export class LiquidGlassSlider {
       this.thumb.style.cursor = "grabbing";
       this.spScale.setTarget(this.cfg.pressScale);
       this.spBrightness.setTarget(0.06);
+      this.spGlass.setTarget(1);
       this.spRefr.setTarget(1.1);
       this._kick();
     };
@@ -1012,51 +1103,64 @@ export class LiquidGlassSlider {
       this._kick();
     };
 
-    const endPress = () => {
+    const endPress = (pointerType?: string) => {
       if (!this.isPressed || this.isDestroyed) return;
       this.isPressed = false;
+      if (pointerType === "touch") {
+        this.isHovered = false;
+      }
       this.thumb.style.cursor = "grab";
       applyRestTargets();
       this.cfg.onCommit(this.value);
       this._kick();
     };
 
-    // Hover optics
-    this.thumb.addEventListener("pointerenter", () => {
-      if (this.isDestroyed) return;
+    // Hover optics across thumb and track
+    const onEnter = (e: PointerEvent) => {
+      if (this.isDestroyed || e.pointerType === "touch") return;
       this.isHovered = true;
       if (!this.isPressed) {
         applyRestTargets();
         this._kick();
       }
-    });
-    this.thumb.addEventListener("pointerleave", () => {
+    };
+    const onLeave = () => {
       if (this.isDestroyed) return;
       this.isHovered = false;
       if (!this.isPressed) {
         applyRestTargets();
         this._kick();
       }
-    });
+    };
+    this.container.addEventListener("pointerenter", onEnter);
+    this.container.addEventListener("pointerleave", onLeave);
 
     // Thumb pointer capture
     this.thumb.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       e.stopPropagation();
       this.track.focus({ preventScroll: true });
-      this.thumb.setPointerCapture(e.pointerId);
+      try {
+        this.thumb.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic environments
+      }
       beginPress(e.clientX);
     });
     this.thumb.addEventListener("pointermove", (e) => dragTo(e.clientX, false));
-    this.thumb.addEventListener("pointerup", () => endPress());
-    this.thumb.addEventListener("pointercancel", () => endPress());
+    this.thumb.addEventListener("pointerup", (e) => endPress(e.pointerType));
+    this.thumb.addEventListener("pointercancel", (e) => endPress(e.pointerType));
 
     // Track click-anywhere & scrub
     this.track.addEventListener("pointerdown", (e) => {
       if (this.isDestroyed) return;
       e.preventDefault();
       this.track.focus({ preventScroll: true });
-      this.track.setPointerCapture(e.pointerId);
+      try {
+        this.track.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic environments
+      }
       this.trackDragStartX = e.clientX;
       this.trackDragMoved = false;
       beginPress(e.clientX);
@@ -1074,8 +1178,8 @@ export class LiquidGlassSlider {
       }
       dragTo(e.clientX, !this.trackDragMoved);
     });
-    this.track.addEventListener("pointerup", () => endPress());
-    this.track.addEventListener("pointercancel", () => endPress());
+    this.track.addEventListener("pointerup", (e) => endPress(e.pointerType));
+    this.track.addEventListener("pointercancel", (e) => endPress(e.pointerType));
 
     // Keyboard navigation
     this.track.addEventListener("keydown", (e) => {
@@ -1104,6 +1208,10 @@ export class LiquidGlassSlider {
         const snapped = this._snapValue(next);
         this.spPos.setTarget(this._valueToRatio(snapped));
         this.spRefr.setValue(1.24);
+        if (this.cfg.thumbColor && !this.isHovered && !this.isPressed) {
+          this.spGlass.setValue(0.95);
+          this.spGlass.setTarget(0);
+        }
         this._commitValue(snapped, true, false);
         this._kick();
       }
@@ -1159,6 +1267,13 @@ export class LiquidGlassSlider {
     if (partial.trackBackground !== undefined) {
       this.cfg.trackBackground = partial.trackBackground;
       this.track.style.background = partial.trackBackground;
+    }
+    if ("thumbColor" in partial) {
+      this.cfg.thumbColor = partial.thumbColor || undefined;
+      this.thumbSolidEl.style.background = this.cfg.thumbColor ?? "transparent";
+      this.spGlass.setTarget(
+        this.cfg.thumbColor ? (this.isHovered || this.isPressed ? 1 : 0) : 1
+      );
     }
     if (partial.pressScale !== undefined) {
       this.cfg.pressScale = partial.pressScale;

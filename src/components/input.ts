@@ -356,9 +356,10 @@ export class LiquidGlassInput {
       magneticPull: 0,
     };
 
-    const fakeEl = Object.assign(document.createElement("div"), {
-      style: { borderRadius: `${R}px` },
-      getBoundingClientRect: () => ({
+    const fakeEl = document.createElement("div");
+    fakeEl.style.borderRadius = `${R}px`;
+    Object.defineProperty(fakeEl, "getBoundingClientRect", {
+      value: () => ({
         width: W,
         height: H,
         top: 0,
@@ -369,8 +370,7 @@ export class LiquidGlassInput {
         y: 0,
         toJSON: () => ({}),
       }),
-      getAttribute: () => null,
-    }) as unknown as HTMLElement;
+    });
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {

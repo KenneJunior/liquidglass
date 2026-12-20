@@ -506,7 +506,7 @@ export class LiquidGlassDock {
 
     const lensOpts: ResolvedSurfaceFilterOptions = {
       shape: "card",
-      cornerSmoothing: 3.0,
+      cornerSmoothing: 2.0,
       domeCurvature: 2.35,
       glassThickness: this.cfg.glassThickness,
       bezelWidth: effectiveBezel,
@@ -520,9 +520,10 @@ export class LiquidGlassDock {
       magneticPull: 0,
     };
 
-    const fakeLensEl = Object.assign(document.createElement("div"), {
-      style: { borderRadius: `${lensRadius}px` },
-      getBoundingClientRect: () => ({
+    const fakeLensEl = document.createElement("div");
+    fakeLensEl.style.borderRadius = `${lensRadius}px`;
+    Object.defineProperty(fakeLensEl, "getBoundingClientRect", {
+      value: () => ({
         width: lensSize,
         height: lensSize,
         top: 0,
@@ -533,8 +534,7 @@ export class LiquidGlassDock {
         y: 0,
         toJSON: () => ({}),
       }),
-      getAttribute: () => null,
-    }) as unknown as HTMLElement;
+    });
 
     // Tray capsule filter
     const trayRect = this.root.getBoundingClientRect();
@@ -563,9 +563,10 @@ export class LiquidGlassDock {
       magneticPull: 0,
     };
 
-    const fakeTrayEl = Object.assign(document.createElement("div"), {
-      style: { borderRadius: `${trayRadius}px` },
-      getBoundingClientRect: () => ({
+    const fakeTrayEl = document.createElement("div");
+    fakeTrayEl.style.borderRadius = `${trayRadius}px`;
+    Object.defineProperty(fakeTrayEl, "getBoundingClientRect", {
+      value: () => ({
         width: trayW,
         height: trayH,
         top: 0,
@@ -576,8 +577,7 @@ export class LiquidGlassDock {
         y: 0,
         toJSON: () => ({}),
       }),
-      getAttribute: () => null,
-    }) as unknown as HTMLElement;
+    });
 
     const [lensRes, trayRes] = await Promise.all([
       buildGlassFilterAsync(fakeLensEl, lensOpts),

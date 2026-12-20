@@ -16,6 +16,8 @@ import { buildGlassFilterAsync } from "./filters.ts";
 import {
   SEGMENTED_LIQUID_SPRINGS,
   computeSegmentedDragTarget,
+  parseRgbColor,
+  resolveContrastForeground,
 } from "../core/ComponentUtils.ts";
 import {
   computeChromaticScales,
@@ -38,6 +40,7 @@ interface InternalSegmentedConfig {
   gap: number;
   thumbStretch: number;
   accentColor: string;
+  thumbColor?: string;
   trackBackground: string;
   refractiveIndex: number;
   glassThickness: number;
@@ -80,6 +83,7 @@ export class LiquidGlassSegmented {
   private lastFilterW = 0;
   private lastFilterH = 0;
   private rafId: number | null = null;
+  private lastFrameTime = 0;
   private resizeObserver?: ResizeObserver;
   private readonly onResizeBound: () => void;
 
@@ -98,8 +102,9 @@ export class LiquidGlassSegmented {
     style.textContent = `
       .lg-seg-root:focus-visible,
       .lg-seg-btn:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.78);
+        outline: 2px solid #818cf8;
         outline-offset: 3px;
+        box-shadow: 0 0 0 5px rgba(15, 23, 42, 0.16);
       }
       .lg-seg-btn {
         appearance: none;
@@ -124,6 +129,22 @@ export class LiquidGlassSegmented {
         width: 1em;
         height: 1em;
         display: block;
+      }
+      body[data-stage-backdrop="light"] .lg-seg-root {
+        background: rgba(255, 255, 255, 0.56) !important;
+        border-color: rgba(15, 23, 42, 0.16) !important;
+        box-shadow: inset 0 1px 4px rgba(15, 23, 42, 0.12), 0 10px 26px rgba(15, 23, 42, 0.12) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-seg-btn {
+        text-shadow: none !important;
+      }
+      body[data-stage-backdrop="light"] .lg-seg-btn[aria-selected="false"] {
+        color: rgba(15, 23, 42, 0.72) !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lg-seg-btn {
+          transition-duration: 0.01ms !important;
+        }
       }
     `;
     document.head.appendChild(style);
@@ -153,6 +174,7 @@ export class LiquidGlassSegmented {
       gap: options.gap ?? 4,
       thumbStretch: options.thumbStretch ?? 0.22,
       accentColor: options.accentColor ?? "#818cf8",
+      thumbColor: options.thumbColor,
       trackBackground: options.trackBackground ?? "rgba(12, 14, 24, 0.48)",
       refractiveIndex: options.refractiveIndex ?? 1.55,
       glassThickness: options.glassThickness ?? 68,
@@ -233,14 +255,18 @@ export class LiquidGlassSegmented {
       btn.setAttribute("aria-selected", String(isSelected));
       btn.tabIndex = isSelected ? 0 : -1;
 
+      const activeTextColor = this.cfg.thumbColor
+        ? resolveContrastForeground("#FFFFFF", this.cfg.thumbColor, 4.5)
+        : "#FFFFFF";
       css(btn, {
         height: "100%",
         padding: `0 ${Math.max(16, Math.round(height * 0.36))}px`,
         borderRadius: `${Math.max(8, radius - padding)}px`,
-        color: isSelected ? "#FFFFFF" : "rgba(255, 255, 255, 0.6)",
-        textShadow: isSelected
-          ? "0 1px 8px rgba(255, 255, 255, 0.22)"
-          : "0 1px 2px rgba(0, 0, 0, 0.35)",
+        color: isSelected ? activeTextColor : "rgba(255, 255, 255, 0.68)",
+        textShadow:
+          isSelected && !this.cfg.thumbColor
+            ? "0 1px 8px rgba(255, 255, 255, 0.22)"
+            : "none",
       });
 
       if (item.icon) {
@@ -277,6 +303,7 @@ export class LiquidGlassSegmented {
       transformOrigin: "center center",
       overflow: "hidden",
       background:
+        this.cfg.thumbColor ??
         "linear-gradient(180deg, rgba(18, 20, 32, 0.88) 0%, rgba(11, 13, 24, 0.92) 100%)",
       boxShadow:
         "0 4px 12px rgba(0, 0, 0, 0.36), inset 0 1px 0.5px rgba(255, 255, 255, 0.14)",
@@ -472,14 +499,30 @@ export class LiquidGlassSegmented {
     this._syncThumbBackdropFilter(g);
     this.thumb.style.zIndex = g >= 0.45 ? "2" : "0";
 
-    const darkPhase = Math.max(0, 1 - g * 1.85);
-    const glassPhase = 1 - darkPhase;
-    const fillR = Math.round(18 + (255 - 18) * glassPhase);
-    const fillG = Math.round(20 + (255 - 20) * glassPhase);
-    const fillB = Math.round(32 + (255 - 32) * glassPhase);
-    const topAlpha = (0.88 * darkPhase + 0.055 * glassPhase).toFixed(3);
-    const botAlpha = (0.92 * darkPhase + 0.015 * glassPhase).toFixed(3);
+    const restPhase = Math.max(0, 1 - g * 1.85);
+    const glassPhase = 1 - restPhase;
+    const solidRgb = this.cfg.thumbColor ? parseRgbColor(this.cfg.thumbColor) : null;
+    const baseR = solidRgb ? solidRgb[0] : 18;
+    const baseG = solidRgb ? solidRgb[1] : 20;
+    const baseB = solidRgb ? solidRgb[2] : 32;
+    const fillR = Math.round(baseR + (255 - baseR) * glassPhase);
+    const fillG = Math.round(baseG + (255 - baseG) * glassPhase);
+    const fillB = Math.round(baseB + (255 - baseB) * glassPhase);
+    const topAlpha = ((solidRgb ? 1 : 0.88) * restPhase + 0.055 * glassPhase).toFixed(3);
+    const botAlpha = ((solidRgb ? 1 : 0.92) * restPhase + 0.015 * glassPhase).toFixed(3);
     this.thumb.style.background = `linear-gradient(180deg, rgba(${fillR},${fillG},${fillB},${topAlpha}) 0%, rgba(${fillR},${fillG},${fillB},${botAlpha}) 100%)`;
+
+    // Keep active label text high-contrast when solid rest fades into glass and back
+    const activeBtn = this.buttons[this.activeIndex];
+    if (activeBtn) {
+      const restTextColor = this.cfg.thumbColor
+        ? resolveContrastForeground("#FFFFFF", this.cfg.thumbColor, 4.5)
+        : "#FFFFFF";
+      const isLightStage =
+        document.body.getAttribute("data-stage-backdrop") === "light";
+      const glassTextColor = isLightStage ? "#0F172A" : "#FFFFFF";
+      activeBtn.style.color = g > 0.42 ? glassTextColor : restTextColor;
+    }
 
     const shadowBlur = (12 + 12 * g).toFixed(1);
     const topInsetAlpha = (0.14 + 0.46 * g).toFixed(3);
@@ -545,34 +588,53 @@ export class LiquidGlassSegmented {
 
   private _kick(): void {
     if (!this.rafId && !this.isDestroyed) {
-      this.rafId = requestAnimationFrame(() => this._loop());
+      this.lastFrameTime = performance.now();
+      this.rafId = requestAnimationFrame((now) => this._loop(now));
     }
   }
 
-  private _loop(): void {
-    const dt = Math.min(0.032, 1 / 60);
-    const prevX = this.spX.getValue();
-    const x = this.spX.update(dt);
-    const w = this.spW.update(dt);
+  private _loop(now = performance.now()): void {
+    if (this.isDestroyed) return;
+    const rawDt = Math.min(
+      0.08,
+      Math.max(0.001, (now - this.lastFrameTime) / 1000)
+    );
+    this.lastFrameTime = now;
 
-    const vx = (x - prevX) / dt;
-    const speed = Math.abs(vx);
-    const targetStretch = Math.min(this.cfg.thumbStretch * 1.85, speed / 640);
-    this.spStretch.setTarget(targetStretch);
+    let remaining = rawDt;
+    let x = this.spX.getValue();
+    let w = this.spW.getValue();
+    let vx = 0;
+    let stretch = this.spStretch.getValue();
+    let refrBoost = this.spRefr.getValue();
+    let pressScale = this.spPress.getValue();
+    let dragBias = this.spDragBias.getValue();
+    let glassLevel = this.spGlass.getValue();
+    let skewDeg = this.spSkew.getValue();
 
-    const isGliding =
-      speed > 6 || !this.spX.isSettled() || !this.spW.isSettled();
-    const activateGlass = this.isHovered || this.pointerDown || isGliding;
-    this.spGlass.setTarget(activateGlass ? 1 : 0);
+    while (remaining > 0.0005) {
+      const step = Math.min(remaining, 1 / 60);
+      const prevX = this.spX.getValue();
+      x = this.spX.update(step);
+      w = this.spW.update(step);
+      vx = (x - prevX) / step;
+      const speed = Math.abs(vx);
+      const targetStretch = Math.min(this.cfg.thumbStretch * 1.85, speed / 640);
+      this.spStretch.setTarget(targetStretch);
+      const isGliding =
+        speed > 6 || !this.spX.isSettled() || !this.spW.isSettled();
+      const activateGlass = this.isHovered || this.pointerDown || isGliding;
+      this.spGlass.setTarget(activateGlass ? 1 : 0);
 
-    const stretch = this.spStretch.update(dt);
-    const refrBoost = this.spRefr.update(dt);
-    const pressScale = this.spPress.update(dt);
-    const dragBias = this.spDragBias.update(dt);
-    const glassLevel = this.spGlass.update(dt);
-
-    this.spSkew.setTarget(computeGelVelocitySkew(vx, dragBias));
-    const skewDeg = this.spSkew.update(dt);
+      stretch = this.spStretch.update(step);
+      refrBoost = this.spRefr.update(step);
+      pressScale = this.spPress.update(step);
+      dragBias = this.spDragBias.update(step);
+      glassLevel = this.spGlass.update(step);
+      this.spSkew.setTarget(computeGelVelocitySkew(vx, dragBias));
+      skewDeg = this.spSkew.update(step);
+      remaining -= step;
+    }
 
     this._applyThumbTransform(x, w, stretch, pressScale, dragBias, skewDeg, glassLevel);
 
@@ -604,7 +666,7 @@ export class LiquidGlassSegmented {
     this.rafId =
       settled || this.isDestroyed
         ? null
-        : requestAnimationFrame(() => this._loop());
+        : requestAnimationFrame((nextNow) => this._loop(nextNow));
   }
 
   private _updateActiveButtons(idx: number): boolean {
@@ -613,14 +675,29 @@ export class LiquidGlassSegmented {
     this.activeIndex = idx;
     this.cfg.value = this.cfg.items[idx].id;
 
+    const restActiveColor = this.cfg.thumbColor
+      ? resolveContrastForeground("#FFFFFF", this.cfg.thumbColor, 4.5)
+      : "#FFFFFF";
+    const isLightStage =
+      document.body.getAttribute("data-stage-backdrop") === "light";
+
     this.buttons.forEach((btn, i) => {
       const active = i === idx;
       btn.setAttribute("aria-selected", String(active));
       btn.tabIndex = active ? 0 : -1;
-      btn.style.color = active ? "#FFFFFF" : "rgba(255, 255, 255, 0.62)";
-      btn.style.textShadow = active
-        ? "0 1px 8px rgba(255, 255, 255, 0.24)"
-        : "0 1px 2px rgba(0, 0, 0, 0.35)";
+      btn.style.color = active
+        ? this.spGlass.getValue() > 0.42
+          ? isLightStage
+            ? "#0F172A"
+            : "#FFFFFF"
+          : restActiveColor
+        : isLightStage
+          ? "rgba(15, 23, 42, 0.72)"
+          : "rgba(255, 255, 255, 0.68)";
+      btn.style.textShadow =
+        active && !this.cfg.thumbColor && !isLightStage
+          ? "0 1px 8px rgba(255, 255, 255, 0.24)"
+          : "none";
     });
     return changed;
   }
@@ -796,10 +873,24 @@ export class LiquidGlassSegmented {
       const len = this.cfg.items.length;
       if (!len) return;
       let nextIdx: number | null = null;
-      if (e.key === "ArrowRight") nextIdx = (this.activeIndex + 1) % len;
-      else if (e.key === "ArrowLeft") nextIdx = (this.activeIndex - 1 + len) % len;
-      else if (e.key === "Home") nextIdx = 0;
-      else if (e.key === "End") nextIdx = len - 1;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        nextIdx = (this.activeIndex + 1) % len;
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        nextIdx = (this.activeIndex - 1 + len) % len;
+      } else if (e.key === "Home") {
+        nextIdx = 0;
+      } else if (e.key === "End") {
+        nextIdx = len - 1;
+      } else if (e.key === "Enter" || e.key === " ") {
+        const focusedIdx = this.buttons.indexOf(
+          document.activeElement as HTMLButtonElement
+        );
+        if (focusedIdx >= 0) {
+          e.preventDefault();
+          this._selectIndex(focusedIdx, true);
+        }
+        return;
+      }
 
       if (nextIdx !== null) {
         e.preventDefault();
@@ -867,6 +958,19 @@ export class LiquidGlassSegmented {
     }
     if (partial.accentColor !== undefined) {
       this.cfg.accentColor = partial.accentColor;
+    }
+    if ("thumbColor" in partial) {
+      this.cfg.thumbColor = partial.thumbColor || undefined;
+      this._updateActiveButtons(this.activeIndex);
+      this._applyThumbTransform(
+        this.spX.getValue(),
+        this.spW.getValue(),
+        this.spStretch.getValue(),
+        this.spPress.getValue(),
+        this.spDragBias.getValue(),
+        this.spSkew.getValue(),
+        this.spGlass.getValue()
+      );
     }
     if (partial.trackBackground !== undefined) {
       this.cfg.trackBackground = partial.trackBackground;
