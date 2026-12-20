@@ -456,9 +456,9 @@ export class LiquidGlassMenu {
       borderRadius: "inherit",
       pointerEvents: "none",
       zIndex: "2",
-      border: "1px solid rgba(255, 255, 255, 0.28)",
+      border: "1px solid rgba(255, 255, 255, 0.16)",
       background:
-        "radial-gradient(circle at 50% 0%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.04) 48%, transparent 78%)",
+        "radial-gradient(circle at 50% 0%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.03) 48%, transparent 78%)",
     });
 
     const content = document.createElement("div");
@@ -667,7 +667,7 @@ export class LiquidGlassMenu {
 
     const opts: ResolvedSurfaceFilterOptions = {
       shape: "card",
-      cornerSmoothing: 2.8,
+      cornerSmoothing: 2.0,
       domeCurvature: 3.4,
       glassThickness: this.cfg.glassThickness,
       bezelWidth: this.cfg.bezelWidth,
@@ -681,9 +681,10 @@ export class LiquidGlassMenu {
       magneticPull: 0,
     };
 
-    const fakeEl = Object.assign(document.createElement("div"), {
-      style: { borderRadius: `${this.cfg.menuRadius}px` },
-      getBoundingClientRect: () => ({
+    const fakeEl = document.createElement("div");
+    fakeEl.style.borderRadius = `${this.cfg.menuRadius}px`;
+    Object.defineProperty(fakeEl, "getBoundingClientRect", {
+      value: () => ({
         width: W,
         height: H,
         top: 0,
@@ -694,8 +695,7 @@ export class LiquidGlassMenu {
         y: 0,
         toJSON: () => ({}),
       }),
-      getAttribute: () => null,
-    }) as unknown as HTMLElement;
+    });
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {

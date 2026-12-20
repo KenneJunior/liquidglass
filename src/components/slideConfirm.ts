@@ -1,10 +1,12 @@
 /**
  * LiquidGlassSlideConfirm
  *
- * Slide-to-confirm refractive glass capsule inspired by iOS/visionOS "Slide to
- * turn off alarm". Drag the crystal-clear Snell-refractive glass puck across the
- * shimmering hint label with continuous velocity stretch, rubber-band resistance,
- * threshold magnetic lock (>= 0.84), semantic confirmed state, and reset support.
+ * Slide-to-confirm capsule inspired by iOS "Slide to turn off alarm".
+ * At rest, the draggable button renders in a crisp solid primary color
+ * (white by default, or any chosen `thumbColor`). As soon as the user clicks
+ * or drags the button, the crystal-clear Snell-refractive Liquid Glass effect
+ * activates on the puck with velocity stretch, rubber-band resistance, and
+ * threshold magnetic lock (>= 0.84).
  */
 
 import type {
@@ -16,6 +18,7 @@ import { buildGlassFilterAsync } from "./filters.ts";
 import {
   SLIDE_CONFIRM_LIQUID_SPRINGS,
   computeSlideConfirmProgress,
+  isLightCssColor,
   shouldConfirmSlide,
 } from "../core/ComponentUtils.ts";
 import {
@@ -46,6 +49,7 @@ interface InternalSlideConfirmConfig {
   threshold: number;
   confirmed: boolean;
   accentColor: string;
+  thumbColor: string;
   confirmColor: string;
   refractiveIndex: number;
   glassThickness: number;
@@ -76,6 +80,7 @@ export class LiquidGlassSlideConfirm {
   private spStretch: Spring;
   private spRefr: Spring;
   private spGlow: Spring;
+  private spGlass: Spring;
 
   private wrapperEl!: HTMLElement;
   private headerEl: HTMLElement | null = null;
@@ -84,10 +89,14 @@ export class LiquidGlassSlideConfirm {
   private hintTextEl!: HTMLElement;
   private confirmedTextEl!: HTMLElement;
   private thumbEl!: HTMLElement;
+  private thumbSolidEl!: HTMLElement;
+  private thumbLensEl!: HTMLElement;
+  private thumbRimEl!: HTMLElement;
   private thumbIconEl!: HTMLElement;
   private resetBtnEl!: HTMLButtonElement;
 
   private filter?: FilterCacheResult;
+  private filterRef = "";
   private filterBuildToken = 0;
   private rafId: number | null = null;
   private lastFrameTime = 0;
@@ -139,9 +148,11 @@ export class LiquidGlassSlideConfirm {
       .lg-slide-track:active {
         cursor: grabbing;
       }
-      .lg-slide-track:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.82);
-        outline-offset: 4px;
+      .lg-slide-track:focus-visible,
+      .lg-slide-reset-btn:focus-visible {
+        outline: 2px solid #818cf8;
+        outline-offset: 3px;
+        box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.72), 0 10px 26px rgba(15, 23, 42, 0.25);
       }
       .lg-slide-shimmer {
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -187,6 +198,51 @@ export class LiquidGlassSlideConfirm {
         background: rgba(255, 255, 255, 0.2);
         transform: translateY(-1px);
       }
+      .lg-slide-reset-btn[hidden] {
+        display: none;
+      }
+      body[data-stage-backdrop="light"] .lg-slide-alarm-meta {
+        color: rgba(15, 23, 42, 0.82);
+      }
+      body[data-stage-backdrop="light"] .lg-slide-track {
+        background: linear-gradient(180deg, rgba(15, 23, 42, 0.14) 0%, rgba(15, 23, 42, 0.22) 100%) !important;
+        border-color: rgba(15, 23, 42, 0.18) !important;
+        box-shadow: inset 0 2px 8px rgba(15, 23, 42, 0.16), 0 12px 28px rgba(15, 23, 42, 0.12) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-slide-shimmer {
+        background: linear-gradient(
+          90deg,
+          rgba(15, 23, 42, 0.48) 0%,
+          rgba(15, 23, 42, 0.48) 34%,
+          rgba(15, 23, 42, 0.96) 50%,
+          rgba(15, 23, 42, 0.48) 66%,
+          rgba(15, 23, 42, 0.48) 100%
+        );
+        background-size: 240% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+      }
+      body[data-stage-backdrop="light"] .lg-slide-reset-btn {
+        border-color: rgba(15, 23, 42, 0.18);
+        background: rgba(15, 23, 42, 0.08);
+        color: #0f172a;
+      }
+      body[data-stage-backdrop="light"] .lg-slide-reset-btn:hover {
+        background: rgba(15, 23, 42, 0.15);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lg-slide-shimmer {
+          animation: none;
+          background: none;
+          color: rgba(255, 255, 255, 0.88);
+        }
+        body[data-stage-backdrop="light"] .lg-slide-shimmer {
+          color: rgba(15, 23, 42, 0.88);
+        }
+        .lg-slide-reset-btn {
+          transition-duration: 0.01ms !important;
+        }
+      }
     `;
     document.head.appendChild(style);
   }
@@ -206,6 +262,7 @@ export class LiquidGlassSlideConfirm {
       threshold: Math.max(0.6, Math.min(0.96, options.threshold ?? 0.84)),
       confirmed: options.confirmed ?? false,
       accentColor: options.accentColor ?? "#f97316",
+      thumbColor: options.thumbColor ?? "#ffffff",
       confirmColor: options.confirmColor ?? "#34d399",
       refractiveIndex: options.refractiveIndex ?? 1.72,
       glassThickness: options.glassThickness ?? 88,
@@ -233,11 +290,13 @@ export class LiquidGlassSlideConfirm {
       this.confirmed ? 1 : 0,
       ...SLIDE_CONFIRM_LIQUID_SPRINGS.glow
     );
+    // 0 = solid primary color at rest; 1 = active Liquid Glass while clicked/dragged
+    this.spGlass = new Spring(0, 380, 24);
 
     LiquidGlassSlideConfirm._injectStyles();
     this._buildDOM();
     this._bindEvents();
-    this._renderState(this.currentProgress, 0, 0, this.confirmed ? 1 : 0);
+    this._renderState(this.currentProgress, 0, 0, this.confirmed ? 1 : 0, 0);
     this._buildThumbFilter();
   }
 
@@ -274,7 +333,7 @@ export class LiquidGlassSlideConfirm {
       this.headerEl = meta;
     }
 
-    const { width, height, accentColor } = this.cfg;
+    const { width, height, accentColor, thumbColor } = this.cfg;
     const track = document.createElement("div");
     track.className = "lg-slide-track";
     track.tabIndex = 0;
@@ -348,7 +407,7 @@ export class LiquidGlassSlideConfirm {
       zIndex: "1",
     });
 
-    // Draggable crystal-clear glass thumb puck (backdropFilter applied directly here — zero Backdrop Root trap)
+    // Draggable thumb puck: solid primary fill at rest -> refractive Liquid Glass when clicked/dragged
     const thumbSize = this._thumbSize;
     const thumb = document.createElement("div");
     thumb.className = "lg-slide-thumb";
@@ -362,29 +421,73 @@ export class LiquidGlassSlideConfirm {
       justifyContent: "center",
       flexShrink: "0",
       zIndex: "3",
-      background:
-        "linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 55%, rgba(255,255,255,0.12) 100%)",
-      border: "1px solid rgba(255, 255, 255, 0.42)",
+      overflow: "hidden",
+      isolation: "isolate",
       boxShadow:
-        "0 8px 22px rgba(0, 0, 0, 0.34), inset 0 1.5px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(255, 255, 255, 0.16)",
-      color: "#FFFFFF",
-      willChange: "transform",
+        "0 8px 22px rgba(0, 0, 0, 0.34), inset 0 1.5px 0 rgba(255, 255, 255, 0.65)",
+      willChange: "transform, box-shadow",
     });
 
+    // Layer 1: Solid primary color fill (visible at rest; fades down as glass activates)
+    const thumbSolid = document.createElement("div");
+    thumbSolid.setAttribute("aria-hidden", "true");
+    css(thumbSolid, {
+      position: "absolute",
+      inset: "0",
+      borderRadius: "inherit",
+      pointerEvents: "none",
+      zIndex: "1",
+      background: thumbColor,
+      opacity: "1",
+    });
+
+    // Layer 2: Refractive Liquid Glass lens (activated only when clicked/dragged)
+    const thumbLens = document.createElement("div");
+    thumbLens.setAttribute("aria-hidden", "true");
+    css(thumbLens, {
+      position: "absolute",
+      inset: "0",
+      borderRadius: "inherit",
+      pointerEvents: "none",
+      zIndex: "2",
+      background:
+        "linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 55%, rgba(255,255,255,0.12) 100%)",
+      opacity: "0",
+    });
+
+    // Layer 3: Specular glass bezel rim (visible when glass is active)
+    const thumbRim = document.createElement("div");
+    thumbRim.setAttribute("aria-hidden", "true");
+    css(thumbRim, {
+      position: "absolute",
+      inset: "0",
+      borderRadius: "inherit",
+      pointerEvents: "none",
+      zIndex: "3",
+      border: "1px solid rgba(255, 255, 255, 0.55)",
+      boxShadow:
+        "inset 0 1.5px 0 rgba(255, 255, 255, 0.65), inset 0 -1px 0 rgba(255, 255, 255, 0.2)",
+      opacity: "0",
+    });
+
+    const restIconColor = isLightCssColor(thumbColor) ? "#0F172A" : "#FFFFFF";
     const thumbIcon = document.createElement("span");
     thumbIcon.innerHTML = this.confirmed
       ? this.cfg.confirmedIcon
       : this.cfg.thumbIcon;
     css(thumbIcon, {
+      position: "relative",
+      zIndex: "4",
       fontSize: "19px",
+      color: restIconColor,
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
       pointerEvents: "none",
-      filter: "drop-shadow(0 1px 4px rgba(0, 0, 0, 0.32))",
+      transition: "color 0.16s ease, filter 0.16s ease",
     });
-    thumb.appendChild(thumbIcon);
 
+    thumb.append(thumbSolid, thumbLens, thumbRim, thumbIcon);
     track.append(wake, hintText, confirmedText, thumb);
 
     const resetBtn = document.createElement("button");
@@ -403,6 +506,9 @@ export class LiquidGlassSlideConfirm {
     this.hintTextEl = hintText;
     this.confirmedTextEl = confirmedText;
     this.thumbEl = thumb;
+    this.thumbSolidEl = thumbSolid;
+    this.thumbLensEl = thumbLens;
+    this.thumbRimEl = thumbRim;
     this.thumbIconEl = thumbIcon;
     this.resetBtnEl = resetBtn;
   }
@@ -413,13 +519,13 @@ export class LiquidGlassSlideConfirm {
 
     const opts: ResolvedSurfaceFilterOptions = {
       shape: "circle",
-      domeCurvature: 2.35,
+      domeCurvature: 2.25,
       glassThickness: this.cfg.glassThickness,
-      bezelWidth: Math.min(this.cfg.bezelWidth, Math.floor(S * 0.46)),
+      bezelWidth: Math.min(this.cfg.bezelWidth, Math.floor(S * 0.45)),
       refractiveIndex: this.cfg.refractiveIndex,
       refractionScale: this.cfg.refractionScale,
       specularAlpha: this.cfg.specularAlpha,
-      backdrop: { blur: 0.5, saturation: 1.75, brightness: 1.08 },
+      backdrop: { blur: 0.5, saturation: 1.8, brightness: 1.08 },
       maxTilt: 0,
       reducedMotion: false,
       aberration: this.cfg.aberration,
@@ -456,17 +562,9 @@ export class LiquidGlassSlideConfirm {
     else this.thumbEl.appendChild(result.svg);
     result.svg.setAttribute("data-lg-filter", "1");
 
-    if (LiquidGlassSlideConfirm.useBackdrop) {
-      const ref = `url(#${result.id})`;
-      this.thumbEl.style.backdropFilter = ref;
-      (this.thumbEl.style as unknown as Record<string, string>).webkitBackdropFilter =
-        ref;
-    } else {
-      const fallback = "blur(10px) saturate(175%) brightness(1.08)";
-      this.thumbEl.style.backdropFilter = fallback;
-      (this.thumbEl.style as unknown as Record<string, string>).webkitBackdropFilter =
-        fallback;
-    }
+    this.filterRef = LiquidGlassSlideConfirm.useBackdrop
+      ? `url(#${result.id})`
+      : "blur(10px) saturate(175%) brightness(1.08)";
 
     this._kick();
   }
@@ -482,10 +580,11 @@ export class LiquidGlassSlideConfirm {
         // Ignore synthetic environments
       }
       const rect = this.trackEl.getBoundingClientRect();
-      const clickOffset = e.clientX - rect.left - this._padding - this._thumbSize / 2;
+      const clickOffset =
+        e.clientX - rect.left - this._padding - this._thumbSize / 2;
       const thumbCurrentX = this.spPos.getValue() * this._usableSpan;
-      // If user grabs near current puck position, preserve offset; if clicking farther, pull puck smoothly toward pointer
-      const grabbedThumb = Math.abs(clickOffset - thumbCurrentX) <= this._thumbSize * 0.65;
+      const grabbedThumb =
+        Math.abs(clickOffset - thumbCurrentX) <= this._thumbSize * 0.65;
       this.dragStartX = e.clientX;
       this.dragStartProgress = grabbedThumb
         ? this.spPos.getValue()
@@ -495,7 +594,9 @@ export class LiquidGlassSlideConfirm {
 
       this.spPos.setTarget(this.dragStartProgress);
       this.spSquish.setTarget(1);
-      this.spRefr.setTarget(1.28);
+      this.spRefr.setTarget(1.32);
+      // Activate Liquid Glass effect on click/drag!
+      this.spGlass.setTarget(1);
       this._kick();
     });
 
@@ -509,12 +610,16 @@ export class LiquidGlassSlideConfirm {
 
       const deltaPx = e.clientX - this.dragStartX;
       const basePx = this.dragStartProgress * this._usableSpan;
-      const next = computeSlideConfirmProgress(basePx + deltaPx, this._usableSpan);
+      const next = computeSlideConfirmProgress(
+        basePx + deltaPx,
+        this._usableSpan
+      );
       this.currentProgress = Math.max(0, Math.min(1, next));
 
       this.spPos.setTarget(next);
       this.spStretch.setTarget(Math.max(-0.22, Math.min(0.22, vx * 0.14)));
       this.spGlow.setTarget(this.currentProgress * 0.85);
+      this.spGlass.setTarget(1);
       this.cfg.onProgress(this.currentProgress);
       this._kick();
     });
@@ -525,6 +630,8 @@ export class LiquidGlassSlideConfirm {
       this.pointerId = null;
       this.spSquish.setTarget(0);
       this.spStretch.setTarget(0);
+      // Return to solid primary color button when released
+      this.spGlass.setTarget(0);
 
       if (shouldConfirmSlide(this.currentProgress, this.cfg.threshold)) {
         this._commitConfirm();
@@ -558,6 +665,8 @@ export class LiquidGlassSlideConfirm {
         this.currentProgress = next;
         this.spPos.setTarget(next);
         this.spGlow.setTarget(next * 0.85);
+        this.spGlass.setValue(0.85);
+        this.spGlass.setTarget(0);
         this.cfg.onProgress(next);
         if (shouldConfirmSlide(next, this.cfg.threshold)) {
           this._commitConfirm();
@@ -578,13 +687,14 @@ export class LiquidGlassSlideConfirm {
     });
   }
 
-  private _commitConfirm(): void {
+  private _commitConfirm(notify = true): void {
     const already = this.confirmed;
     this.confirmed = true;
     this.currentProgress = 1;
     this.spPos.setTarget(1);
     this.spGlow.setTarget(1);
     this.spRefr.setTarget(1.38);
+    this.spGlass.setTarget(0);
     this.thumbIconEl.innerHTML = this.cfg.confirmedIcon;
     this.resetBtnEl.hidden = false;
     this.trackEl.setAttribute("aria-valuenow", "100");
@@ -593,7 +703,7 @@ export class LiquidGlassSlideConfirm {
       this.headerEl.textContent = `${this.cfg.alarmTime} · Alarm Off`;
     }
     this._kick();
-    if (!already) {
+    if (notify && !already) {
       this.cfg.onProgress(1);
       this.cfg.onConfirm();
     }
@@ -608,6 +718,7 @@ export class LiquidGlassSlideConfirm {
     this.spGlow.setTarget(0);
     this.spStretch.setTarget(0);
     this.spRefr.setTarget(0.95);
+    this.spGlass.setTarget(0);
     this.thumbIconEl.innerHTML = this.cfg.thumbIcon;
     this.resetBtnEl.hidden = true;
     this.trackEl.setAttribute("aria-valuenow", "0");
@@ -644,21 +755,24 @@ export class LiquidGlassSlideConfirm {
     this.spStretch.update(dt);
     this.spRefr.update(dt);
     this.spGlow.update(dt);
+    this.spGlass.update(dt);
 
     const moving =
       !this.spPos.isSettled() ||
       !this.spSquish.isSettled() ||
       !this.spStretch.isSettled() ||
       !this.spRefr.isSettled() ||
-      !this.spGlow.isSettled();
+      !this.spGlow.isSettled() ||
+      !this.spGlass.isSettled();
 
     const pos = this.spPos.getValue();
     const squish = this.spSquish.getValue();
     const stretch = this.spStretch.getValue();
     const glow = this.spGlow.getValue();
     const refr = this.spRefr.getValue();
+    const glass = this.spGlass.getValue();
 
-    this._renderState(pos, squish, stretch, glow);
+    this._renderState(pos, squish, stretch, glow, glass);
     this._applyThumbOptics(refr, stretch);
 
     if (moving) this._kick();
@@ -693,16 +807,40 @@ export class LiquidGlassSlideConfirm {
     pos: number,
     squish: number,
     stretch: number,
-    glow: number
+    glow: number,
+    glass: number
   ): void {
     const usable = this._usableSpan;
     const tx = pos * usable;
-    const pressScale = 1 - squish * 0.065;
+    const g = Math.max(0, Math.min(1, glass));
+
+    // Slight liquid droplet swell when pressed/dragged
+    const pressScale = 1 - squish * 0.045 + g * 0.085;
     const { sx, sy } = computeSquishTransform(pressScale, stretch);
 
     this.thumbEl.style.transform = `translate3d(${tx.toFixed(
       2
     )}px, 0, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+
+    // Crossfade solid primary fill -> crystal refractive Liquid Glass on press/drag
+    const solidAlpha = 1 - g * 0.88;
+    this.thumbSolidEl.style.opacity = solidAlpha.toFixed(3);
+    this.thumbLensEl.style.opacity = g.toFixed(3);
+    this.thumbRimEl.style.opacity = g.toFixed(3);
+
+    if (this.filterRef) {
+      const bf = g > 0.02 ? this.filterRef : "none";
+      this.thumbLensEl.style.backdropFilter = bf;
+      (this.thumbLensEl.style as unknown as Record<string, string>).webkitBackdropFilter =
+        bf;
+    }
+
+    const restIconColor = isLightCssColor(this.cfg.thumbColor)
+      ? "#0F172A"
+      : "#FFFFFF";
+    this.thumbIconEl.style.color = g > 0.35 ? "#FFFFFF" : restIconColor;
+    this.thumbIconEl.style.filter =
+      g > 0.35 ? "drop-shadow(0 1px 5px rgba(0, 0, 0, 0.38))" : "none";
 
     const clamped = Math.max(0, Math.min(1, pos));
     this.trackEl.setAttribute("aria-valuenow", String(Math.round(clamped * 100)));
@@ -722,12 +860,134 @@ export class LiquidGlassSlideConfirm {
       ? Math.max(0, (clamped - 0.55) / 0.45).toFixed(3)
       : "0";
 
-    this.thumbEl.style.borderColor = this.confirmed
-      ? `color-mix(in srgb, ${this.cfg.confirmColor} 78%, rgba(255,255,255,0.5))`
-      : `rgba(255, 255, 255, ${(0.42 + glow * 0.28).toFixed(3)})`;
+    this.thumbEl.style.boxShadow =
+      g > 0.2
+        ? `0 12px 28px rgba(0, 0, 0, 0.38), 0 0 18px color-mix(in srgb, ${tint} 36%, transparent)`
+        : "0 8px 20px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.65)";
+
     this.trackEl.style.borderColor = this.confirmed
       ? `color-mix(in srgb, ${this.cfg.confirmColor} 65%, rgba(255,255,255,0.24))`
       : `rgba(255, 255, 255, ${(0.16 + glow * 0.16).toFixed(3)})`;
+  }
+
+  public updateOptions(partial: Partial<SlideConfirmOptions>): void {
+    if (this.isDestroyed) return;
+
+    const prevH = this.cfg.height;
+    const prevOptics = `${this.cfg.refractiveIndex}|${this.cfg.glassThickness}|${this.cfg.bezelWidth}|${this.cfg.refractionScale}|${this.cfg.specularAlpha}|${this.cfg.aberration}`;
+
+    if (partial.label !== undefined) this.cfg.label = partial.label;
+    if (partial.alarmTime !== undefined) this.cfg.alarmTime = partial.alarmTime;
+    if (partial.confirmedLabel !== undefined) {
+      this.cfg.confirmedLabel = partial.confirmedLabel;
+    }
+    if (partial.thumbIcon !== undefined) this.cfg.thumbIcon = partial.thumbIcon;
+    if (partial.confirmedIcon !== undefined) {
+      this.cfg.confirmedIcon = partial.confirmedIcon;
+    }
+    if (partial.width !== undefined) {
+      this.cfg.width = Math.max(220, Math.min(540, partial.width));
+    }
+    if (partial.height !== undefined) {
+      this.cfg.height = Math.max(48, Math.min(88, partial.height));
+    }
+    if (partial.threshold !== undefined) {
+      this.cfg.threshold = Math.max(0.6, Math.min(0.96, partial.threshold));
+    }
+    if (partial.accentColor !== undefined) {
+      this.cfg.accentColor = partial.accentColor;
+    }
+    if (partial.thumbColor !== undefined) {
+      this.cfg.thumbColor = partial.thumbColor;
+    }
+    if (partial.confirmColor !== undefined) {
+      this.cfg.confirmColor = partial.confirmColor;
+    }
+    if (partial.refractiveIndex !== undefined) {
+      this.cfg.refractiveIndex = partial.refractiveIndex;
+    }
+    if (partial.glassThickness !== undefined) {
+      this.cfg.glassThickness = partial.glassThickness;
+    }
+    if (partial.bezelWidth !== undefined) {
+      this.cfg.bezelWidth = partial.bezelWidth;
+    }
+    if (partial.refractionScale !== undefined) {
+      this.cfg.refractionScale = partial.refractionScale;
+    }
+    if (partial.specularAlpha !== undefined) {
+      this.cfg.specularAlpha = partial.specularAlpha;
+    }
+    if (partial.aberration !== undefined) {
+      this.cfg.aberration = partial.aberration;
+    }
+    if (partial.ariaLabel !== undefined) this.cfg.ariaLabel = partial.ariaLabel;
+    if (partial.onProgress !== undefined) {
+      this.cfg.onProgress = partial.onProgress;
+    }
+    if (partial.onConfirm !== undefined) this.cfg.onConfirm = partial.onConfirm;
+    if (partial.onReset !== undefined) this.cfg.onReset = partial.onReset;
+
+    if (this.cfg.alarmTime) {
+      if (!this.headerEl) {
+        const meta = document.createElement("div");
+        meta.className = "lg-slide-alarm-meta";
+        this.wrapperEl.insertBefore(meta, this.trackEl);
+        this.headerEl = meta;
+      }
+      this.headerEl.textContent = `${this.cfg.alarmTime} · ${this.confirmed ? "Alarm Off" : "Morning Alarm"}`;
+    } else if (this.headerEl) {
+      this.headerEl.remove();
+      this.headerEl = null;
+    }
+
+    const { width, height, thumbColor } = this.cfg;
+    const thumbSize = this._thumbSize;
+
+    css(this.trackEl, {
+      width: `${width}px`,
+      height: `${height}px`,
+      padding: `${this._padding}px`,
+      borderRadius: `${height / 2}px`,
+    });
+    this.trackEl.setAttribute("aria-label", this.cfg.ariaLabel);
+    this.wakeEl.style.borderRadius = `${height / 2}px`;
+
+    this.hintTextEl.textContent = this.cfg.label;
+    this.hintTextEl.style.left = `${thumbSize + 14}px`;
+    this.confirmedTextEl.textContent = this.cfg.confirmedLabel;
+    this.confirmedTextEl.style.right = `${thumbSize + 14}px`;
+
+    css(this.thumbEl, {
+      width: `${thumbSize}px`,
+      height: `${thumbSize}px`,
+      borderRadius: `${thumbSize / 2}px`,
+    });
+    this.thumbSolidEl.style.background = thumbColor;
+    this.thumbIconEl.innerHTML = this.confirmed
+      ? this.cfg.confirmedIcon
+      : this.cfg.thumbIcon;
+
+    if (partial.confirmed !== undefined && partial.confirmed !== this.confirmed) {
+      if (partial.confirmed) this._commitConfirm(false);
+      else this.reset(false);
+    }
+
+    const nextOptics = `${this.cfg.refractiveIndex}|${this.cfg.glassThickness}|${this.cfg.bezelWidth}|${this.cfg.refractionScale}|${this.cfg.specularAlpha}|${this.cfg.aberration}`;
+    if (prevH !== height || prevOptics !== nextOptics) {
+      this._buildThumbFilter();
+    } else {
+      this._applyThumbOptics(this.spRefr.getValue(), this.spStretch.getValue());
+    }
+
+    this._renderState(
+      this.spPos.getValue(),
+      this.spSquish.getValue(),
+      this.spStretch.getValue(),
+      this.spGlow.getValue(),
+      this.spGlass.getValue()
+    );
+    this._kick();
   }
 
   public destroy(): void {

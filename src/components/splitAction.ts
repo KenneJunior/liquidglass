@@ -2,10 +2,10 @@
  * LiquidGlassSplitAction
  *
  * Dual-key refractive Liquid Glass control: a capsule pill primary button sits
- * beside a separate circular/pill arrow key. Clicking either key engages an
- * underdamped liquid spring that glides both keys together, illuminating an
- * optical meniscus bridge before fusing them into a single unified capsule.
- * Clicking the merged capsule (or calling toggle / setMerged(false)) springs
+ * beside a separate circular arrow key. Clicking either key engages an
+ * underdamped liquid spring that glides both keys together and seamlessly fuses
+ * them into a single unified refractive Liquid Glass pill with zero seam.
+ * Clicking the merged pill (or calling toggle / setMerged(false)) springs
  * both keys cleanly apart again.
  */
 
@@ -29,6 +29,11 @@ import { Spring } from "../core/Spring.ts";
 
 function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
   Object.assign(el.style, props);
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-4, edge1 - edge0)));
+  return t * t * (3 - 2 * t);
 }
 
 const DEFAULT_ARROW_SVG =
@@ -75,16 +80,30 @@ export class LiquidGlassSplitAction {
   private spGlow: Spring;
 
   private rootEl!: HTMLElement;
-  private bridgeEl!: HTMLElement;
+  private mergedShellEl!: HTMLElement;
+  private mergedLensEl!: HTMLElement;
+  private mergedRimEl!: HTMLElement;
+
   private pillBtn!: HTMLButtonElement;
-  private arrowBtn!: HTMLButtonElement;
+  private pillLensEl!: HTMLElement;
+  private pillRimEl!: HTMLElement;
+  private pillContentEl!: HTMLElement;
   private pillLabelEl!: HTMLElement;
   private pillIconEl: HTMLElement | null = null;
+
+  private arrowBtn!: HTMLButtonElement;
+  private arrowLensEl!: HTMLElement;
+  private arrowRimEl!: HTMLElement;
   private arrowInnerEl!: HTMLElement;
 
   private pillFilter?: FilterCacheResult;
   private arrowFilter?: FilterCacheResult;
+  private mergedFilter?: FilterCacheResult;
   private filterBuildToken = 0;
+  private lastPillW = 0;
+  private lastPillH = 0;
+  private lastArrowW = 0;
+  private lastMergedW = 0;
   private rafId: number | null = null;
   private lastFrameTime = 0;
   private resizeObserver?: ResizeObserver;
@@ -114,10 +133,14 @@ export class LiquidGlassSplitAction {
       .lg-split-key {
         appearance: none;
         margin: 0;
+        border: none;
+        background: transparent;
         position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        overflow: hidden;
+        isolation: isolate;
         cursor: pointer;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         font-weight: 600;
@@ -130,8 +153,13 @@ export class LiquidGlassSplitAction {
         will-change: transform, border-radius, box-shadow;
       }
       .lg-split-key:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.85);
-        outline-offset: 4px;
+        outline: 2px solid #818cf8;
+        outline-offset: 3px;
+        box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.72), 0 8px 22px rgba(15, 23, 42, 0.22);
+      }
+      body[data-stage-backdrop="light"] .lg-split-key {
+        color: #0f172a;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
       }
       .lg-split-key svg {
         width: 1em;
@@ -139,9 +167,12 @@ export class LiquidGlassSplitAction {
         display: block;
       }
       .lg-split-arrow-inner {
+        position: relative;
+        z-index: 4;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        pointer-events: none;
         transition: transform 0.34s cubic-bezier(0.22, 1.32, 0.36, 1);
       }
     `;
@@ -205,6 +236,44 @@ export class LiquidGlassSplitAction {
     this._buildFilters();
   }
 
+  private _createGlassLayers(
+    variantBg: string,
+    rimBorder: string
+  ): { lensEl: HTMLElement; rimEl: HTMLElement } {
+    const lensEl = document.createElement("div");
+    lensEl.setAttribute("aria-hidden", "true");
+    css(lensEl, {
+      position: "absolute",
+      inset: "0",
+      borderRadius: "inherit",
+      pointerEvents: "none",
+      zIndex: "1",
+      background: variantBg,
+    });
+    if (!LiquidGlassSplitAction.useBackdrop) {
+      lensEl.style.backdropFilter = "blur(12px) saturate(165%) brightness(1.06)";
+      (lensEl.style as unknown as Record<string, string>).webkitBackdropFilter =
+        "blur(12px) saturate(165%) brightness(1.06)";
+    }
+
+    const rimEl = document.createElement("div");
+    rimEl.setAttribute("aria-hidden", "true");
+    css(rimEl, {
+      position: "absolute",
+      inset: "0",
+      borderRadius: "inherit",
+      pointerEvents: "none",
+      zIndex: "2",
+      border: `1px solid ${rimBorder}`,
+      background:
+        "radial-gradient(circle at 50% 6%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.05) 48%, transparent 80%)",
+      boxShadow:
+        "inset 0 1.5px 0 rgba(255, 255, 255, 0.44), inset 0 -1px 0 rgba(255, 255, 255, 0.14)",
+    });
+
+    return { lensEl, rimEl };
+  }
+
   private _buildDOM(): void {
     css(this.container, {
       position: "relative",
@@ -217,6 +286,10 @@ export class LiquidGlassSplitAction {
 
     const { height, gap, variant, accentColor } = this.cfg;
     const styleTokens = resolveButtonVariantStyle(variant, accentColor);
+    const pillBg =
+      variant === "glass"
+        ? "linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(14,16,28,0.28) 100%)"
+        : styleTokens.background;
 
     const root = document.createElement("div");
     root.className = "lg-split-root";
@@ -225,22 +298,29 @@ export class LiquidGlassSplitAction {
       height: `${height}px`,
     });
 
-    // Optical meniscus neck spanning the shrinking gap during liquid fusion
-    const bridge = document.createElement("div");
-    bridge.setAttribute("aria-hidden", "true");
-    css(bridge, {
+    // Unified single-pill shell that takes over seamlessly once keys merge (zero seam line)
+    const mergedShell = document.createElement("div");
+    mergedShell.className = "lg-split-merged-shell";
+    mergedShell.setAttribute("aria-hidden", "true");
+    css(mergedShell, {
       position: "absolute",
-      top: "50%",
-      height: `${Math.round(height * 0.72)}px`,
-      width: `${gap + 14}px`,
-      borderRadius: "999px",
+      top: "0",
+      left: "50%",
+      height: `${height}px`,
+      width: `${(this.cfg.pillWidth ?? 154) + height - 6}px`,
+      borderRadius: `${height / 2}px`,
+      overflow: "hidden",
+      isolation: "isolate",
       pointerEvents: "none",
-      zIndex: "0",
-      background: `radial-gradient(ellipse at center, color-mix(in srgb, ${accentColor} 55%, rgba(255,255,255,0.62)) 0%, rgba(255,255,255,0.16) 58%, transparent 100%)`,
-      opacity: "0",
-      transform: "translate3d(-50%, -50%, 0)",
+      zIndex: "1",
+      opacity: this.merged ? "1" : "0",
+      transform: "translate3d(-50%, 0, 0)",
+      willChange: "transform, opacity, width, box-shadow",
     });
+    const mergedLayers = this._createGlassLayers(pillBg, styleTokens.rimBorder);
+    mergedShell.append(mergedLayers.lensEl, mergedLayers.rimEl);
 
+    // Primary pill button
     const pillBtn = document.createElement("button");
     pillBtn.type = "button";
     pillBtn.className = "lg-split-key lg-split-pill";
@@ -249,17 +329,21 @@ export class LiquidGlassSplitAction {
     css(pillBtn, {
       height: `${height}px`,
       padding: `0 ${Math.round(height * 0.44)}px`,
-      minWidth: this.cfg.pillWidth ? `${this.cfg.pillWidth}px` : "148px",
+      minWidth: this.cfg.pillWidth ? `${this.cfg.pillWidth}px` : "154px",
       borderRadius: `${height / 2}px`,
-      background:
-        variant === "glass"
-          ? "linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.05) 55%, rgba(255,255,255,0.08) 100%)"
-          : styleTokens.background,
-      border: `1px solid ${styleTokens.rimBorder}`,
-      boxShadow:
-        "0 12px 30px rgba(0, 0, 0, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.42), inset 0 -1px 0 rgba(255, 255, 255, 0.14)",
+      zIndex: "3",
+    });
+    const pillLayers = this._createGlassLayers(pillBg, styleTokens.rimBorder);
+
+    const pillContent = document.createElement("span");
+    css(pillContent, {
+      position: "relative",
+      zIndex: "4",
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
       gap: "9px",
-      zIndex: "2",
+      pointerEvents: "none",
     });
 
     if (this.cfg.icon) {
@@ -273,7 +357,7 @@ export class LiquidGlassSplitAction {
         fontSize: "15px",
         pointerEvents: "none",
       });
-      pillBtn.appendChild(ico);
+      pillContent.appendChild(ico);
       this.pillIconEl = ico;
     }
 
@@ -283,29 +367,22 @@ export class LiquidGlassSplitAction {
       pointerEvents: "none",
       lineHeight: "1",
     });
-    pillBtn.appendChild(labelEl);
+    pillContent.appendChild(labelEl);
+    pillBtn.append(pillLayers.lensEl, pillLayers.rimEl, pillContent);
 
+    // Adjacent circular arrow button
     const arrowBtn = document.createElement("button");
     arrowBtn.type = "button";
     arrowBtn.className = "lg-split-key lg-split-arrow";
-    arrowBtn.setAttribute(
-      "aria-label",
-      `${this.cfg.ariaLabel} trigger`
-    );
+    arrowBtn.setAttribute("aria-label", `${this.cfg.ariaLabel} trigger`);
     arrowBtn.setAttribute("aria-pressed", String(this.merged));
     css(arrowBtn, {
       width: `${height}px`,
       height: `${height}px`,
       borderRadius: `${height / 2}px`,
-      background:
-        variant === "glass"
-          ? "linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.06) 55%, rgba(255,255,255,0.1) 100%)"
-          : styleTokens.background,
-      border: `1px solid ${styleTokens.rimBorder}`,
-      boxShadow:
-        "0 12px 30px rgba(0, 0, 0, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.44), inset 0 -1px 0 rgba(255, 255, 255, 0.14)",
-      zIndex: "2",
+      zIndex: "3",
     });
+    const arrowLayers = this._createGlassLayers(pillBg, styleTokens.rimBorder);
 
     const arrowInner = document.createElement("span");
     arrowInner.className = "lg-split-arrow-inner";
@@ -313,42 +390,66 @@ export class LiquidGlassSplitAction {
       ? DEFAULT_CHECK_SVG
       : this.cfg.arrowIcon;
     css(arrowInner, {
-      pointerEvents: "none",
       fontSize: "16px",
     });
-    arrowBtn.appendChild(arrowInner);
+    arrowBtn.append(arrowLayers.lensEl, arrowLayers.rimEl, arrowInner);
 
-    root.append(bridge, pillBtn, arrowBtn);
+    root.append(mergedShell, pillBtn, arrowBtn);
     this.container.appendChild(root);
 
     this.rootEl = root;
-    this.bridgeEl = bridge;
+    this.mergedShellEl = mergedShell;
+    this.mergedLensEl = mergedLayers.lensEl;
+    this.mergedRimEl = mergedLayers.rimEl;
+
     this.pillBtn = pillBtn;
-    this.arrowBtn = arrowBtn;
+    this.pillLensEl = pillLayers.lensEl;
+    this.pillRimEl = pillLayers.rimEl;
+    this.pillContentEl = pillContent;
     this.pillLabelEl = labelEl;
+
+    this.arrowBtn = arrowBtn;
+    this.arrowLensEl = arrowLayers.lensEl;
+    this.arrowRimEl = arrowLayers.rimEl;
     this.arrowInnerEl = arrowInner;
   }
 
+  private _measureWidths(): { pillW: number; arrowW: number; mergedW: number } {
+    const rectP = this.pillBtn.getBoundingClientRect();
+    const rectA = this.arrowBtn.getBoundingClientRect();
+    const pillW =
+      rectP.width > 8
+        ? Math.round(rectP.width)
+        : this.cfg.pillWidth ?? Math.max(154, Math.round(this.cfg.height * 3.1));
+    const arrowW =
+      rectA.width > 8 ? Math.round(rectA.width) : this.cfg.height;
+    const mergedW = Math.max(
+      this.cfg.height * 2,
+      pillW + arrowW - 6
+    );
+    return { pillW, arrowW, mergedW };
+  }
+
   private async _buildSingleKeyFilter(
-    targetEl: HTMLElement,
-    radius: number,
+    hostEl: HTMLElement,
+    lensEl: HTMLElement,
+    W: number,
+    H: number,
+    shape: "pill" | "circle",
     token: number,
     assign: (res: FilterCacheResult) => void
   ): Promise<void> {
-    const rect = targetEl.getBoundingClientRect();
-    const W = Math.max(40, Math.round(rect.width || this.cfg.height));
-    const H = Math.max(40, Math.round(rect.height || this.cfg.height));
-    const R = Math.min(radius, W / 2, H / 2);
+    const R = Math.min(H / 2, W / 2);
 
     const opts: ResolvedSurfaceFilterOptions = {
-      shape: W <= H + 4 ? "circle" : "pill",
-      domeCurvature: 2.5,
+      shape,
+      domeCurvature: shape === "circle" ? 2.25 : 2.5,
       glassThickness: this.cfg.glassThickness,
-      bezelWidth: Math.min(this.cfg.bezelWidth, Math.floor(Math.min(W, H) * 0.46)),
+      bezelWidth: Math.min(this.cfg.bezelWidth, Math.floor(Math.min(W, H) * 0.44)),
       refractiveIndex: this.cfg.refractiveIndex,
       refractionScale: this.cfg.refractionScale,
       specularAlpha: this.cfg.specularAlpha,
-      backdrop: { blur: 0.7, saturation: 1.68, brightness: 1.06 },
+      backdrop: { blur: 1.4, saturation: 1.7, brightness: 1.06 },
       maxTilt: 0,
       reducedMotion: false,
       aberration: this.cfg.aberration,
@@ -378,20 +479,20 @@ export class LiquidGlassSplitAction {
     }
 
     assign(result);
-    const placeholder = targetEl.querySelector("svg[data-lg-filter]");
+    const placeholder = hostEl.querySelector("svg[data-lg-filter]");
     if (placeholder) placeholder.replaceWith(result.svg);
-    else targetEl.appendChild(result.svg);
+    else hostEl.appendChild(result.svg);
     result.svg.setAttribute("data-lg-filter", "1");
 
     if (LiquidGlassSplitAction.useBackdrop) {
       const ref = `url(#${result.id})`;
-      targetEl.style.backdropFilter = ref;
-      (targetEl.style as unknown as Record<string, string>).webkitBackdropFilter =
+      lensEl.style.backdropFilter = ref;
+      (lensEl.style as unknown as Record<string, string>).webkitBackdropFilter =
         ref;
     } else {
       const fallback = "blur(12px) saturate(165%) brightness(1.06)";
-      targetEl.style.backdropFilter = fallback;
-      (targetEl.style as unknown as Record<string, string>).webkitBackdropFilter =
+      lensEl.style.backdropFilter = fallback;
+      (lensEl.style as unknown as Record<string, string>).webkitBackdropFilter =
         fallback;
     }
     this._kick();
@@ -399,15 +500,49 @@ export class LiquidGlassSplitAction {
 
   private _buildFilters(): void {
     const token = ++this.filterBuildToken;
-    const R = this.cfg.height / 2;
-    this._buildSingleKeyFilter(this.pillBtn, R, token, (res) => {
-      this.pillFilter?.svg.remove();
-      this.pillFilter = res;
-    });
-    this._buildSingleKeyFilter(this.arrowBtn, R, token, (res) => {
-      this.arrowFilter?.svg.remove();
-      this.arrowFilter = res;
-    });
+    const H = this.cfg.height;
+    const { pillW, arrowW, mergedW } = this._measureWidths();
+    this.lastPillW = pillW;
+    this.lastPillH = H;
+    this.lastArrowW = arrowW;
+    this.lastMergedW = mergedW;
+
+    this._buildSingleKeyFilter(
+      this.pillBtn,
+      this.pillLensEl,
+      pillW,
+      H,
+      "pill",
+      token,
+      (res) => {
+        this.pillFilter?.svg.remove();
+        this.pillFilter = res;
+      }
+    );
+    this._buildSingleKeyFilter(
+      this.arrowBtn,
+      this.arrowLensEl,
+      arrowW,
+      H,
+      "circle",
+      token,
+      (res) => {
+        this.arrowFilter?.svg.remove();
+        this.arrowFilter = res;
+      }
+    );
+    this._buildSingleKeyFilter(
+      this.mergedShellEl,
+      this.mergedLensEl,
+      mergedW,
+      H,
+      "pill",
+      token,
+      (res) => {
+        this.mergedFilter?.svg.remove();
+        this.mergedFilter = res;
+      }
+    );
   }
 
   private _bindEvents(): void {
@@ -455,18 +590,28 @@ export class LiquidGlassSplitAction {
 
     if (typeof ResizeObserver !== "undefined") {
       this.resizeObserver = new ResizeObserver(() => {
-        if (!this.isDestroyed) {
-          this._positionBridge();
+        if (this.isDestroyed) return;
+        const rectP = this.pillBtn.getBoundingClientRect();
+        const rectA = this.arrowBtn.getBoundingClientRect();
+        if (rectP.width <= 8 || rectA.width <= 8) return;
+        const { pillW, arrowW, mergedW } = this._measureWidths();
+        if (
+          Math.abs(pillW - this.lastPillW) > 2 ||
+          Math.abs(arrowW - this.lastArrowW) > 2 ||
+          Math.abs(mergedW - this.lastMergedW) > 2
+        ) {
+          this._buildFilters();
+          this._applyGeometry(
+            this.spMerge.getValue(),
+            this.spMerge.getVelocity(),
+            this.spSquish.getValue(),
+            this.spGlow.getValue()
+          );
         }
       });
       this.resizeObserver.observe(this.pillBtn);
+      this.resizeObserver.observe(this.arrowBtn);
     }
-  }
-
-  private _positionBridge(): void {
-    const pillRect = this.pillBtn.offsetWidth || 148;
-    const centerX = pillRect + this.cfg.gap / 2;
-    this.bridgeEl.style.left = `${centerX.toFixed(1)}px`;
   }
 
   private _kick(): void {
@@ -529,6 +674,7 @@ export class LiquidGlassSplitAction {
     };
     applyTo(this.pillFilter);
     applyTo(this.arrowFilter);
+    applyTo(this.mergedFilter);
   }
 
   private _applyGeometry(
@@ -547,39 +693,59 @@ export class LiquidGlassSplitAction {
     const pressScale = 1 - squish * 0.055;
     const { sx, sy } = computeSquishTransform(pressScale, geo.stretchX);
     const syAdjusted = sy + geo.stretchY;
+    const clampedP = Math.max(0, Math.min(1, mergeProgress));
 
-    this.pillBtn.style.transform = `translate3d(${geo.pillShiftX.toFixed(
+    // Seamless crossfade from two individual glass keys -> ONE unified single pill
+    const mergeBlend = smoothstep(0.42, 0.84, clampedP);
+    const keyShellAlpha = 1 - mergeBlend;
+
+    // Position separated keys smoothly inward toward center
+    const shiftFactor = 1 - mergeBlend * 0.14;
+    this.pillBtn.style.transform = `translate3d(${(geo.pillShiftX * shiftFactor).toFixed(
       2
     )}px, 0, 0) scale(${sx.toFixed(4)}, ${syAdjusted.toFixed(4)})`;
-    this.arrowBtn.style.transform = `translate3d(${geo.arrowShiftX.toFixed(
+    this.arrowBtn.style.transform = `translate3d(${(geo.arrowShiftX * shiftFactor).toFixed(
       2
     )}px, 0, 0) scale(${sx.toFixed(4)}, ${syAdjusted.toFixed(4)})`;
 
+    // Soften inner radii slightly during approach without pinching into a sharp box seam
     const outer = `${geo.outerRadius.toFixed(2)}px`;
-    const inner = `${geo.innerRadius.toFixed(2)}px`;
+    const innerSoft = Math.max(
+      geo.outerRadius * 0.35,
+      geo.outerRadius - (geo.outerRadius - geo.innerRadius) * 0.65
+    );
+    const inner = `${innerSoft.toFixed(2)}px`;
     this.pillBtn.style.borderRadius = `${outer} ${inner} ${inner} ${outer}`;
     this.arrowBtn.style.borderRadius = `${inner} ${outer} ${outer} ${inner}`;
 
-    // Seam border seamlessly softens as two keys fuse
-    const clampedP = Math.max(0, Math.min(1, mergeProgress));
-    const seamBorderAlpha = (0.34 * (1 - clampedP * 0.72)).toFixed(3);
-    this.pillBtn.style.borderRightColor = `rgba(255, 255, 255, ${seamBorderAlpha})`;
-    this.arrowBtn.style.borderLeftColor = `rgba(255, 255, 255, ${seamBorderAlpha})`;
+    // Individual key glass shells fade out cleanly as unified pill takes over
+    this.pillLensEl.style.opacity = keyShellAlpha.toFixed(3);
+    this.pillRimEl.style.opacity = keyShellAlpha.toFixed(3);
+    this.arrowLensEl.style.opacity = keyShellAlpha.toFixed(3);
+    this.arrowRimEl.style.opacity = keyShellAlpha.toFixed(3);
 
-    // Glow halo
     const shadowGlow =
       glow > 0.02
         ? `, 0 0 ${Math.round(18 + glow * 16)}px color-mix(in srgb, ${
             this.cfg.accentColor
           } ${Math.round(glow * 42)}%, transparent)`
         : "";
-    const baseShadow = `0 12px 30px rgba(0, 0, 0, 0.28), inset 0 1.5px 0 rgba(255, 255, 255, 0.44), inset 0 -1px 0 rgba(255, 255, 255, 0.14)${shadowGlow}`;
-    this.pillBtn.style.boxShadow = baseShadow;
-    this.arrowBtn.style.boxShadow = baseShadow;
+    const activeShadow = `0 12px 30px rgba(0, 0, 0, 0.28)${shadowGlow}`;
 
-    this._positionBridge();
-    this.bridgeEl.style.width = `${geo.bridgeWidth.toFixed(1)}px`;
-    this.bridgeEl.style.opacity = geo.bridgeOpacity.toFixed(3);
+    this.pillBtn.style.boxShadow =
+      keyShellAlpha > 0.04 ? activeShadow : "none";
+    this.arrowBtn.style.boxShadow =
+      keyShellAlpha > 0.04 ? activeShadow : "none";
+
+    // Unified single pill shell
+    const { mergedW } = this._measureWidths();
+    this.mergedShellEl.style.width = `${mergedW}px`;
+    this.mergedShellEl.style.opacity = mergeBlend.toFixed(3);
+    this.mergedShellEl.style.transform = `translate3d(-50%, 0, 0) scale(${sx.toFixed(
+      4
+    )}, ${syAdjusted.toFixed(4)})`;
+    this.mergedShellEl.style.boxShadow =
+      mergeBlend > 0.04 ? activeShadow : "none";
 
     this.arrowInnerEl.style.transform =
       clampedP > 0.55
@@ -634,6 +800,142 @@ export class LiquidGlassSplitAction {
     return this.merged;
   }
 
+  public updateOptions(partial: Partial<SplitActionOptions>): void {
+    if (this.isDestroyed) return;
+
+    const prevH = this.cfg.height;
+    const prevPillW = this.cfg.pillWidth;
+    const prevOptics = `${this.cfg.refractiveIndex}|${this.cfg.glassThickness}|${this.cfg.bezelWidth}|${this.cfg.refractionScale}|${this.cfg.specularAlpha}|${this.cfg.aberration}`;
+
+    if (partial.label !== undefined) this.cfg.label = partial.label;
+    if (partial.mergedLabel !== undefined) this.cfg.mergedLabel = partial.mergedLabel;
+    if (partial.icon !== undefined) this.cfg.icon = partial.icon;
+    if (partial.arrowIcon !== undefined) this.cfg.arrowIcon = partial.arrowIcon;
+    if (partial.gap !== undefined) {
+      this.cfg.gap = Math.max(4, Math.min(36, partial.gap));
+    }
+    if (partial.height !== undefined) {
+      this.cfg.height = Math.max(40, Math.min(72, partial.height));
+    }
+    if ("pillWidth" in partial) {
+      this.cfg.pillWidth = partial.pillWidth;
+    }
+    if (partial.variant !== undefined) this.cfg.variant = partial.variant;
+    if (partial.accentColor !== undefined) this.cfg.accentColor = partial.accentColor;
+    if (partial.autoResetMs !== undefined) {
+      this.cfg.autoResetMs = Math.max(0, partial.autoResetMs);
+    }
+    if (partial.refractiveIndex !== undefined) {
+      this.cfg.refractiveIndex = partial.refractiveIndex;
+    }
+    if (partial.glassThickness !== undefined) {
+      this.cfg.glassThickness = partial.glassThickness;
+    }
+    if (partial.bezelWidth !== undefined) {
+      this.cfg.bezelWidth = partial.bezelWidth;
+    }
+    if (partial.refractionScale !== undefined) {
+      this.cfg.refractionScale = partial.refractionScale;
+    }
+    if (partial.specularAlpha !== undefined) {
+      this.cfg.specularAlpha = partial.specularAlpha;
+    }
+    if (partial.aberration !== undefined) {
+      this.cfg.aberration = partial.aberration;
+    }
+    if (partial.ariaLabel !== undefined) this.cfg.ariaLabel = partial.ariaLabel;
+    if (partial.onAction !== undefined) this.cfg.onAction = partial.onAction;
+    if (partial.onMergeChange !== undefined) {
+      this.cfg.onMergeChange = partial.onMergeChange;
+    }
+
+    const { height, gap, variant, accentColor } = this.cfg;
+    const styleTokens = resolveButtonVariantStyle(variant, accentColor);
+    const pillBg =
+      variant === "glass"
+        ? "linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(14,16,28,0.28) 100%)"
+        : styleTokens.background;
+
+    css(this.rootEl, { gap: `${gap}px`, height: `${height}px` });
+    css(this.mergedShellEl, { height: `${height}px`, borderRadius: `${height / 2}px` });
+    css(this.pillBtn, {
+      height: `${height}px`,
+      padding: `0 ${Math.round(height * 0.44)}px`,
+      minWidth: this.cfg.pillWidth ? `${this.cfg.pillWidth}px` : "154px",
+      borderRadius: `${height / 2}px`,
+    });
+    css(this.arrowBtn, {
+      width: `${height}px`,
+      height: `${height}px`,
+      borderRadius: `${height / 2}px`,
+    });
+
+    this.pillLensEl.style.background = pillBg;
+    this.arrowLensEl.style.background = pillBg;
+    this.mergedLensEl.style.background = pillBg;
+    this.pillRimEl.style.border = `1px solid ${styleTokens.rimBorder}`;
+    this.arrowRimEl.style.border = `1px solid ${styleTokens.rimBorder}`;
+    this.mergedRimEl.style.border = `1px solid ${styleTokens.rimBorder}`;
+
+    this.pillBtn.setAttribute("aria-label", this.cfg.ariaLabel);
+    this.arrowBtn.setAttribute("aria-label", `${this.cfg.ariaLabel} trigger`);
+
+    if (this.cfg.icon) {
+      if (!this.pillIconEl) {
+        const ico = document.createElement("span");
+        ico.setAttribute("aria-hidden", "true");
+        css(ico, {
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: "15px",
+          pointerEvents: "none",
+        });
+        this.pillContentEl.insertBefore(ico, this.pillLabelEl);
+        this.pillIconEl = ico;
+      }
+      this.pillIconEl.innerHTML = this.cfg.icon;
+    } else if (this.pillIconEl) {
+      this.pillIconEl.remove();
+      this.pillIconEl = null;
+    }
+
+    this.pillLabelEl.textContent = this.merged
+      ? this.cfg.mergedLabel
+      : this.cfg.label;
+    this.arrowInnerEl.innerHTML = this.merged
+      ? DEFAULT_CHECK_SVG
+      : this.cfg.arrowIcon;
+
+    if (partial.autoResetMs !== undefined && this.cfg.autoResetMs === 0 && this.autoResetTimer !== null) {
+      clearTimeout(this.autoResetTimer);
+      this.autoResetTimer = null;
+    }
+
+    if (partial.merged !== undefined && partial.merged !== this.merged) {
+      this.setMerged(partial.merged, false);
+    }
+
+    const nextOptics = `${this.cfg.refractiveIndex}|${this.cfg.glassThickness}|${this.cfg.bezelWidth}|${this.cfg.refractionScale}|${this.cfg.specularAlpha}|${this.cfg.aberration}`;
+    if (
+      prevH !== height ||
+      prevPillW !== this.cfg.pillWidth ||
+      prevOptics !== nextOptics
+    ) {
+      this._buildFilters();
+    } else {
+      this._applyOptics(this.spRefr.getValue(), this.spMerge.getVelocity());
+    }
+
+    this._applyGeometry(
+      this.spMerge.getValue(),
+      this.spMerge.getVelocity(),
+      this.spSquish.getValue(),
+      this.spGlow.getValue()
+    );
+    this._kick();
+  }
+
   public destroy(): void {
     if (this.isDestroyed) return;
     this.isDestroyed = true;
@@ -644,6 +946,7 @@ export class LiquidGlassSplitAction {
     window.removeEventListener("pointercancel", this.onWinPointerUpBound);
     this.pillFilter?.svg.remove();
     this.arrowFilter?.svg.remove();
+    this.mergedFilter?.svg.remove();
     this.container.innerHTML = "";
   }
 }

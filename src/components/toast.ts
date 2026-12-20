@@ -779,7 +779,7 @@ export class LiquidGlassToast {
 
     const opts: ResolvedSurfaceFilterOptions = {
       shape: "card",
-      cornerSmoothing: 2.8,
+      cornerSmoothing: 2.0,
       domeCurvature: 3.2,
       glassThickness: this.cfg.glassThickness,
       bezelWidth: this.cfg.bezelWidth,
@@ -793,9 +793,10 @@ export class LiquidGlassToast {
       magneticPull: 0,
     };
 
-    const fakeEl = Object.assign(document.createElement("div"), {
-      style: { borderRadius: "18px" },
-      getBoundingClientRect: () => ({
+    const fakeEl = document.createElement("div");
+    fakeEl.style.borderRadius = "18px";
+    Object.defineProperty(fakeEl, "getBoundingClientRect", {
+      value: () => ({
         width: W,
         height: H,
         top: 0,
@@ -806,8 +807,7 @@ export class LiquidGlassToast {
         y: 0,
         toJSON: () => ({}),
       }),
-      getAttribute: () => null,
-    }) as unknown as HTMLElement;
+    });
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || !entry.el.isConnected) {

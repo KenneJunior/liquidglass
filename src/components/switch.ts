@@ -1,7 +1,10 @@
 /**
  * Liquid Glass Switch widget
  *
- * A physics-driven glass toggle switch with spring-based animations
+ * A physics-driven glass toggle switch with spring-based animations.
+ * At rest, the thumb button renders in a crisp solid color (`thumbColor`,
+ * '#ffffff' by default). When the user hovers over or clicks/drags the switch,
+ * the crystal-clear Snell-refractive Liquid Glass lens smoothly activates.
  */
 
 import type {
@@ -12,48 +15,21 @@ import type {
 import { buildGlassFilterAsync } from "./filters.ts";
 import { MathUtils } from "../core/Mathutils.ts";
 import {
+  isLightCssColor,
+  resolveContrastForeground,
+} from "../core/ComponentUtils.ts";
+import {
   computeChromaticScales,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
 import { Spring } from "../core/Spring.ts";
-
-/**
- * A physics-driven glass toggle switch.
- *
- * Architecture:
- *    Five springs mirror demo.html exactly:
- *       xr   — thumb X travel (position along track)
- *       sc   — scale squish on press
- *       bo   — thumb white background brightness
- *       tc   — track colour interpolation (off → on colour)
- *       sr   — displacement map scale pulse
- *   • Supports both click-to-toggle and drag-to-slide with
- *     a rubber-band overshoot when dragged past the ends.
- *   • Dual render path: backdrop-filter url() on Chrome, clone-world fallback.
- *
- * DOM structure injected into `container`:
- * ``` html
- *   .lg-switch-track                 ← tap target + colour container
- *     .lg-switch-thumb               ← glass element
- *       .lg-switch-thumb-clone
- *         .lg-switch-thumb-clone-inner
- *       .lg-switch-thumb-inner       ← backdrop-filter or filter target
- *       <svg> … filter …
- *  ```
- */
-
-// ─────────────────────────────────────────────────────────────────────────────
-// INTERNAL CONFIG TYPE
-// Extends the public SwitchOptions with the RGBA array colour model used
-// internally for physics interpolation, and with the icon fields.
-// ─────────────────────────────────────────────────────────────────────────────
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SPRING PRESETS  (stiffness, damping)
 // ─────────────────────────────────────────────────────────────────────────────
 const SP_POS = [1000, 80] as const; // xr  — thumb position
 const SP_SCALE = [2000, 80] as const; // sc  — scale squish
-const SP_BRIGHT = [1400, 70] as const; // bo  — brightness
+const SP_GLASS = [380, 24] as const; // glass — solid rest -> refractive glass
 const SP_COLOR = [1000, 80] as const; // tc  — track colour
 const SP_REFR = [140, 12] as const; // sr  — refraction pulse
 const SP_STRETCH = [700, 32] as const; // velocity squash & stretch
@@ -82,13 +58,17 @@ function toRGBA(
   return fallback;
 }
 
+function resolveRestIconColor(preferred: string, thumbColor: string): string {
+  return resolveContrastForeground(preferred, thumbColor, 2.4);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // SWITCH CLASS
 // ─────────────────────────────────────────────────────────────────────────────
 
 export class LiquidGlassSwitch {
   // ── Config ────────────────────────────────────────────────────────────────
-  private readonly cfg: SwitchOptions;
+  private readonly cfg: SwitchOptions & { thumbColor: string };
 
   // ── State ─────────────────────────────────────────────────────────────────
   private checked: boolean;
@@ -105,7 +85,7 @@ export class LiquidGlassSwitch {
   // ── Springs ───────────────────────────────────────────────────────────────
   private spXr: Spring; // thumb X position ratio 0–1
   private spSc: Spring; // scale squish
-  private spBo: Spring; // brightness (translucent glass at rest → ultra-clear on press)
+  private spGlass: Spring; // 0 = solid color rest, 1 = refractive liquid glass
   private spTc: Spring; // track colour interpolation 0–1
   private spSr: Spring; // refraction displacement scale
   private spStretch: Spring; // velocity-driven horizontal stretch
@@ -113,7 +93,9 @@ export class LiquidGlassSwitch {
   // ── DOM refs ──────────────────────────────────────────────────────────────
   private track!: HTMLElement;
   private thumb!: HTMLElement;
+  private thumbSolidEl!: HTMLElement;
   private thumbClone!: HTMLElement; // cached — no querySelector in loop
+  private thumbLensEl!: HTMLElement;
   private thumbInner!: HTMLElement;
   private cloneInner!: HTMLElement;
   private iconsEl!: HTMLElement;
@@ -126,9 +108,11 @@ export class LiquidGlassSwitch {
   // ── Filter ────────────────────────────────────────────────────────────────
   private filter?: FilterCacheResult;
   private filterId?: string;
+  private filterRef = "";
   private specAlphaEl: SVGFEFuncAElement | null = null;
   private maxDisp = 0;
   private rafId: number | null = null;
+  private lastFrameTime = 0;
 
   // ── Geometry ──────────────────────────────────────────────────────────────
   private geo!: { thumbTravel: number; restOffset: number };
@@ -148,8 +132,23 @@ export class LiquidGlassSwitch {
     style.id = "lg-switch-base-styles";
     style.textContent = `
       .lg-switch-track:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.72);
+        outline: 2px solid #818cf8;
         outline-offset: 4px;
+        box-shadow: 0 0 0 6px rgba(15, 23, 42, 0.22);
+      }
+      body[data-stage-backdrop="light"] .lg-switch-track {
+        border-color: rgba(15, 23, 42, 0.22) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-track-label-off {
+        color: rgba(15, 23, 42, 0.72) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-track-label-on {
+        color: #FFFFFF !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lg-switch-track * {
+          transition-duration: 0.01ms !important;
+        }
       }
       .lg-switch-icons svg {
         width: 1em;
@@ -165,6 +164,9 @@ export class LiquidGlassSwitch {
   // ─────────────────────────────────────────────────────────────────────────
 
   constructor(private readonly container: HTMLElement, options: SwitchOptions) {
+    const thumbColor = options.thumbColor ?? "#ffffff";
+    const lightThumb = isLightCssColor(thumbColor);
+
     this.cfg = {
       refractiveIndex: options.refractiveIndex ?? 1.5,
       glassThickness: options.glassThickness ?? 47,
@@ -178,11 +180,13 @@ export class LiquidGlassSwitch {
       thumbRadius: options.thumbRadius ?? 46,
       colorOff: toRGBA(options.colorOff, [255, 255, 255, 0.05]),
       colorOn: toRGBA(options.colorOn, [139, 92, 246, 0.5]),
+      thumbColor,
       checked: options.checked ?? true,
       iconOff: options.iconOff ?? "",
       iconOn: options.iconOn ?? "",
-      iconColorOff: options.iconColorOff ?? "#8A8A98",
-      iconColorOn: options.iconColorOn ?? "#ffffff",
+      iconColorOff:
+        options.iconColorOff ?? (lightThumb ? "#475569" : "#CBD5E1"),
+      iconColorOn: options.iconColorOn ?? (lightThumb ? "#0F172A" : "#ffffff"),
       iconSize: options.iconSize ?? 20,
       trackLabelOff: options.trackLabelOff ?? "",
       trackLabelOn: options.trackLabelOn ?? "",
@@ -196,17 +200,18 @@ export class LiquidGlassSwitch {
 
     const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
 
-    // Initialise all springs at translucent glass resting values so
-    // the refractive lens is visible immediately on first paint
+    // Start at rest: solid primary color thumb (spGlass = 0).
+    // Liquid Glass activates smoothly on hover or click/drag.
     this.spXr = new Spring(this.thumbRatio, ...SP_POS);
     this.spSc = new Spring(restScale, ...SP_SCALE);
-    this.spBo = new Spring(0.08, ...SP_BRIGHT);
+    this.spGlass = new Spring(0, ...SP_GLASS);
     this.spTc = new Spring(this.thumbRatio, ...SP_COLOR);
     this.spSr = new Spring(0.65, ...SP_REFR);
     this.spStretch = new Spring(0, ...SP_STRETCH);
 
     this.spXr.setTarget(this.thumbRatio);
     this.spTc.setTarget(this.thumbRatio);
+    this.spGlass.setTarget(0);
 
     this.onResizeBound = () => {
       if (!this.isDestroyed) {
@@ -218,7 +223,7 @@ export class LiquidGlassSwitch {
     LiquidGlassSwitch._injectStyles();
     this._buildDOM();
     this._computeGeo();
-    this._buildFilter(); // async — upgrades visually once resolved
+    this._buildFilter(); // async — ready for hover/click activation
     this._bindEvents();
     this._kick();
   }
@@ -231,13 +236,12 @@ export class LiquidGlassSwitch {
    * Injects the switch DOM into this.container.
    *
    * Layer order inside .lg-switch-thumb (bottom → top):
-   *   1. .lg-switch-thumb-clone      — clone-world background (non-Chrome)
-   *   2. .lg-switch-thumb-inner      — receives backdrop-filter or CSS filter
-   *   3. .lg-switch-icons            — OFF + ON icon pair, cross-faded by tc spring
-   *   4. <svg>                       — placeholder; replaced by _buildFilter()
-   *
-   * The track and thumb have box-sizing:border-box forced so host-page
-   * stylesheets using * { box-sizing: border-box } don't corrupt px maths.
+   *   1. .lg-switch-thumb-solid      — solid button colour at rest (fades out on hover/press)
+   *   2. .lg-switch-thumb-clone      — clone-world background (non-Backdrop browsers)
+   *   3. .lg-switch-thumb-lens       — receives backdrop-filter url() when active
+   *   4. .lg-switch-thumb-inner      — specular dome & glass bezel rim when active
+   *   5. .lg-switch-icons            — OFF + ON icon pair, cross-faded by tc spring
+   *   6. <svg>                       — placeholder; replaced by _buildFilter()
    */
   private _buildDOM(): void {
     const {
@@ -246,6 +250,7 @@ export class LiquidGlassSwitch {
       thumbWidth,
       thumbHeight,
       thumbRadius,
+      thumbColor,
       iconOff,
       iconOn,
       iconColorOff,
@@ -256,14 +261,17 @@ export class LiquidGlassSwitch {
       ariaLabel,
     } = this.cfg;
 
-    // Initial icon visibility: set correctly before first _loop tick
-    // so both icons are never simultaneously visible on first paint
     const iconOffOpacity = this.checked ? "0" : "1";
     const iconOnOpacity = this.checked ? "1" : "0";
     const iconOffScale = this.checked ? "0.8" : "1";
     const iconOnScale = this.checked ? "1" : "0.8";
-    const labelFontSize = Math.max(9, Math.min(12, Math.round(trackHeight * 0.18)));
+    const labelFontSize = Math.max(
+      9,
+      Math.min(12, Math.round(trackHeight * 0.18))
+    );
     const labelPad = Math.max(10, Math.round(trackHeight * 0.22));
+    const restOffColor = resolveRestIconColor(iconColorOff, thumbColor);
+    const restOnColor = resolveRestIconColor(iconColorOn, thumbColor);
 
     css(this.container, {
       position: "relative",
@@ -319,18 +327,25 @@ export class LiquidGlassSwitch {
               });
               transform-origin:center center;
               cursor:grab; touch-action:none; user-select:none;
-              background-color:rgba(255,255,255,0.08);
+              background-color:transparent;
               box-shadow:
-                0 10px 30px rgba(0,0,0,0.42),
-                inset 0 1px 1px rgba(255,255,255,0.65);
+                0 6px 18px rgba(0,0,0,0.36),
+                inset 0 1px 0 rgba(255,255,255,0.65);
               overflow:hidden;
-              will-change:transform,left,background-color,box-shadow;
+              isolation:isolate;
+              will-change:transform,left,box-shadow;
               z-index:10;
             ">
+              <div class="lg-switch-thumb-solid" aria-hidden="true" style="
+                position:absolute; inset:0; box-sizing:border-box;
+                border-radius:inherit; pointer-events:none;
+                z-index:1; background:${thumbColor}; opacity:1;
+              "></div>
+
               <div class="lg-switch-thumb-clone" style="
                 position:absolute; inset:0; box-sizing:border-box;
                 overflow:hidden; border-radius:inherit;
-                z-index:1; opacity:0.76; will-change:opacity;
+                z-index:1; opacity:0; will-change:opacity;
                 ${LiquidGlassSwitch.useBackdrop ? "display:none;" : ""}
               ">
                 <div class="lg-switch-thumb-clone-inner" style="
@@ -339,11 +354,20 @@ export class LiquidGlassSwitch {
                 "></div>
               </div>
 
-              <div class="lg-switch-thumb-inner" style="
+              <div class="lg-switch-thumb-lens" aria-hidden="true" style="
+                position:absolute; inset:0; box-sizing:border-box;
+                border-radius:inherit; z-index:2; pointer-events:none;
+                background:linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 55%, rgba(255,255,255,0.1) 100%);
+                opacity:0;
+              "></div>
+
+              <div class="lg-switch-thumb-inner" aria-hidden="true" style="
                 position:absolute; inset:0; box-sizing:border-box;
                 border-radius:inherit; z-index:3; pointer-events:none;
+                border:1px solid rgba(255,255,255,0.52);
                 background:radial-gradient(circle at 50% 18%, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 36%, transparent 72%);
-                box-shadow:inset 0 1px 1px rgba(255,255,255,0.52), inset 0 -1px 1px rgba(0,0,0,0.16);
+                box-shadow:inset 0 1px 1px rgba(255,255,255,0.62), inset 0 -1px 1px rgba(0,0,0,0.16);
+                opacity:0;
               "></div>
 
               <div class="lg-switch-icons" aria-hidden="true" style="
@@ -351,13 +375,12 @@ export class LiquidGlassSwitch {
                 display:flex; align-items:center; justify-content:center;
                 z-index:20; pointer-events:none;
                 font-size:${iconSize}px; line-height:1; white-space:nowrap;
-                text-shadow:0 1px 4px rgba(0,0,0,0.35);
                 transform-origin:center center;
               ">
                 <div class="lg-icon-off" style="
                   position:absolute;
                   display:flex; align-items:center; justify-content:center; gap:5px;
-                  color:${iconColorOff};
+                  color:${restOffColor};
                   opacity:${iconOffOpacity};
                   transform:scale(${iconOffScale});
                   transition:none;
@@ -367,7 +390,7 @@ export class LiquidGlassSwitch {
                 <div class="lg-icon-on" style="
                   position:absolute;
                   display:flex; align-items:center; justify-content:center; gap:5px;
-                  color:${iconColorOn};
+                  color:${restOnColor};
                   opacity:${iconOnOpacity};
                   transform:scale(${iconOnScale});
                   transition:none;
@@ -384,7 +407,9 @@ export class LiquidGlassSwitch {
 
     this.track = this.container.querySelector(".lg-switch-track")!;
     this.thumb = this.container.querySelector(".lg-switch-thumb")!;
+    this.thumbSolidEl = this.container.querySelector(".lg-switch-thumb-solid")!;
     this.thumbClone = this.container.querySelector(".lg-switch-thumb-clone")!;
+    this.thumbLensEl = this.container.querySelector(".lg-switch-thumb-lens")!;
     this.thumbInner = this.container.querySelector(".lg-switch-thumb-inner")!;
     this.cloneInner = this.container.querySelector(
       ".lg-switch-thumb-clone-inner"
@@ -402,13 +427,6 @@ export class LiquidGlassSwitch {
   // § 2  GEOMETRY
   // ─────────────────────────────────────────────────────────────────────────
 
-  /**
-   * Computes the two geometry constants used by _loop to position the thumb.
-   *
-   * Ported verbatim from demo.html (Pebble & Void):
-   *   ro = ((1 - restScale) * thumbWidth) / 2
-   *   tr = trackWidth - trackHeight - (thumbWidth - thumbHeight) * restScale
-   */
   private _computeGeo(): void {
     const { trackWidth, trackHeight, thumbWidth, thumbHeight } = this.cfg;
     const restScale = thumbHeight / thumbWidth;
@@ -467,7 +485,6 @@ export class LiquidGlassSwitch {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
 
-    // Guard: destroy() may have been called while the filter was building
     if (this.isDestroyed) {
       result.svg.remove();
       return;
@@ -480,24 +497,21 @@ export class LiquidGlassSwitch {
       'feComponentTransfer[result="spec_faded"] feFuncA'
     );
 
-    // Replace the empty <svg> placeholder inside the thumb
     const placeholder = this.thumb.querySelector("svg");
     if (placeholder) placeholder.replaceWith(result.svg);
     else this.thumb.appendChild(result.svg);
 
     if (LiquidGlassSwitch.useBackdrop) {
-      const ref = `url(#${this.filterId})`;
-      this.thumb.style.backdropFilter = ref;
-      (this.thumb.style as any).webkitBackdropFilter = ref;
+      this.filterRef = `url(#${this.filterId})`;
     } else {
       this.cloneInner.style.filter = `url(#${this.filterId})`;
       this.cloneInner.style.background = MathUtils.resolveBackdropBackground(
         this.container
       );
-      this.thumbInner.style.backdropFilter = "blur(8px) saturate(160%)";
-      (this.thumbInner.style as any).webkitBackdropFilter =
-        "blur(8px) saturate(160%)";
+      this.filterRef = "blur(8px) saturate(160%)";
     }
+
+    this._kick();
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -506,12 +520,20 @@ export class LiquidGlassSwitch {
 
   private _kick(): void {
     if (!this.rafId && !this.isDestroyed) {
-      this.rafId = requestAnimationFrame(() => this._loop());
+      this.lastFrameTime = performance.now();
+      this.rafId = requestAnimationFrame((now) => this._loop(now));
     }
   }
 
-  private _loop(): void {
-    const dt = Math.min(0.032, 1 / 60);
+  private _loop(now = performance.now()): void {
+    if (this.isDestroyed) return;
+
+    const rawDt = Math.min(
+      0.08,
+      Math.max(0.001, (now - this.lastFrameTime) / 1000)
+    );
+    this.lastFrameTime = now;
+
     const { trackWidth, trackHeight, thumbWidth, thumbHeight } = this.cfg;
     const { thumbTravel, restOffset } = this.geo;
 
@@ -526,13 +548,27 @@ export class LiquidGlassSwitch {
       this.isPressed ? (this.thumbRatio > 0.5 ? 1 : 0) : this.checked ? 1 : 0
     );
 
-    // ── Advance springs ───────────────────────────────────────────────────
-    const xr = this.spXr.update(dt);
-    const sc = this.spSc.update(dt);
-    const bo = this.spBo.update(dt);
-    const tc = this.spTc.update(dt);
-    const sr = this.spSr.update(dt);
-    const stretch = this.spStretch.update(dt);
+    // ── Sub-step springs safely at <= 1/60s ───────────────────────────────
+    let remaining = rawDt;
+    let xr = this.spXr.getValue();
+    let sc = this.spSc.getValue();
+    let glass = this.spGlass.getValue();
+    let tc = this.spTc.getValue();
+    let sr = this.spSr.getValue();
+    let stretch = this.spStretch.getValue();
+
+    while (remaining > 0.0005) {
+      const step = Math.min(remaining, 1 / 60);
+      xr = this.spXr.update(step);
+      sc = this.spSc.update(step);
+      glass = this.spGlass.update(step);
+      tc = this.spTc.update(step);
+      sr = this.spSr.update(step);
+      stretch = this.spStretch.update(step);
+      remaining -= step;
+    }
+
+    const g = Math.max(0, Math.min(1, glass));
 
     // ── Thumb position & squash/stretch ───────────────────────────────────
     const restScale = thumbHeight / thumbWidth;
@@ -545,36 +581,71 @@ export class LiquidGlassSwitch {
 
     this.thumb.style.left = `${tx}px`;
     this.thumb.style.transform = `translateY(-50%) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-    this.thumb.style.backgroundColor = `rgba(255,255,255,${bo.toFixed(3)})`;
-    this.thumb.style.boxShadow = this.isPressed
-      ? "0 4px 22px rgba(0,0,0,0.16)," +
-        "inset 2px 7px 24px rgba(0,0,0,0.09)," +
-        "inset -2px -7px 24px rgba(255,255,255,0.16)"
-      : "0 10px 30px rgba(0,0,0,0.42)," +
-        "inset 0 1px 1px rgba(255,255,255,0.65)";
 
-    // Counter-scale thumb icon layer so icons stay crisp and never distort during squish/stretch
+    // Crossfade solid rest button <-> crystal refractive Liquid Glass
+    const solidAlpha = 1 - g * 0.92;
+    this.thumbSolidEl.style.opacity = solidAlpha.toFixed(3);
+    this.thumbLensEl.style.opacity = g.toFixed(3);
+    this.thumbInner.style.opacity = g.toFixed(3);
+
+    if (this.filterRef) {
+      const bf = g > 0.02 ? this.filterRef : "none";
+      this.thumbLensEl.style.backdropFilter = bf;
+      (this.thumbLensEl.style as unknown as Record<string, string>).webkitBackdropFilter =
+        bf;
+    }
+
+    this.thumb.style.boxShadow = this.isPressed
+      ? "0 4px 22px rgba(0,0,0,0.18)," +
+        "inset 2px 7px 24px rgba(0,0,0,0.09)," +
+        "inset -2px -7px 24px rgba(255,255,255,0.18)"
+      : g > 0.25
+        ? "0 10px 30px rgba(0,0,0,0.34)," +
+          "inset 0 1px 1px rgba(255,255,255,0.65)"
+        : "0 6px 18px rgba(0,0,0,0.36)," +
+          "inset 0 1px 0 rgba(255,255,255,0.65)";
+
+    // Counter-scale thumb icon layer so icons stay crisp during squish/stretch
     const invSx = 1 / Math.max(0.42, sx);
     const invSy = 1 / Math.max(0.42, sy);
     this.iconsEl.style.transform = `scale(${invSx.toFixed(4)}, ${invSy.toFixed(4)})`;
+    this.iconsEl.style.filter =
+      g > 0.35 ? "drop-shadow(0 1px 4px rgba(0,0,0,0.38))" : "none";
 
-    // Gliding specular highlight across the thumb rim
+    const offRestColor = resolveRestIconColor(
+      this.cfg.iconColorOff,
+      this.cfg.thumbColor
+    );
+    const onRestColor = resolveRestIconColor(
+      this.cfg.iconColorOn,
+      this.cfg.thumbColor
+    );
+    this.iconOffEl.style.color =
+      g > 0.35
+        ? `color-mix(in srgb, ${this.cfg.iconColorOff} 25%, #ffffff)`
+        : offRestColor;
+    this.iconOnEl.style.color =
+      g > 0.35
+        ? `color-mix(in srgb, ${this.cfg.iconColorOn} 20%, #ffffff)`
+        : onRestColor;
+
+    // Gliding specular highlight across the thumb rim when glass is active
     const spotX = 22 + xr * 56;
     this.thumbInner.style.background = `radial-gradient(circle at ${spotX.toFixed(
       1
     )}% 18%, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.07) 36%, transparent 72%)`;
 
-    // ── Clone opacity — inverse of thumb brightness ────────────────────────
-    this.thumbClone.style.opacity = (1 - bo).toFixed(3);
+    // ── Clone opacity — active only during glass hover/press ──────────────
+    this.thumbClone.style.opacity = (g * (1 - solidAlpha)).toFixed(3);
 
     // ── Track colour, border tint & ambient glow ──────────────────────────
     const [offR, offG, offB, offA] = this.cfg.colorOff;
     const [onR, onG, onB, onA] = this.cfg.colorOn;
     const r = Math.round(offR + (onR - offR) * tc);
-    const g = Math.round(offG + (onG - offG) * tc);
+    const gCol = Math.round(offG + (onG - offG) * tc);
     const b = Math.round(offB + (onB - offB) * tc);
     const a = (offA + (onA - offA) * tc).toFixed(3);
-    this.track.style.backgroundColor = `rgba(${r},${g},${b},${a})`;
+    this.track.style.backgroundColor = `rgba(${r},${gCol},${b},${a})`;
 
     const borderR = Math.round(255 + (onR - 255) * tc);
     const borderG = Math.round(255 + (onG - 255) * tc);
@@ -590,9 +661,15 @@ export class LiquidGlassSwitch {
         0.12 * tc
       ).toFixed(3)}), 0 0 ${glowBlur}px rgba(${onR},${onG},${onB},${glowAlpha})`;
 
-    // ── Track state labels (exposed opposite side of thumb) ───────────────
-    this.trackLabelOnEl.style.opacity = Math.max(0, (tc - 0.35) / 0.65 * 0.92).toFixed(3);
-    this.trackLabelOffEl.style.opacity = Math.max(0, (0.65 - tc) / 0.65 * 0.78).toFixed(3);
+    // ── Track state labels ────────────────────────────────────────────────
+    this.trackLabelOnEl.style.opacity = Math.max(
+      0,
+      ((tc - 0.35) / 0.65) * 0.92
+    ).toFixed(3);
+    this.trackLabelOffEl.style.opacity = Math.max(
+      0,
+      ((0.65 - tc) / 0.65) * 0.78
+    ).toFixed(3);
 
     // ── Icon cross-fade ───────────────────────────────────────────────────
     this.iconOffEl.style.opacity = (1 - tc).toFixed(3);
@@ -629,7 +706,7 @@ export class LiquidGlassSwitch {
       });
       this.cloneInner.style.setProperty(
         "--lg-switch-track-color",
-        `rgba(${r},${g},${b},${a})`
+        `rgba(${r},${gCol},${b},${a})`
       );
       this.cloneInner.style.setProperty("--lg-track-left", `${cl}px`);
       this.cloneInner.style.setProperty("--lg-track-top", `${ct}px`);
@@ -639,7 +716,7 @@ export class LiquidGlassSwitch {
     const settled =
       this.spXr.isSettled() &&
       this.spSc.isSettled() &&
-      this.spBo.isSettled() &&
+      this.spGlass.isSettled() &&
       this.spTc.isSettled() &&
       this.spSr.isSettled() &&
       this.spStretch.isSettled();
@@ -647,7 +724,7 @@ export class LiquidGlassSwitch {
     this.rafId =
       settled || this.isDestroyed
         ? null
-        : requestAnimationFrame(() => this._loop());
+        : requestAnimationFrame((nextNow) => this._loop(nextNow));
   }
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -656,12 +733,24 @@ export class LiquidGlassSwitch {
 
   private _bindEvents(): void {
     const restScale = this.cfg.thumbHeight / this.cfg.thumbWidth;
+    const hoverScale = Math.min(0.9, restScale + (0.9 - restScale) * 0.34);
 
-    const applyRestTargets = () => {
-      this.spSc.setTarget(restScale);
-      this.spBo.setTarget(this.isHovered ? 0.04 : 0.08);
-      this.spSr.setTarget(this.isHovered ? 0.85 : 0.65);
-      this.spStretch.setTarget(0);
+    const applyInteractiveTargets = () => {
+      if (this.isPressed) {
+        this.spSc.setTarget(0.9);
+        this.spGlass.setTarget(1);
+        this.spSr.setTarget(1.22);
+      } else if (this.isHovered) {
+        this.spSc.setTarget(hoverScale);
+        this.spGlass.setTarget(1);
+        this.spSr.setTarget(0.98);
+        this.spStretch.setTarget(0);
+      } else {
+        this.spSc.setTarget(restScale);
+        this.spGlass.setTarget(0);
+        this.spSr.setTarget(0.65);
+        this.spStretch.setTarget(0);
+      }
     };
 
     const commitToggle = (nextChecked: boolean, withBounce = false) => {
@@ -671,6 +760,10 @@ export class LiquidGlassSwitch {
       if (withBounce) {
         this.spSc.setValue(restScale * 0.9);
         this.spSr.setValue(1.32);
+        if (!this.isHovered && !this.isPressed) {
+          this.spGlass.setValue(1);
+          this.spGlass.setTarget(0);
+        }
       }
       this.cfg.onChange(this.checked);
       this._kick();
@@ -686,9 +779,7 @@ export class LiquidGlassSwitch {
       this.thumbRatio = this.checked ? 1 : 0;
       this.lastDetentSide = this.checked;
       this.thumb.style.cursor = "grabbing";
-      this.spSc.setTarget(0.9);
-      this.spBo.setTarget(0.02);
-      this.spSr.setTarget(1.1);
+      applyInteractiveTargets();
       this._kick();
     };
 
@@ -708,7 +799,6 @@ export class LiquidGlassSwitch {
       const overshoot = raw < 0 ? -raw : raw > 1 ? raw - 1 : 0;
       this.thumbRatio = clamped + ((raw < 0 ? 1 : -1) * overshoot) / 22;
 
-      // Midpoint detent micro-pulse when drag crosses 50% threshold
       const side = this.thumbRatio > 0.5;
       if (side !== this.lastDetentSide) {
         this.lastDetentSide = side;
@@ -722,32 +812,35 @@ export class LiquidGlassSwitch {
     };
 
     // ── Up ───────────────────────────────────────────────────────────────
-    const onUp = (clientX: number) => {
+    const onUp = (clientX: number, pointerType?: string) => {
       if (!this.isPressed || this.isDestroyed) return;
       this.isPressed = false;
+      if (pointerType === "touch") {
+        this.isHovered = false;
+      }
       this.thumb.style.cursor = "grab";
       const wasDrag = Math.abs(clientX - this.dragStartX) >= 4;
       this.checked = wasDrag ? this.thumbRatio > 0.5 : !this.checked;
       this.track.setAttribute("aria-checked", String(this.checked));
-      applyRestTargets();
+      applyInteractiveTargets();
       this.cfg.onChange(this.checked);
       this._kick();
     };
 
-    // Hover optics
-    this.thumb.addEventListener("pointerenter", () => {
-      if (this.isDestroyed) return;
+    // Hover optics across the switch control (thumb sits inside track)
+    this.track.addEventListener("pointerenter", (e) => {
+      if (this.isDestroyed || e.pointerType === "touch") return;
       this.isHovered = true;
       if (!this.isPressed) {
-        applyRestTargets();
+        applyInteractiveTargets();
         this._kick();
       }
     });
-    this.thumb.addEventListener("pointerleave", () => {
+    this.track.addEventListener("pointerleave", () => {
       if (this.isDestroyed) return;
       this.isHovered = false;
       if (!this.isPressed) {
-        applyRestTargets();
+        applyInteractiveTargets();
         this._kick();
       }
     });
@@ -757,12 +850,20 @@ export class LiquidGlassSwitch {
       e.preventDefault();
       e.stopPropagation();
       this.track.focus({ preventScroll: true });
-      this.thumb.setPointerCapture(e.pointerId);
+      try {
+        this.thumb.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore synthetic environments
+      }
       onDown(e.clientX);
     });
     this.thumb.addEventListener("pointermove", (e) => onMove(e.clientX));
-    this.thumb.addEventListener("pointerup", (e) => onUp(e.clientX));
-    this.thumb.addEventListener("pointercancel", (e) => onUp(e.clientX));
+    this.thumb.addEventListener("pointerup", (e) =>
+      onUp(e.clientX, e.pointerType)
+    );
+    this.thumb.addEventListener("pointercancel", (e) =>
+      onUp(e.clientX, e.pointerType)
+    );
 
     // ── Track tap — toggle when clicking outside the thumb ────────────────
     this.track.addEventListener("click", (e) => {
@@ -810,7 +911,6 @@ export class LiquidGlassSwitch {
 
   /**
    * Swap the icon markup at runtime without rebuilding the whole switch.
-   * Useful for async icon loading (e.g. swapping a spinner for a checkmark).
    */
   setIcons(iconOff: string, iconOn: string): void {
     if (this.isDestroyed) return;
@@ -832,6 +932,10 @@ export class LiquidGlassSwitch {
     if (partial.colorOn !== undefined) {
       this.cfg.colorOn = toRGBA(partial.colorOn, this.cfg.colorOn);
     }
+    if (partial.thumbColor !== undefined) {
+      this.cfg.thumbColor = partial.thumbColor;
+      this.thumbSolidEl.style.background = partial.thumbColor;
+    }
     if (partial.iconOff !== undefined) {
       this.cfg.iconOff = partial.iconOff;
       this.iconOffEl.innerHTML = partial.iconOff;
@@ -842,11 +946,9 @@ export class LiquidGlassSwitch {
     }
     if (partial.iconColorOff !== undefined) {
       this.cfg.iconColorOff = partial.iconColorOff;
-      this.iconOffEl.style.color = partial.iconColorOff;
     }
     if (partial.iconColorOn !== undefined) {
       this.cfg.iconColorOn = partial.iconColorOn;
-      this.iconOnEl.style.color = partial.iconColorOn;
     }
     if (partial.iconSize !== undefined) {
       this.cfg.iconSize = partial.iconSize;
