@@ -95,6 +95,12 @@ test("React integration factory exposes typed hooks and SSR-safe null ref callba
   assert.equal(typeof hooks.useLiquidGlassInput, "function");
   assert.equal(typeof hooks.useLiquidGlassKnob, "function");
   assert.equal(typeof hooks.useLiquidGlassButton, "function");
+  assert.equal(typeof hooks.useLiquidGlassSplitAction, "function");
+  assert.equal(typeof hooks.useLiquidGlassSlideConfirm, "function");
+  assert.equal(typeof hooks.useLiquidGlassSelectMenu, "function");
+  assert.equal(typeof hooks.useLiquidGlassDropdownMenu, "function");
+  assert.equal(typeof hooks.useLiquidGlassPopoverMenu, "function");
+  assert.equal(typeof hooks.useLiquidGlassExpandableCard, "function");
   assert.equal(typeof hooks.useLiquidGlassMetaballs, "function");
 
   const hookResult = hooks.useLiquidGlassCard({ refractiveIndex: 1.8 });
@@ -120,4 +126,21 @@ test("React integration factory exposes typed hooks and SSR-safe null ref callba
   assert.equal(inited, true);
   cleanupEl();
   assert.equal(destroyCalls, 1);
+});
+
+test("package entry re-exports React 19 cleanup refs for SplitAction, SlideConfirm, and menu suite", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const indexSource = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
+  const reactSource = await readFile(new URL("../src/integrations/react.ts", import.meta.url), "utf8");
+  const expectedRefs = [
+    "liquidGlassSplitActionRef",
+    "liquidGlassSlideConfirmRef",
+    "liquidGlassSelectMenuRef",
+    "liquidGlassDropdownMenuRef",
+    "liquidGlassPopoverMenuRef",
+  ];
+  for (const name of expectedRefs) {
+    assert.match(reactSource, new RegExp(`export function ${name}\\b`), `react.ts missing ${name}`);
+    assert.match(indexSource, new RegExp(`\\b${name}\\b`), `index.ts missing re-export ${name}`);
+  }
 });

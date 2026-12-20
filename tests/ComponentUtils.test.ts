@@ -28,6 +28,11 @@ import {
   resolveButtonVariantStyle,
   resolveModalDimensions,
   resolveToastToneStyle,
+  parseRgbColor,
+  relativeLuminance,
+  contrastRatio,
+  isLightCssColor,
+  resolveContrastForeground,
 } from "../src/core/ComponentUtils.ts";
 
 test("resolveButtonMetrics produces capsule radius for pill and clamped radius for rounded rect", () => {
@@ -332,3 +337,27 @@ test("computeFloatingMenuPlacement flips when cramped and aligns caret center ac
   assert.equal(flippedTop.caretX, 170);
 });
 
+test("shared color parsing, luminance, and WCAG contrast helpers pick readable foregrounds", () => {
+  assert.deepEqual(parseRgbColor("#fff"), [255, 255, 255]);
+  assert.deepEqual(parseRgbColor("#0f172a"), [15, 23, 42]);
+  assert.deepEqual(parseRgbColor("rgb(129, 140, 248)"), [129, 140, 248]);
+  assert.equal(parseRgbColor("not-a-color"), null);
+
+  const whiteLum = relativeLuminance([255, 255, 255]);
+  const blackLum = relativeLuminance([0, 0, 0]);
+  assert.ok(whiteLum > 0.99);
+  assert.ok(blackLum < 0.01);
+
+  const bwRatio = contrastRatio("#ffffff", "#000000");
+  assert.ok(bwRatio !== null && bwRatio >= 20.9 && bwRatio <= 21.1);
+  assert.equal(contrastRatio("bad", "#000"), null);
+
+  assert.equal(isLightCssColor("#ffffff"), true);
+  assert.equal(isLightCssColor("white"), true);
+  assert.equal(isLightCssColor("#0f172a"), false);
+  assert.equal(isLightCssColor("#f8fafc"), true);
+
+  assert.equal(resolveContrastForeground("#ffffff", "#ffffff"), "#0F172A");
+  assert.equal(resolveContrastForeground("#0f172a", "#0f172a"), "#FFFFFF");
+  assert.equal(resolveContrastForeground("#f8fafc", "#0f172a"), "#f8fafc");
+});

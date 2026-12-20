@@ -792,3 +792,73 @@ export function computeFloatingMenuPlacement(
   };
 }
 
+// ── Shared Solid-Rest Color & WCAG Contrast Utilities ────────────────────────
+
+export function parseRgbColor(color: string): [number, number, number] | null {
+  const c = color.trim().toLowerCase();
+  if (c === "white") return [255, 255, 255];
+  if (c === "black") return [0, 0, 0];
+  if (c.startsWith("#")) {
+    let hex = c.slice(1);
+    if (hex.length === 3 || hex.length === 4) {
+      hex = hex
+        .slice(0, 3)
+        .split("")
+        .map((ch) => ch + ch)
+        .join("");
+    }
+    if (hex.length >= 6) {
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+        return [r, g, b];
+      }
+    }
+  }
+  const rgbMatch = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (rgbMatch) {
+    return [Number(rgbMatch[1]), Number(rgbMatch[2]), Number(rgbMatch[3])];
+  }
+  return null;
+}
+
+export function relativeLuminance([r, g, b]: [number, number, number]): number {
+  const toLin = (v: number) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+}
+
+export function contrastRatio(
+  colorA: string,
+  colorB: string
+): number | null {
+  const a = parseRgbColor(colorA);
+  const b = parseRgbColor(colorB);
+  if (!a || !b) return null;
+  const l1 = relativeLuminance(a);
+  const l2 = relativeLuminance(b);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+export function isLightCssColor(color: string, threshold = 0.45): boolean {
+  const rgb = parseRgbColor(color);
+  if (!rgb) return false;
+  return relativeLuminance(rgb) > threshold;
+}
+
+export function resolveContrastForeground(
+  preferred: string,
+  background: string,
+  minRatio = 4.5
+): string {
+  const ratio = contrastRatio(preferred, background);
+  if (ratio !== null && ratio < minRatio) {
+    const darkRatio = contrastRatio("#0F172A", background) ?? 0;
+    const lightRatio = contrastRatio("#FFFFFF", background) ?? 0;
+    return darkRatio >= lightRatio ? "#0F172A" : "#FFFFFF";
+  }
+  return preferred;
+}

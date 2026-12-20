@@ -12,11 +12,17 @@ import type {
   ButtonOptions,
   CardOptions,
   CircleOptions,
+  DropdownMenuOptions,
+  ExpandableCardOptions,
   KnobOptions,
   LiquidGlassOptions,
   MetaballClusterOptions,
   PillOptions,
+  PopoverMenuOptions,
+  SelectMenuOptions,
+  SlideConfirmOptions,
   SliderOptions,
+  SplitActionOptions,
 } from "../types/Types.ts";
 import { LiquidGlass } from "../api/api.ts";
 import {
@@ -99,6 +105,72 @@ export function liquidGlassKnobRef<T extends HTMLElement = HTMLDivElement>(
   return (el: T | null) => {
     if (!el) return () => {};
     const inst = LiquidGlass.createKnob(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassSplitAction into the host node */
+export function liquidGlassSplitActionRef<T extends HTMLElement = HTMLDivElement>(
+  options: SplitActionOptions = {}
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createSplitAction(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassSlideConfirm into the host node */
+export function liquidGlassSlideConfirmRef<T extends HTMLElement = HTMLDivElement>(
+  options: SlideConfirmOptions = {}
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createSlideConfirm(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassSelectMenu into the host node */
+export function liquidGlassSelectMenuRef<T extends HTMLElement = HTMLDivElement>(
+  options: SelectMenuOptions
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createSelectMenu(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassDropdownMenu into the host node */
+export function liquidGlassDropdownMenuRef<T extends HTMLElement = HTMLDivElement>(
+  options: DropdownMenuOptions
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createDropdownMenu(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassPopoverMenu into the host node */
+export function liquidGlassPopoverMenuRef<T extends HTMLElement = HTMLDivElement>(
+  options: PopoverMenuOptions = {}
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createPopoverMenu(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassExpandableCard into the host node */
+export function liquidGlassExpandableCardRef<T extends HTMLElement = HTMLDivElement>(
+  options: ExpandableCardOptions = {}
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createExpandableCard(el, options);
     return () => inst.destroy();
   };
 }

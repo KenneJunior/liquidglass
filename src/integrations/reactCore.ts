@@ -3,23 +3,35 @@ import type {
   CardOptions,
   CircleOptions,
   DockOptions,
+  DropdownMenuOptions,
+  ExpandableCardOptions,
   InputOptions,
   KnobOptions,
   LiquidGlassOptions,
   MenuOptions,
   MetaballClusterOptions,
   PillOptions,
+  PopoverMenuOptions,
   SegmentedOptions,
+  SelectMenuOptions,
+  SlideConfirmOptions,
   SliderOptions,
+  SplitActionOptions,
   SwitchOptions,
 } from "../types/Types.ts";
 import type { LiquidGlassButton } from "../components/button.ts";
 import type { LiquidGlassDock } from "../components/dock.ts";
+import type { LiquidGlassDropdownMenu } from "../components/dropdownMenu.ts";
+import type { LiquidGlassExpandableCard } from "../components/expandableCard.ts";
 import type { LiquidGlassInput } from "../components/input.ts";
 import type { LiquidGlassKnob } from "../components/knob.ts";
 import type { LiquidGlassMenu } from "../components/menu.ts";
+import type { LiquidGlassPopoverMenu } from "../components/popoverMenu.ts";
 import type { LiquidGlassSegmented } from "../components/segmented.ts";
+import type { LiquidGlassSelectMenu } from "../components/selectMenu.ts";
+import type { LiquidGlassSlideConfirm } from "../components/slideConfirm.ts";
 import type { LiquidGlassSlider } from "../components/slider.ts";
+import type { LiquidGlassSplitAction } from "../components/splitAction.ts";
 import type { LiquidGlassSurface } from "../components/surface.ts";
 import type { LiquidGlassSwitch } from "../components/switch.ts";
 import type { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
@@ -52,6 +64,30 @@ export interface LiquidGlassRuntimeAdapter {
   createInput(el: HTMLElement, options?: InputOptions): LiquidGlassInput;
   createKnob(el: HTMLElement, options?: KnobOptions): LiquidGlassKnob;
   createButton(el: HTMLElement, options?: ButtonOptions): LiquidGlassButton;
+  createSplitAction(
+    el: HTMLElement,
+    options?: SplitActionOptions
+  ): LiquidGlassSplitAction;
+  createSlideConfirm(
+    el: HTMLElement,
+    options?: SlideConfirmOptions
+  ): LiquidGlassSlideConfirm;
+  createSelectMenu(
+    el: HTMLElement,
+    options: SelectMenuOptions
+  ): LiquidGlassSelectMenu;
+  createDropdownMenu(
+    el: HTMLElement,
+    options: DropdownMenuOptions
+  ): LiquidGlassDropdownMenu;
+  createPopoverMenu(
+    el: HTMLElement,
+    options?: PopoverMenuOptions
+  ): LiquidGlassPopoverMenu;
+  createExpandableCard(
+    el: HTMLElement,
+    options?: ExpandableCardOptions
+  ): LiquidGlassExpandableCard;
   createMetaballCluster(
     el: HTMLElement,
     options?: MetaballClusterOptions
@@ -260,6 +296,66 @@ export function createLiquidGlassHooksWithRuntime(
     ) =>
       useWidgetHook<LiquidGlassButton, ButtonOptions, T>(
         (el, o) => runtime.createButton(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassSplitAction: <T extends HTMLElement = HTMLDivElement>(
+      options: SplitActionOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassSplitAction, SplitActionOptions, T>(
+        (el, o) => runtime.createSplitAction(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassSlideConfirm: <T extends HTMLElement = HTMLDivElement>(
+      options: SlideConfirmOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassSlideConfirm, SlideConfirmOptions, T>(
+        (el, o) => runtime.createSlideConfirm(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassSelectMenu: <T extends HTMLElement = HTMLDivElement>(
+      options: SelectMenuOptions,
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassSelectMenu, SelectMenuOptions, T>(
+        (el, o) => runtime.createSelectMenu(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassDropdownMenu: <T extends HTMLElement = HTMLDivElement>(
+      options: DropdownMenuOptions,
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassDropdownMenu, DropdownMenuOptions, T>(
+        (el, o) => runtime.createDropdownMenu(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassPopoverMenu: <T extends HTMLElement = HTMLDivElement>(
+      options: PopoverMenuOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassPopoverMenu, PopoverMenuOptions, T>(
+        (el, o) => runtime.createPopoverMenu(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassExpandableCard: <T extends HTMLElement = HTMLDivElement>(
+      options: ExpandableCardOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassExpandableCard, ExpandableCardOptions, T>(
+        (el, o) => runtime.createExpandableCard(el, o),
         options,
         deps
       ),
