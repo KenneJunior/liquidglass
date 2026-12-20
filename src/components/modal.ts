@@ -533,7 +533,7 @@ export class LiquidGlassModal {
 
     const opts: ResolvedSurfaceFilterOptions = {
       shape: "card",
-      cornerSmoothing: 3.0,
+      cornerSmoothing: 2.0,
       domeCurvature: 3.3,
       glassThickness: this.cfg.glassThickness,
       bezelWidth: this.cfg.bezelWidth,

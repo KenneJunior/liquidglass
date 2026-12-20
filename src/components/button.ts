@@ -1,10 +1,12 @@
 /**
  * LiquidGlassButton
  *
- * Interactive refractive glass button with spring press depth, elastic squish,
- * pointer-tracking specular rim highlight, optical ripple wave on click,
- * variant tinting ('glass' | 'primary' | 'accent' | 'danger'), sizes,
- * loading spinner state, and disabled state.
+ * Interactive single-piece refractive glass button with unified optical bezel
+ * (zero separated outer frame), exact-dimension SVG Snell lens baking,
+ * magnetic pointer buoyancy, subtle 3D tilt, parallax content depth,
+ * spring-lagged specular catchlight, volume-preserving tactile press depth,
+ * meniscus pressure ripple wave on click, variant tinting, sizes, loading,
+ * and disabled states.
  */
 
 import type {
@@ -21,18 +23,34 @@ import {
 } from "../core/ComponentUtils.ts";
 import {
   computeChromaticScales,
-  computeSquishTransform,
+  computeSegmentedOpticsBounds,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
 import { Spring } from "../core/Spring.ts";
 
-const SP_SCALE = [760, 44] as const;
-const SP_SQUISH = [460, 22] as const;
-const SP_REFR = [200, 14] as const;
-const SP_GLOW = [340, 28] as const;
+// Tuned liquid-droplet spring profiles (stiffness, damping)
+const SP_SCALE = [420, 22] as const;      // Elastic rebound (~0.54 damping ratio)
+const SP_SQUISH = [380, 17] as const;     // Tactile jelly cushion
+const SP_REFR = [185, 13] as const;       // Optical pulse wave
+const SP_GLOW = [260, 21] as const;       // Specular & aura bloom
+const SP_MAG = [240, 18] as const;        // Buoyant pointer pull
+const SP_TILT = [230, 19] as const;       // Subtle 3D glass tilt
+const SP_LIGHT = [180, 19] as const;      // Silky gliding specular highlight
 
 function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
   Object.assign(el.style, props);
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 interface InternalButtonConfig {
@@ -66,25 +84,42 @@ export class LiquidGlassButton {
   private isPressed = false;
   private isDestroyed = false;
 
+  // Pointer coordinates normalized to [-1, 1] inside the button bounds
+  private ptrNX = 0;
+  private ptrNY = 0;
+  private lastPtrX = 0;
+  private lastPtrY = 0;
+
   private spScale: Spring;
   private spSquish: Spring;
   private spRefr: Spring;
   private spGlow: Spring;
+  private spTX: Spring;
+  private spTY: Spring;
+  private spTiltX: Spring;
+  private spTiltY: Spring;
+  private spLightX: Spring;
+  private spLightY: Spring;
 
   private btnEl!: HTMLButtonElement;
   private lensEl!: HTMLElement;
+  private tintEl!: HTMLElement;
   private rimEl!: HTMLElement;
   private contentEl!: HTMLElement;
   private iconEl: HTMLElement | null = null;
   private spinnerEl!: HTMLElement;
   private labelEl!: HTMLElement;
+  private filterSvg: SVGSVGElement | null = null;
 
   private filter?: FilterCacheResult;
   private filterBuildToken = 0;
   private rafId: number | null = null;
+  private rebuildRafId: number | null = null;
   private resizeObserver?: ResizeObserver;
-  private lastW = 0;
-  private lastH = 0;
+  private bakedW = 0;
+  private bakedH = 0;
+  private bakedRadius = -1;
+  private readonly onWinPointerUpBound: () => void;
 
   private static _useBackdrop: boolean | null = null;
   private static get useBackdrop(): boolean {
@@ -105,19 +140,22 @@ export class LiquidGlassButton {
       }
       .lg-btn-shell {
         appearance: none;
-        border: none;
+        border: 0;
         margin: 0;
+        box-sizing: border-box;
         position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         overflow: hidden;
+        background: transparent;
         user-select: none;
         -webkit-tap-highlight-color: transparent;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         font-weight: 600;
         letter-spacing: 0.01em;
         isolation: isolate;
+        transform-style: flat;
         will-change: transform, box-shadow;
       }
       .lg-btn-shell:focus-visible {
@@ -137,6 +175,19 @@ export class LiquidGlassButton {
         border-top-color: #FFFFFF;
         animation: lg-btn-spin 0.72s linear infinite;
         flex-shrink: 0;
+      }
+      body[data-stage-backdrop="light"] .lg-btn-shell.lg-btn-variant-glass {
+        color: #0F172A !important;
+      }
+      body[data-stage-backdrop="light"] .lg-btn-shell.lg-btn-variant-glass .lg-btn-content {
+        text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-btn-shell.lg-btn-variant-glass .lg-btn-spinner {
+        border-color: rgba(15, 23, 42, 0.22);
+        border-top-color: #0F172A;
+      }
+      body[data-stage-backdrop="light"] .lg-btn-shell.lg-btn-variant-glass .lg-btn-rim {
+        box-shadow: inset 0 0 0 0.75px rgba(15, 23, 42, 0.16), inset 0 1px 0.75px rgba(255, 255, 255, 0.72) !important;
       }
     `;
     document.head.appendChild(style);
@@ -173,12 +224,24 @@ export class LiquidGlassButton {
 
     this.spScale = new Spring(1, ...SP_SCALE);
     this.spSquish = new Spring(0, ...SP_SQUISH);
-    this.spRefr = new Spring(0.85, ...SP_REFR);
+    this.spRefr = new Spring(0.82, ...SP_REFR);
     this.spGlow = new Spring(0, ...SP_GLOW);
+    this.spTX = new Spring(0, ...SP_MAG);
+    this.spTY = new Spring(0, ...SP_MAG);
+    this.spTiltX = new Spring(0, ...SP_TILT);
+    this.spTiltY = new Spring(0, ...SP_TILT);
+    this.spLightX = new Spring(0.28, ...SP_LIGHT);
+    this.spLightY = new Spring(-0.72, ...SP_LIGHT);
+
+    this.onWinPointerUpBound = () => {
+      if (!this.isPressed || this.isDestroyed) return;
+      this._releasePress();
+    };
 
     LiquidGlassButton._injectStyles();
     this._buildDOM();
     this._applyStaticAppearance();
+    this._applyDynamicVisuals(1, 0, 0.82, 0, 0, 0, 0, 0, 0.28, -0.72);
     this._buildFilter();
     this._bindEvents();
   }
@@ -195,6 +258,7 @@ export class LiquidGlassButton {
     btn.type = "button";
     btn.className = "lg-btn-shell";
 
+    // Layer 1: Pure optical backdrop refraction (edge-to-edge, never refracting own tint)
     const lensEl = document.createElement("div");
     lensEl.setAttribute("aria-hidden", "true");
     css(lensEl, {
@@ -203,35 +267,49 @@ export class LiquidGlassButton {
       borderRadius: "inherit",
       pointerEvents: "none",
       zIndex: "1",
+      backdropFilter: "blur(10px) saturate(165%) brightness(1.06)",
     });
-    if (!LiquidGlassButton.useBackdrop) {
-      lensEl.style.backdropFilter = "blur(12px) saturate(165%) brightness(1.08)";
-      (lensEl.style as unknown as Record<string, string>).webkitBackdropFilter =
-        "blur(12px) saturate(165%) brightness(1.08)";
-    }
+    (lensEl.style as unknown as Record<string, string>).webkitBackdropFilter =
+      "blur(10px) saturate(165%) brightness(1.06)";
 
+    // Layer 2: Unified glass body tint sitting ABOVE the refracted backdrop so
+    // the SVG lens refracts the clean world behind instead of a dark self-border
+    const tintEl = document.createElement("div");
+    tintEl.setAttribute("aria-hidden", "true");
+    css(tintEl, {
+      position: "absolute",
+      inset: "0",
+      borderRadius: "inherit",
+      pointerEvents: "none",
+      zIndex: "2",
+    });
+
+    // Layer 3: Single seamless caustic sheen + feathered hair-edge rim
+    // (no thick CSS border fighting the baked SVG specular meniscus!)
     const rimEl = document.createElement("div");
+    rimEl.className = "lg-btn-rim";
     rimEl.setAttribute("aria-hidden", "true");
     css(rimEl, {
       position: "absolute",
       inset: "0",
       borderRadius: "inherit",
       pointerEvents: "none",
-      zIndex: "2",
-      background:
-        "radial-gradient(circle at 50% 8%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.05) 44%, transparent 78%)",
+      zIndex: "3",
     });
 
+    // Layer 4: Foreground label & icon with subtle depth parallax
     const contentEl = document.createElement("span");
     contentEl.className = "lg-btn-content";
     css(contentEl, {
       position: "relative",
-      zIndex: "3",
+      zIndex: "4",
       display: "inline-flex",
       alignItems: "center",
       justifyContent: "center",
       pointerEvents: "none",
       whiteSpace: "nowrap",
+      willChange: "transform",
+      textShadow: "0 1px 6px rgba(0, 0, 0, 0.28)",
     });
 
     const spinnerEl = document.createElement("span");
@@ -276,15 +354,17 @@ export class LiquidGlassButton {
       overflow: "hidden",
     });
 
-    btn.append(lensEl, rimEl, contentEl, placeholderSvg);
+    btn.append(lensEl, tintEl, rimEl, contentEl, placeholderSvg);
     this.container.appendChild(btn);
 
     this.btnEl = btn;
     this.lensEl = lensEl;
+    this.tintEl = tintEl;
     this.rimEl = rimEl;
     this.contentEl = contentEl;
     this.spinnerEl = spinnerEl;
     this.labelEl = labelEl;
+    this.filterSvg = placeholderSvg;
   }
 
   private _applyStaticAppearance(): void {
@@ -299,6 +379,7 @@ export class LiquidGlassButton {
     );
 
     const inactive = this.cfg.disabled || this.cfg.loading;
+    this.btnEl.className = `lg-btn-shell lg-btn-variant-${this.cfg.variant}`;
     this.btnEl.disabled = inactive;
     this.btnEl.setAttribute("aria-label", this.cfg.ariaLabel || this.cfg.label);
     this.btnEl.setAttribute("aria-busy", String(this.cfg.loading));
@@ -311,7 +392,9 @@ export class LiquidGlassButton {
       borderRadius: `${metrics.radius}px`,
       fontSize: `${metrics.fontSize}px`,
       color: tone.textColor,
-      background: tone.background,
+      // Transparent outer shell so backdrop-filter refracts the real background
+      // and never doubles up with a dark outer card frame.
+      background: "transparent",
       cursor: this.cfg.disabled
         ? "not-allowed"
         : this.cfg.loading
@@ -319,6 +402,12 @@ export class LiquidGlassButton {
           : "pointer",
       opacity: this.cfg.disabled ? "0.52" : "1",
     });
+
+    // Apply subtle glass body tint right above the refracted backdrop
+    this.tintEl.style.background =
+      this.cfg.variant === "glass"
+        ? "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.03) 50%, rgba(12,16,30,0.18) 100%)"
+        : tone.background;
 
     css(this.contentEl, {
       gap: `${metrics.gap}px`,
@@ -329,8 +418,15 @@ export class LiquidGlassButton {
       this.iconEl.style.display = this.cfg.loading ? "none" : "inline-flex";
     }
     this.spinnerEl.style.display = this.cfg.loading ? "inline-block" : "none";
-    this.rimEl.style.border = `1px solid ${tone.rimBorder}`;
     this.labelEl.textContent = this.cfg.label;
+  }
+
+  private _scheduleFilterRebuild(): void {
+    if (this.rebuildRafId !== null || this.isDestroyed) return;
+    this.rebuildRafId = requestAnimationFrame(() => {
+      this.rebuildRafId = null;
+      if (!this.isDestroyed) this._buildFilter();
+    });
   }
 
   private async _buildFilter(): Promise<void> {
@@ -341,30 +437,57 @@ export class LiquidGlassButton {
       this.cfg.borderRadius,
       this.cfg.pill
     );
-    const W = Math.max(96, Math.round(rect.width || this.cfg.width || 160));
-    const H = Math.max(32, Math.round(rect.height || metrics.height));
-    this.lastW = W;
-    this.lastH = H;
+
+    const measuredW = Math.round(rect.width || this.cfg.width || 0);
+    const measuredH = Math.round(rect.height || 0);
+
+    // Wait for ResizeObserver when mounted inside a hidden tab (display: none)
+    // so we NEVER bake a stretched 160px pill map onto a wider button.
+    if (measuredW <= 0 || measuredH <= 0) {
+      this.bakedW = 0;
+      this.bakedH = 0;
+      return;
+    }
+
+    const W = Math.max(40, measuredW);
+    const H = Math.max(28, measuredH);
+    const R = Math.min(metrics.radius, H / 2);
+
+    this.bakedW = W;
+    this.bakedH = H;
+    this.bakedRadius = R;
+
+    // Keep bezel optical slope matched to the capsule radius so the meniscus
+    // hugs the outer silhouette smoothly instead of folding inward into a ring.
+    const { effectiveBezel, maxSafeScale } = computeSegmentedOpticsBounds(
+      H,
+      this.cfg.bezelWidth
+    );
+    const bezelForButton = this.cfg.pill
+      ? Math.max(5, Math.min(Math.round(H * 0.29), effectiveBezel + 1))
+      : Math.max(5, Math.min(Math.round(H * 0.30), effectiveBezel + 1));
 
     const opts: ResolvedSurfaceFilterOptions = {
       shape: this.cfg.pill ? "pill" : "card",
-      domeCurvature: this.cfg.pill ? 2.4 : 3.2,
-      cornerSmoothing: 2.8,
+      domeCurvature: this.cfg.pill ? 2.15 : 2.6,
+      cornerSmoothing: 2.0,
       glassThickness: this.cfg.glassThickness,
-      bezelWidth: this.cfg.bezelWidth,
+      bezelWidth: bezelForButton,
       refractiveIndex: this.cfg.refractiveIndex,
       refractionScale: this.cfg.refractionScale,
-      specularAlpha: this.cfg.specularAlpha,
-      backdrop: { blur: 1.8, saturation: 1.7, brightness: 1.05 },
+      // Keep resting specular seamless with the outer pill edge (boosted on hover/press)
+      specularAlpha: this.cfg.specularAlpha * 0.56,
+      backdrop: { blur: 1.5, saturation: 1.62, brightness: 1.07 },
       maxTilt: 0,
       reducedMotion: false,
       aberration: this.cfg.aberration,
       magneticPull: 0,
     };
 
-    const fakeEl = Object.assign(document.createElement("div"), {
-      style: { borderRadius: `${metrics.radius}px` },
-      getBoundingClientRect: () => ({
+    const fakeEl = document.createElement("div");
+    fakeEl.style.borderRadius = `${R}px`;
+    Object.defineProperty(fakeEl, "getBoundingClientRect", {
+      value: () => ({
         width: W,
         height: H,
         top: 0,
@@ -375,8 +498,7 @@ export class LiquidGlassButton {
         y: 0,
         toJSON: () => ({}),
       }),
-      getAttribute: () => null,
-    }) as unknown as HTMLElement;
+    });
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
@@ -384,12 +506,18 @@ export class LiquidGlassButton {
       return;
     }
 
+    // Clamp displacement safely so refracted pixels stay cleanly inside the lens
+    result.maxSafeScale = Math.max(6, Math.min(maxSafeScale + 2, H * 0.31));
+
     this.filter?.svg.remove();
     this.filter = result;
 
-    const placeholder = this.btnEl.querySelector("svg");
-    if (placeholder) placeholder.replaceWith(result.svg);
-    else this.btnEl.appendChild(result.svg);
+    if (this.filterSvg && this.filterSvg.parentNode) {
+      this.filterSvg.replaceWith(result.svg);
+    } else {
+      this.btnEl.appendChild(result.svg);
+    }
+    this.filterSvg = result.svg;
 
     if (LiquidGlassButton.useBackdrop) {
       const ref = `url(#${result.id})`;
@@ -412,7 +540,12 @@ export class LiquidGlassButton {
       Math.hypot(ox, rect.height - oy),
       Math.hypot(rect.width - ox, rect.height - oy)
     );
-    const size = Math.max(60, maxR * 2.4);
+    const size = Math.max(72, maxR * 2.25);
+
+    const tone = resolveButtonVariantStyle(
+      this.cfg.variant,
+      this.cfg.accentColor
+    );
 
     const wave = document.createElement("div");
     wave.setAttribute("aria-hidden", "true");
@@ -424,24 +557,111 @@ export class LiquidGlassButton {
       top: `${oy - size / 2}px`,
       borderRadius: "50%",
       pointerEvents: "none",
-      zIndex: "2",
+      zIndex: "3",
       mixBlendMode: "screen",
-      background:
-        "radial-gradient(circle, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.18) 38%, rgba(255,255,255,0.68) 54%, transparent 66%)",
+      background: `radial-gradient(circle, transparent 0%, color-mix(in srgb, ${tone.glowColor} 22%, rgba(255,255,255,0.22)) 36%, rgba(255,255,255,0.62) 50%, color-mix(in srgb, ${tone.glowColor} 35%, transparent) 58%, transparent 70%)`,
     });
     this.btnEl.appendChild(wave);
     const anim = wave.animate(
       [
-        { transform: "scale(0)", opacity: 0.95 },
+        { transform: "scale(0.08)", opacity: 0.92 },
+        { transform: "scale(0.62)", opacity: 0.42, offset: 0.48 },
         { transform: "scale(1)", opacity: 0 },
       ],
       {
-        duration: 620,
-        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        duration: 640,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
         fill: "forwards",
       }
     );
     anim.onfinish = () => wave.remove();
+  }
+
+  private _applyDynamicVisuals(
+    sc: number,
+    squish: number,
+    refr: number,
+    glow: number,
+    tx: number,
+    ty: number,
+    tiltX: number,
+    tiltY: number,
+    lx: number,
+    ly: number
+  ): void {
+    const tone = resolveButtonVariantStyle(
+      this.cfg.variant,
+      this.cfg.accentColor
+    );
+
+    // Restrained volume-preserving droplet scale:
+    // pressScale (0.94) depresses inward smoothly (~0.95 x 0.925) instead of
+    // stretching wildly outward into warped pill caps.
+    const sqX = 1 + clamp(squish, -0.09, 0.09);
+    const sqY = 1 / Math.max(0.86, 1 + clamp(squish, -0.09, 0.09) * 0.85);
+    const sx = clamp(sc * sqX, 0.82, 1.18);
+    const sy = clamp(sc * sqY, 0.8, 1.16);
+
+    const reduced = prefersReducedMotion();
+    if (reduced) {
+      this.btnEl.style.transform = `scale(${clamp(sc, 0.9, 1.06).toFixed(4)})`;
+      this.contentEl.style.transform = "";
+    } else {
+      this.btnEl.style.transform =
+        `perspective(620px) translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) ` +
+        `rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) ` +
+        `scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+      // Subtle foreground parallax conveys real curved glass thickness
+      this.contentEl.style.transform = `translate3d(${(tx * 0.34).toFixed(2)}px, ${(ty * 0.34).toFixed(2)}px, 0)`;
+    }
+
+    // Outer ambient shadow & hover glow ONLY — no competing hard inset white bar
+    // that detaches from the SVG specular edge.
+    const glowAmt = clamp(glow, 0, 1.25);
+    const glowAlpha = Math.round(glowAmt * 34);
+    const shadowY = 8 + (1 - clamp(sc, 0.9, 1.06)) * -32 + glowAmt * 4;
+    const shadowBlur = 20 + glowAmt * 12;
+    this.btnEl.style.boxShadow =
+      `0 ${Math.max(4, shadowY).toFixed(1)}px ${shadowBlur.toFixed(1)}px rgba(0, 0, 0, ${(0.34 - (1 - Math.min(1, sc)) * 0.25).toFixed(2)}), ` +
+      `0 0 ${Math.round(26 * glowAmt)}px color-mix(in srgb, ${tone.glowColor} ${glowAlpha}%, transparent)`;
+
+    // Unified single-piece translucent sheen + ultra-fine feathered rim
+    const gx = 50 + clamp(lx, -1, 1) * 38;
+    const gy = 50 + clamp(ly, -1, 1) * 34;
+    const rimAlpha = 0.14 + glowAmt * 0.16;
+    const edgeHair = this.cfg.variant === "glass"
+      ? `rgba(255, 255, 255, ${rimAlpha.toFixed(3)})`
+      : `color-mix(in srgb, ${tone.rimBorder} ${Math.round((0.46 + glowAmt * 0.28) * 100)}%, transparent)`;
+
+    this.rimEl.style.background =
+      `radial-gradient(ellipse 85% 95% at ${gx.toFixed(1)}% ${gy.toFixed(1)}%, rgba(255,255,255,${(0.24 + glowAmt * 0.14).toFixed(3)}) 0%, rgba(255,255,255,0.04) 46%, transparent 76%), ` +
+      `linear-gradient(180deg, rgba(255,255,255,${(0.14 + glowAmt * 0.08).toFixed(3)}) 0%, transparent 40%, rgba(255,255,255,${(0.05 + glowAmt * 0.04).toFixed(3)}) 100%)`;
+    this.rimEl.style.boxShadow =
+      `inset 0 0 0 0.75px ${edgeHair}, inset 0 1px 0.75px rgba(255, 255, 255, ${(0.28 + glowAmt * 0.22).toFixed(2)})`;
+
+    if (this.filter) {
+      // Smoothly glide directional specular reflection on the curved bevel
+      this.filter.setSpecularLight(lx * 0.85, ly * 0.78);
+      // Scale SVG specular smoothly from delicate rest to lively hover/press shimmer
+      const specMul = 0.56 + glowAmt * 0.36;
+      this.filter.setSpecularAlpha(
+        Math.min(1.25, this.cfg.specularAlpha * specMul)
+      );
+
+      const dispSpread = this.filter.isChromatic
+        ? Math.min(0.045, this.cfg.aberration * 0.025)
+        : 0;
+      const { scaleR, scaleG, scaleB } = computeChromaticScales(
+        this.filter.maxDisp * this.cfg.refractionScale * refr,
+        this.filter.maxSafeScale,
+        dispSpread
+      );
+      this.filter.mapElG?.setAttribute("scale", scaleG.toFixed(3));
+      if (this.filter.isChromatic) {
+        this.filter.mapElR?.setAttribute("scale", scaleR.toFixed(3));
+        this.filter.mapElB?.setAttribute("scale", scaleB.toFixed(3));
+      }
+    }
   }
 
   private _kick(): void {
@@ -455,43 +675,27 @@ export class LiquidGlassButton {
     const sc = this.spScale.update(dt);
     const squish = this.spSquish.update(dt);
     const refr = this.spRefr.update(dt);
-    const glow = Math.max(0, Math.min(1.2, this.spGlow.update(dt)));
+    const glow = this.spGlow.update(dt);
+    const tx = this.spTX.update(dt);
+    const ty = this.spTY.update(dt);
+    const tiltX = this.spTiltX.update(dt);
+    const tiltY = this.spTiltY.update(dt);
+    const lx = this.spLightX.update(dt);
+    const ly = this.spLightY.update(dt);
 
-    const { sx, sy } = computeSquishTransform(sc, squish);
-    this.btnEl.style.transform = `scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-
-    const tone = resolveButtonVariantStyle(
-      this.cfg.variant,
-      this.cfg.accentColor
-    );
-    const glowAlpha = Math.round(glow * 36);
-    this.btnEl.style.boxShadow =
-      `0 12px 28px rgba(0, 0, 0, 0.38), ` +
-      `0 0 ${Math.round(28 * glow)}px color-mix(in srgb, ${tone.glowColor} ${glowAlpha}%, transparent), ` +
-      `inset 0 1px 1.5px rgba(255, 255, 255, ${(0.45 + 0.32 * glow).toFixed(2)}), ` +
-      `inset 0 -1px 1px rgba(0, 0, 0, 0.24)`;
-
-    if (this.filter) {
-      const dispSpread = this.filter.isChromatic
-        ? Math.min(0.06, this.cfg.aberration * 0.03)
-        : 0;
-      const { scaleR, scaleG, scaleB } = computeChromaticScales(
-        this.filter.maxDisp * this.cfg.refractionScale * refr,
-        this.filter.maxSafeScale,
-        dispSpread
-      );
-      this.filter.mapElG?.setAttribute("scale", scaleG.toFixed(3));
-      if (this.filter.isChromatic) {
-        this.filter.mapElR?.setAttribute("scale", scaleR.toFixed(3));
-        this.filter.mapElB?.setAttribute("scale", scaleB.toFixed(3));
-      }
-    }
+    this._applyDynamicVisuals(sc, squish, refr, glow, tx, ty, tiltX, tiltY, lx, ly);
 
     const settled =
       this.spScale.isSettled() &&
       this.spSquish.isSettled() &&
       this.spRefr.isSettled() &&
-      this.spGlow.isSettled();
+      this.spGlow.isSettled() &&
+      this.spTX.isSettled() &&
+      this.spTY.isSettled() &&
+      this.spTiltX.isSettled() &&
+      this.spTiltY.isSettled() &&
+      this.spLightX.isSettled() &&
+      this.spLightY.isSettled();
 
     this.rafId =
       settled || this.isDestroyed
@@ -499,13 +703,35 @@ export class LiquidGlassButton {
         : requestAnimationFrame(() => this._loop());
   }
 
+  private _releasePress(): void {
+    this.isPressed = false;
+    this.spScale.setTarget(this.isHovered ? this.cfg.hoverScale : 1);
+    // Juicy tiny vertical rebound impulse on release
+    this.spSquish.setValue(-0.042);
+    this.spSquish.setTarget(0);
+    this.spRefr.setTarget(this.isHovered ? 1.06 : 0.82);
+    this.spGlow.setTarget(this.isHovered ? 1 : 0);
+    if (this.isHovered) {
+      this.spTiltX.setTarget(-this.ptrNY * 5.2);
+      this.spTiltY.setTarget(this.ptrNX * 5.8);
+    } else {
+      this.spTiltX.setTarget(0);
+      this.spTiltY.setTarget(0);
+      this.spTX.setTarget(0);
+      this.spTY.setTarget(0);
+    }
+    this._kick();
+  }
+
   private _bindEvents(): void {
-    this.btnEl.addEventListener("pointerenter", () => {
+    this.btnEl.addEventListener("pointerenter", (e: PointerEvent) => {
       if (this.isDestroyed || this.cfg.disabled) return;
       this.isHovered = true;
+      this.lastPtrX = e.clientX;
+      this.lastPtrY = e.clientY;
       if (!this.isPressed) {
         this.spScale.setTarget(this.cfg.hoverScale);
-        this.spRefr.setTarget(1.1);
+        this.spRefr.setTarget(1.06);
         this.spGlow.setTarget(1);
       }
       this._kick();
@@ -514,27 +740,54 @@ export class LiquidGlassButton {
     this.btnEl.addEventListener("pointerleave", () => {
       if (this.isDestroyed) return;
       this.isHovered = false;
-      this.isPressed = false;
-      this.spScale.setTarget(1);
-      this.spSquish.setTarget(0);
-      this.spRefr.setTarget(0.85);
-      this.spGlow.setTarget(0);
-      this.filter?.setSpecularLight(0.35, -0.75);
+      this.ptrNX = 0;
+      this.ptrNY = 0;
+      if (!this.isPressed) {
+        this.spScale.setTarget(1);
+        this.spSquish.setTarget(0);
+        this.spRefr.setTarget(0.82);
+        this.spGlow.setTarget(0);
+      }
+      this.spTX.setTarget(0);
+      this.spTY.setTarget(0);
+      this.spTiltX.setTarget(0);
+      this.spTiltY.setTarget(0);
+      this.spLightX.setTarget(0.28);
+      this.spLightY.setTarget(-0.72);
       this._kick();
     });
 
     this.btnEl.addEventListener("pointermove", (e: PointerEvent) => {
       if (this.isDestroyed || this.cfg.disabled) return;
       const rect = this.btnEl.getBoundingClientRect();
-      const nx = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2;
-      const ny = ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2;
-      this.filter?.setSpecularLight(nx * 0.85, ny * 0.7 - 0.25);
-      this.rimEl.style.background = `radial-gradient(circle at ${(
-        50 +
-        nx * 36
-      ).toFixed(1)}% ${(50 + ny * 32).toFixed(
+      const nx = clamp(
+        ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2,
+        -1,
         1
-      )}%, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.06) 44%, transparent 78%)`;
+      );
+      const ny = clamp(
+        ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2,
+        -1,
+        1
+      );
+      const vx = Math.hypot(e.clientX - this.lastPtrX, e.clientY - this.lastPtrY);
+      this.lastPtrX = e.clientX;
+      this.lastPtrY = e.clientY;
+      this.ptrNX = nx;
+      this.ptrNY = ny;
+
+      this.spTX.setTarget(nx * 5.0);
+      this.spTY.setTarget(ny * 3.6);
+      this.spTiltX.setTarget(-ny * (this.isPressed ? 7.4 : 5.2));
+      this.spTiltY.setTarget(nx * (this.isPressed ? 8.2 : 5.8));
+      this.spLightX.setTarget(nx * 0.92);
+      this.spLightY.setTarget(ny * 0.85 - 0.14);
+
+      if (vx > 2 && !this.isPressed) {
+        const boost = clamp(vx / 48, 0, 0.22);
+        this.spRefr.setTarget(1.06 + boost);
+      }
+      this._kick();
     });
 
     this.btnEl.addEventListener("pointerdown", (e: PointerEvent) => {
@@ -545,35 +798,47 @@ export class LiquidGlassButton {
         e.button !== 0
       )
         return;
+      const rect = this.btnEl.getBoundingClientRect();
+      const nx = clamp(
+        ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2,
+        -1,
+        1
+      );
+      const ny = clamp(
+        ((e.clientY - rect.top) / Math.max(1, rect.height) - 0.5) * 2,
+        -1,
+        1
+      );
+      this.ptrNX = nx;
+      this.ptrNY = ny;
       this.isPressed = true;
       this.spScale.setTarget(this.cfg.pressScale);
-      this.spSquish.setTarget(0.18);
-      this.spRefr.setTarget(1.32);
-      this.spGlow.setTarget(1.15);
+      // Gentle physical horizontal spread on thumb press (never balloons the pill!)
+      this.spSquish.setTarget(0.032);
+      this.spTiltX.setTarget(-ny * 7.6);
+      this.spTiltY.setTarget(nx * 8.4);
+      this.spRefr.setTarget(1.26);
+      this.spGlow.setTarget(1.18);
+      this.spLightX.setTarget(nx * 0.95);
+      this.spLightY.setTarget(ny * 0.85);
       this._kick();
     });
 
-    const releasePress = () => {
-      if (!this.isPressed || this.isDestroyed) return;
-      this.isPressed = false;
-      this.spScale.setTarget(this.isHovered ? this.cfg.hoverScale : 1);
-      this.spSquish.setTarget(0);
-      this.spRefr.setTarget(this.isHovered ? 1.1 : 0.85);
-      this.spGlow.setTarget(this.isHovered ? 1 : 0);
-      this._kick();
-    };
-    this.btnEl.addEventListener("pointerup", releasePress);
-    this.btnEl.addEventListener("pointercancel", releasePress);
+    this.btnEl.addEventListener("pointerup", () => {
+      if (this.isPressed && !this.isDestroyed) this._releasePress();
+    });
+    this.btnEl.addEventListener("pointercancel", () => {
+      if (this.isPressed && !this.isDestroyed) this._releasePress();
+    });
+    window.addEventListener("pointerup", this.onWinPointerUpBound);
+    window.addEventListener("pointercancel", this.onWinPointerUpBound);
 
     this.btnEl.addEventListener("click", (e: MouseEvent) => {
       if (this.isDestroyed || this.cfg.disabled || this.cfg.loading) return;
-      this.spRefr.setValue(1.42);
-      this.spRefr.setTarget(this.isHovered ? 1.1 : 0.85);
+      this.spRefr.setValue(1.36);
+      this.spRefr.setTarget(this.isHovered ? 1.06 : 0.82);
       if (this.cfg.ripple) {
-        this._emitRipple(
-          e.clientX || undefined,
-          e.clientY || undefined
-        );
+        this._emitRipple(e.clientX || undefined, e.clientY || undefined);
       }
       this.cfg.onClick(e);
       this._kick();
@@ -585,10 +850,14 @@ export class LiquidGlassButton {
         const rect = this.btnEl.getBoundingClientRect();
         const rw = Math.round(rect.width);
         const rh = Math.round(rect.height);
-        if (rw > 0 && rh > 0 && (Math.abs(rw - this.lastW) >= 4 || Math.abs(rh - this.lastH) >= 4)) {
-          this.lastW = rw;
-          this.lastH = rh;
-          this.filter?.syncBounds(rw, rh);
+        if (rw <= 0 || rh <= 0) return;
+        // Rebake exact-aspect optical maps whenever size changes (including
+        // first appearance from display: none) so pill caps never stretch!
+        if (
+          Math.abs(rw - this.bakedW) >= 2 ||
+          Math.abs(rh - this.bakedH) >= 2
+        ) {
+          this._scheduleFilterRebuild();
         }
       });
       this.resizeObserver.observe(this.btnEl);
@@ -596,19 +865,36 @@ export class LiquidGlassButton {
   }
 
   triggerRipple(): void {
-    if (!this.isDestroyed) this._emitRipple();
+    if (!this.isDestroyed) {
+      this.spRefr.setValue(1.34);
+      this.spRefr.setTarget(this.isHovered ? 1.06 : 0.82);
+      this._emitRipple();
+      this._kick();
+    }
   }
 
   setLoading(loading: boolean): void {
     if (this.isDestroyed) return;
     this.cfg.loading = loading;
     this._applyStaticAppearance();
+    this._scheduleFilterRebuild();
   }
 
   setDisabled(disabled: boolean): void {
     if (this.isDestroyed) return;
     this.cfg.disabled = disabled;
+    if (disabled) {
+      this.isHovered = false;
+      this.isPressed = false;
+      this.spScale.setTarget(1);
+      this.spGlow.setTarget(0);
+      this.spTX.setTarget(0);
+      this.spTY.setTarget(0);
+      this.spTiltX.setTarget(0);
+      this.spTiltY.setTarget(0);
+    }
     this._applyStaticAppearance();
+    this._kick();
   }
 
   setLabel(label: string): void {
@@ -618,6 +904,7 @@ export class LiquidGlassButton {
     if (!this.cfg.ariaLabel) {
       this.btnEl.setAttribute("aria-label", label);
     }
+    this._scheduleFilterRebuild();
   }
 
   updateOptions(partial: Partial<ButtonOptions>): void {
@@ -636,7 +923,10 @@ export class LiquidGlassButton {
       this.cfg.iconPosition = partial.iconPosition;
       rebuildDom = true;
     }
-    if (partial.label !== undefined) this.cfg.label = partial.label;
+    if (partial.label !== undefined && partial.label !== this.cfg.label) {
+      this.cfg.label = partial.label;
+      rebuildFilter = true;
+    }
     if (partial.variant !== undefined) this.cfg.variant = partial.variant;
     if (partial.size !== undefined && partial.size !== this.cfg.size) {
       this.cfg.size = partial.size;
@@ -657,7 +947,10 @@ export class LiquidGlassButton {
       this.cfg.width = partial.width;
       rebuildFilter = true;
     }
-    if (partial.loading !== undefined) this.cfg.loading = partial.loading;
+    if (partial.loading !== undefined && partial.loading !== this.cfg.loading) {
+      this.cfg.loading = partial.loading;
+      rebuildFilter = true;
+    }
     if (partial.disabled !== undefined) this.cfg.disabled = partial.disabled;
     if (partial.ripple !== undefined) this.cfg.ripple = partial.ripple;
     if (partial.accentColor !== undefined)
@@ -688,13 +981,15 @@ export class LiquidGlassButton {
       this.cfg.refractionScale = partial.refractionScale;
     if (partial.specularAlpha !== undefined) {
       this.cfg.specularAlpha = partial.specularAlpha;
-      this.filter?.setSpecularAlpha(partial.specularAlpha);
+      this.filter?.setSpecularAlpha(partial.specularAlpha * 0.56);
     }
     if (partial.aberration !== undefined) this.cfg.aberration = partial.aberration;
     if (opticsChanged) rebuildFilter = true;
 
     if (rebuildDom) {
       this.resizeObserver?.disconnect();
+      window.removeEventListener("pointerup", this.onWinPointerUpBound);
+      window.removeEventListener("pointercancel", this.onWinPointerUpBound);
       this._buildDOM();
       this._applyStaticAppearance();
       this._bindEvents();
@@ -703,16 +998,22 @@ export class LiquidGlassButton {
       this._applyStaticAppearance();
     }
 
-    if (rebuildFilter) this._buildFilter();
+    if (rebuildFilter) this._scheduleFilterRebuild();
     this._kick();
   }
 
   destroy(): void {
     this.isDestroyed = true;
     this.resizeObserver?.disconnect();
-    if (this.rafId) {
+    window.removeEventListener("pointerup", this.onWinPointerUpBound);
+    window.removeEventListener("pointercancel", this.onWinPointerUpBound);
+    if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
+    }
+    if (this.rebuildRafId !== null) {
+      cancelAnimationFrame(this.rebuildRafId);
+      this.rebuildRafId = null;
     }
     this.filter?.svg.remove();
     this.container.innerHTML = "";
