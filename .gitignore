@@ -31,3 +31,4 @@ dist-ssr
 /src/components/switch.js
 /src/types/Types.js
 /src/utils/utils.js
+liquid.env

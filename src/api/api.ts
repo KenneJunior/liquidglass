@@ -23,6 +23,7 @@ import type {
   MenuOptions,
   MetaballClusterOptions,
   ModalOptions,
+  NavbarOptions,
   PerformanceMode,
   PerformanceSnapshot,
   PillOptions,
@@ -37,6 +38,7 @@ import type {
   SplitActionOptions,
   SwitchOptions,
   ToastOptions,
+  ToolbarOptions,
 } from "../types/Types.ts";
 import { LiquidGlassSurface } from "../components/surface.ts";
 import { LiquidGlassCircle } from "../components/circle.ts";
@@ -58,11 +60,20 @@ import { LiquidGlassSelectMenu } from "../components/selectMenu.ts";
 import { LiquidGlassDropdownMenu } from "../components/dropdownMenu.ts";
 import { LiquidGlassPopoverMenu } from "../components/popoverMenu.ts";
 import { LiquidGlassExpandableCard } from "../components/expandableCard.ts";
+import { LiquidGlassNavbar } from "../components/navbar.ts";
+import { LiquidGlassToolbar } from "../components/toolbar.ts";
 import { sharedFilterBuilder } from "../components/filters.ts";
+import type { LruCacheStats } from "../core/LruCache.ts";
 import { ShatterEngine } from "../effects/ShaterEngine.ts";
 import { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
 import { computeHoverProximityWeight } from "../core/OpticsMath.ts";
 import { MathUtils } from "../core/Mathutils.ts";
+import {
+  detectBackdropEngine,
+  getForceFallbackPreview,
+  setForceFallbackPreview as setRuntimeForceFallbackPreview,
+  type BackdropEngine,
+} from "../core/RefractionFallback.ts";
 import {
   createAutoTierState,
   evaluateAutoPerformanceTier,
@@ -364,6 +375,33 @@ export class LiquidGlass {
     }
     this.instances.forEach((surface) => {
       surface.refreshLiveVars();
+    });
+    this._emitPerformanceChange();
+    return active;
+  }
+
+  /** Detect the active browser backdrop engine ('chromium-svg' | 'webkit-safari' | 'gecko-firefox' | 'css-basic'). */
+  static getBackdropEngine(): BackdropEngine {
+    return detectBackdropEngine();
+  }
+
+  /** Returns true when the Firefox/Safari lens-rim refraction fallback preview is forced on. */
+  static getForceFallbackPreview(): boolean {
+    return getForceFallbackPreview();
+  }
+
+  /** Toggle forcing the Firefox/Safari optical lens-rim fallback on Chromium for visual testing. */
+  static setForceFallbackPreview(enabled: boolean): boolean {
+    const active = setRuntimeForceFallbackPreview(enabled);
+    if (typeof document !== "undefined") {
+      if (active) {
+        document.documentElement.setAttribute("data-lg-fallback-preview", "true");
+      } else {
+        document.documentElement.removeAttribute("data-lg-fallback-preview");
+      }
+    }
+    this.instances.forEach((surface) => {
+      surface.setPerformanceTierChanged();
     });
     this._emitPerformanceChange();
     return active;
@@ -789,6 +827,20 @@ export class LiquidGlass {
   }
 
   /**
+   * Configure the bounded LRU optical map cache limit (default: 48).
+   */
+  static setFilterCacheLimit(maxEntries: number): number {
+    return sharedFilterBuilder.setMaxCacheEntries(maxEntries);
+  }
+
+  /**
+   * Inspect live bounded LRU optical map cache occupancy, hits, misses, and evictions.
+   */
+  static getFilterCacheStats(): LruCacheStats {
+    return sharedFilterBuilder.getCacheStats();
+  }
+
+  /**
    * Enable or disable the ambient pointer orb globally without re-initializing surfaces.
    */
   static setOrbEnabled(enabled: boolean, orbColor?: string): void {
@@ -1178,6 +1230,32 @@ export class LiquidGlass {
             ? document.querySelector<HTMLElement>(container)!
             : container;
     return new LiquidGlassExpandableCard(el, options);
+  }
+
+  /** Create a sticky scroll-reactive LiquidGlassNavbar inside `container`. */
+  static createNavbar(
+    container: string | HTMLElement,
+    options: NavbarOptions = {}
+  ): LiquidGlassNavbar {
+    this.injectBaseStyles();
+    const el =
+      typeof container === "string"
+        ? document.querySelector<HTMLElement>(container)!
+        : container;
+    return new LiquidGlassNavbar(el, options);
+  }
+
+  /** Create a floating refractive LiquidGlassToolbar inside `container`. */
+  static createToolbar(
+    container: string | HTMLElement,
+    options: ToolbarOptions
+  ): LiquidGlassToolbar {
+    this.injectBaseStyles();
+    const el =
+      typeof container === "string"
+        ? document.querySelector<HTMLElement>(container)!
+        : container;
+    return new LiquidGlassToolbar(el, options);
   }
 
   /**

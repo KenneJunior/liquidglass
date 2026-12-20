@@ -451,14 +451,14 @@ export function computeModalLockedBounce(
 }
 
 export const SEGMENTED_LIQUID_SPRINGS = {
-  x: [430, 22] as const,
-  w: [400, 21] as const,
-  dragX: [680, 32] as const,
-  stretch: [300, 11.5] as const,
-  refr: [220, 14] as const,
-  press: [420, 14] as const,
-  bias: [360, 20] as const,
-  skew: [320, 16] as const,
+  x: [380, 17.5] as const,
+  w: [360, 16.5] as const,
+  dragX: [600, 25] as const,
+  stretch: [260, 9.2] as const,
+  refr: [200, 12.5] as const,
+  press: [360, 11.2] as const,
+  bias: [300, 15] as const,
+  skew: [280, 12.5] as const,
   glass: [250, 22] as const,
 } as const;
 

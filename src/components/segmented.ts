@@ -619,7 +619,7 @@ export class LiquidGlassSegmented {
       w = this.spW.update(step);
       vx = (x - prevX) / step;
       const speed = Math.abs(vx);
-      const targetStretch = Math.min(this.cfg.thumbStretch * 1.85, speed / 640);
+      const targetStretch = Math.min(this.cfg.thumbStretch * 1.5, speed / 540);
       this.spStretch.setTarget(targetStretch);
       const isGliding =
         speed > 6 || !this.spX.isSettled() || !this.spW.isSettled();
@@ -719,9 +719,10 @@ export class LiquidGlassSegmented {
     }
     if (changed) {
       this.spGlass.setTarget(1);
-      this.spPress.setValue(Math.min(this.spPress.getValue(), 0.8));
-      this.spRefr.setValue(1.38);
-      this.spRefr.setTarget(this.isPressed ? 1.24 : this.isHovered ? 1.12 : 0.9);
+      this.spPress.setValue(Math.min(this.spPress.getValue(), 0.82));
+      this.spStretch.setValue(Math.max(this.spStretch.getValue(), 0.08));
+      this.spRefr.setValue(1.36);
+      this.spRefr.setTarget(this.isPressed ? 1.2 : this.isHovered ? 0.95 : 0.82);
       if (emit) this.cfg.onChange(this.cfg.value, idx);
     }
     this._kick();
@@ -761,8 +762,9 @@ export class LiquidGlassSegmented {
       }
       this.spX.setPhysics(...SEGMENTED_LIQUID_SPRINGS.dragX);
       this.spGlass.setTarget(1);
-      this.spPress.setTarget(0.84);
-      this.spRefr.setTarget(1.28);
+      this.spPress.setTarget(0.82);
+      this.spStretch.setValue(Math.max(this.spStretch.getValue(), 0.04));
+      this.spRefr.setTarget(1.22);
 
       const rootRect = this.root.getBoundingClientRect();
       const localX = e.clientX - rootRect.left;
@@ -787,7 +789,6 @@ export class LiquidGlassSegmented {
         }
       } else {
         const idx = this._indexAtClientX(e.clientX);
-        this.buttons[idx]?.focus({ preventScroll: true });
         this._selectIndex(idx, true);
       }
       this._kick();
@@ -811,11 +812,15 @@ export class LiquidGlassSegmented {
       this.spX.setTarget(dragTarget.x);
       this.spW.setTarget(dragTarget.w);
       this.spDragBias.setTarget(dragTarget.overscrollBias);
+      if (Math.abs(dragTarget.overscrollBias) > 0.5) {
+        this.spStretch.setTarget(
+          Math.min(0.24, Math.abs(dragTarget.overscrollBias) / 56)
+        );
+      }
       this.spGlass.setTarget(1);
 
       if (dragTarget.nearestIndex !== this.activeIndex) {
         if (this._updateActiveButtons(dragTarget.nearestIndex)) {
-          this.buttons[dragTarget.nearestIndex]?.focus({ preventScroll: true });
           this.cfg.onChange(this.cfg.value, this.activeIndex);
         }
       }
@@ -835,8 +840,8 @@ export class LiquidGlassSegmented {
         this.spW.setTarget(m.width);
       }
       this.spDragBias.setTarget(0);
-      this.spPress.setTarget(this.isHovered ? 0.97 : 1);
-      this.spRefr.setTarget(this.isHovered ? 1.12 : 0);
+      this.spPress.setTarget(this.isHovered ? 0.95 : 1);
+      this.spRefr.setTarget(this.isHovered ? 0.95 : 0);
       this._kick();
     };
 
@@ -853,8 +858,8 @@ export class LiquidGlassSegmented {
       );
       this.spGlass.setTarget(1);
       if (!this.isPressed) {
-        this.spPress.setTarget(0.97);
-        this.spRefr.setTarget(1.12);
+        this.spPress.setTarget(0.95);
+        this.spRefr.setTarget(0.95);
       }
       this._kick();
     });

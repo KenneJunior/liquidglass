@@ -253,6 +253,206 @@ export function evaluateWcagContrast(
   };
 }
 
+export interface ContrastAutoTuneResult {
+  originalRatio: number;
+  originalGrade: WcagEvaluation["grade"];
+  originalBackground: string;
+  tunedForeground: string;
+  tunedAlpha: number;
+  tunedBackground: string;
+  tunedRatio: number;
+  tunedGrade: WcagEvaluation["grade"];
+  changed: boolean;
+  passesTarget: boolean;
+}
+
+export interface ContrastAuditRow {
+  id: "primary" | "secondary" | "muted";
+  label: string;
+  foreground: string;
+  tuned: ContrastAutoTuneResult;
+}
+
+export interface ContrastAuditSummary {
+  scheme: "dark" | "light";
+  targetRatio: number;
+  rows: ContrastAuditRow[];
+  passingCount: number;
+  totalCount: number;
+  recommendedAlpha: number;
+}
+
+/**
+ * Given a foreground text color, translucent glass surface overlay, and opaque
+ * backdrop, compute the minimum tint opacity boost (and/or high-contrast ink flip)
+ * required to meet the requested WCAG ratio (4.5 for AA, 7.0 for AAA).
+ */
+export function autoTuneContrastPair(
+  foreground: string,
+  overlayColor: string,
+  backdropColor: string,
+  options: { targetRatio?: number; maxAlpha?: number } = {}
+): ContrastAutoTuneResult {
+  const targetRatio = Math.max(3, options.targetRatio ?? 4.5);
+  const maxAlpha = Math.max(0.2, Math.min(0.96, options.maxAlpha ?? 0.94));
+  const over = parseRgbaColor(overlayColor) ?? [18, 22, 34, 0.45];
+  const baseAlpha = over[3];
+  const originalBackground = compositeOverBackdrop(overlayColor, backdropColor, baseAlpha);
+  const origEval = evaluateWcagContrast(foreground, originalBackground) ?? {
+    ratio: 1,
+    aaNormal: false,
+    aaLarge: false,
+    aaaNormal: false,
+    aaaLarge: false,
+    grade: "Fail" as const,
+  };
+
+  if (origEval.ratio >= targetRatio) {
+    return {
+      originalRatio: origEval.ratio,
+      originalGrade: origEval.grade,
+      originalBackground,
+      tunedForeground: foreground,
+      tunedAlpha: Number(baseAlpha.toFixed(2)),
+      tunedBackground: originalBackground,
+      tunedRatio: origEval.ratio,
+      tunedGrade: origEval.grade,
+      changed: false,
+      passesTarget: true,
+    };
+  }
+
+  // First try raising tint opacity while keeping the user's preferred foreground color
+  const findAlphaForFg = (fg: string): { alpha: number; bg: string; ev: WcagEvaluation } | null => {
+    const atMaxBg = compositeOverBackdrop(overlayColor, backdropColor, maxAlpha);
+    const atMaxEval = evaluateWcagContrast(fg, atMaxBg);
+    if (!atMaxEval || atMaxEval.ratio < targetRatio) return null;
+
+    let lo = baseAlpha;
+    let hi = maxAlpha;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) * 0.5;
+      const bg = compositeOverBackdrop(overlayColor, backdropColor, mid);
+      const ev = evaluateWcagContrast(fg, bg);
+      if (ev && ev.ratio >= targetRatio) {
+        hi = mid;
+      } else {
+        lo = mid;
+      }
+    }
+    const finalAlpha = Math.ceil(hi * 100) / 100;
+    const clampedAlpha = Math.min(maxAlpha, finalAlpha);
+    const bg = compositeOverBackdrop(overlayColor, backdropColor, clampedAlpha);
+    const ev = evaluateWcagContrast(fg, bg) ?? atMaxEval;
+    return { alpha: clampedAlpha, bg, ev };
+  };
+
+  const sameFg = findAlphaForFg(foreground);
+  if (sameFg) {
+    return {
+      originalRatio: origEval.ratio,
+      originalGrade: origEval.grade,
+      originalBackground,
+      tunedForeground: foreground,
+      tunedAlpha: Number(sameFg.alpha.toFixed(2)),
+      tunedBackground: sameFg.bg,
+      tunedRatio: sameFg.ev.ratio,
+      tunedGrade: sameFg.ev.grade,
+      changed: true,
+      passesTarget: true,
+    };
+  }
+
+  // Otherwise try high-contrast ink polarity (#FFFFFF or #0F172A) at the lowest passing alpha
+  const candidates = ["#FFFFFF", "#0F172A"];
+  let best: ContrastAutoTuneResult | null = null;
+  for (const cand of candidates) {
+    const found = findAlphaForFg(cand);
+    if (found && (!best || found.alpha < best.tunedAlpha)) {
+      best = {
+        originalRatio: origEval.ratio,
+        originalGrade: origEval.grade,
+        originalBackground,
+        tunedForeground: cand,
+        tunedAlpha: Number(found.alpha.toFixed(2)),
+        tunedBackground: found.bg,
+        tunedRatio: found.ev.ratio,
+        tunedGrade: found.ev.grade,
+        changed: true,
+        passesTarget: true,
+      };
+    }
+  }
+  if (best) return best;
+
+  // Fallback to strongest possible contrast at maxAlpha
+  const maxBg = compositeOverBackdrop(overlayColor, backdropColor, maxAlpha);
+  const whiteEv = evaluateWcagContrast("#FFFFFF", maxBg)!;
+  const darkEv = evaluateWcagContrast("#0F172A", maxBg)!;
+  const winnerFg = whiteEv.ratio >= darkEv.ratio ? "#FFFFFF" : "#0F172A";
+  const winnerEv = whiteEv.ratio >= darkEv.ratio ? whiteEv : darkEv;
+  return {
+    originalRatio: origEval.ratio,
+    originalGrade: origEval.grade,
+    originalBackground,
+    tunedForeground: winnerFg,
+    tunedAlpha: Number(maxAlpha.toFixed(2)),
+    tunedBackground: maxBg,
+    tunedRatio: winnerEv.ratio,
+    tunedGrade: winnerEv.grade,
+    changed: true,
+    passesTarget: winnerEv.ratio >= targetRatio,
+  };
+}
+
+/**
+ * Audit a dark or light glass surface's primary, secondary, and muted text roles
+ * and compute a unified recommended glass tint opacity that satisfies `targetRatio`.
+ */
+export function auditGlassContrastPalette(params: {
+  scheme: "dark" | "light";
+  backdropColor: string;
+  overlayColor: string;
+  primaryFg: string;
+  secondaryFg: string;
+  mutedFg: string;
+  targetRatio?: number;
+}): ContrastAuditSummary {
+  const targetRatio = Math.max(3, params.targetRatio ?? 4.5);
+  const specs: Array<{ id: ContrastAuditRow["id"]; label: string; fg: string }> = [
+    { id: "primary", label: "Primary Text", fg: params.primaryFg },
+    { id: "secondary", label: "Secondary Text", fg: params.secondaryFg },
+    { id: "muted", label: "Muted Label", fg: params.mutedFg },
+  ];
+
+  const rows: ContrastAuditRow[] = specs.map((spec) => ({
+    id: spec.id,
+    label: spec.label,
+    foreground: spec.fg,
+    tuned: autoTuneContrastPair(
+      spec.fg,
+      params.overlayColor,
+      params.backdropColor,
+      { targetRatio }
+    ),
+  }));
+
+  const passingCount = rows.filter((r) => r.tuned.originalRatio >= targetRatio).length;
+  const recommendedAlpha = rows.reduce(
+    (max, r) => Math.max(max, r.tuned.tunedAlpha),
+    0
+  );
+
+  return {
+    scheme: params.scheme,
+    targetRatio,
+    rows,
+    passingCount,
+    totalCount: rows.length,
+    recommendedAlpha: Number(recommendedAlpha.toFixed(2)),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Shared runtime state (safe in Node/SSR and avoids circular imports)
 // ---------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  computeCausticLayerCss,
   computeCausticProjection,
   DEFAULT_LIGHT_SOURCE,
 } from "../src/core/CausticsUtils.ts";
@@ -105,4 +106,51 @@ test("higher refractive index sharpens focus & increases prismatic dispersion; l
   const highReach = Math.hypot(lowIndex.castX, lowIndex.castY);
   const lowReach = Math.hypot(lowSun.castX, lowSun.castY);
   assert.ok(lowReach > highReach, `expected low elevation reach ${lowReach} > high elevation reach ${highReach}`);
+});
+
+test("computeCausticLayerCss outputs clean disabled CSS and softens dispersion/blur in Eco mode", () => {
+  const disabled = computeCausticLayerCss(
+    computeCausticProjection({
+      elementCenterX: 300,
+      elementCenterY: 200,
+      width: 240,
+      height: 160,
+      refractiveIndex: 1.8,
+      glassThickness: 120,
+      aberration: 0.7,
+      causticIntensity: 0,
+      tiltXDeg: 0,
+      tiltYDeg: 0,
+      light: { ...DEFAULT_LIGHT_SOURCE },
+    })
+  );
+  assert.equal(disabled.enabled, false);
+  assert.equal(disabled.opacity, "0");
+  assert.equal(disabled.background, "none");
+  assert.equal(disabled.filter, "none");
+
+  const active = computeCausticProjection({
+    elementCenterX: 300,
+    elementCenterY: 200,
+    width: 240,
+    height: 160,
+    refractiveIndex: 2.1,
+    glassThickness: 140,
+    aberration: 1.0,
+    causticIntensity: 0.9,
+    tiltXDeg: 2,
+    tiltYDeg: -3,
+    light: { ...DEFAULT_LIGHT_SOURCE },
+  });
+
+  const ultraCss = computeCausticLayerCss(active, { eco: false });
+  const ecoCss = computeCausticLayerCss(active, { eco: true });
+
+  assert.equal(ultraCss.enabled, true);
+  assert.equal(ecoCss.enabled, true);
+  assert.match(ultraCss.filter, /^blur\(/);
+  assert.equal(ecoCss.filter, "none");
+  assert.ok(Number(ecoCss.opacity) < Number(ultraCss.opacity));
+  assert.ok(ultraCss.background.includes("radial-gradient"));
+  assert.ok(ecoCss.background.includes("radial-gradient"));
 });

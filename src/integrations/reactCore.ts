@@ -10,6 +10,8 @@ import type {
   LiquidGlassOptions,
   MenuOptions,
   MetaballClusterOptions,
+  ModalOptions,
+  NavbarOptions,
   PillOptions,
   PopoverMenuOptions,
   SegmentedOptions,
@@ -18,6 +20,8 @@ import type {
   SliderOptions,
   SplitActionOptions,
   SwitchOptions,
+  ToastOptions,
+  ToolbarOptions,
 } from "../types/Types.ts";
 import type { LiquidGlassButton } from "../components/button.ts";
 import type { LiquidGlassDock } from "../components/dock.ts";
@@ -26,6 +30,8 @@ import type { LiquidGlassExpandableCard } from "../components/expandableCard.ts"
 import type { LiquidGlassInput } from "../components/input.ts";
 import type { LiquidGlassKnob } from "../components/knob.ts";
 import type { LiquidGlassMenu } from "../components/menu.ts";
+import type { LiquidGlassModal } from "../components/modal.ts";
+import type { LiquidGlassNavbar } from "../components/navbar.ts";
 import type { LiquidGlassPopoverMenu } from "../components/popoverMenu.ts";
 import type { LiquidGlassSegmented } from "../components/segmented.ts";
 import type { LiquidGlassSelectMenu } from "../components/selectMenu.ts";
@@ -34,6 +40,8 @@ import type { LiquidGlassSlider } from "../components/slider.ts";
 import type { LiquidGlassSplitAction } from "../components/splitAction.ts";
 import type { LiquidGlassSurface } from "../components/surface.ts";
 import type { LiquidGlassSwitch } from "../components/switch.ts";
+import type { LiquidGlassToast } from "../components/toast.ts";
+import type { LiquidGlassToolbar } from "../components/toolbar.ts";
 import type { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
 
 /** Structural subset of React hooks API needed by createLiquidGlassHooks(React) */
@@ -88,10 +96,14 @@ export interface LiquidGlassRuntimeAdapter {
     el: HTMLElement,
     options?: ExpandableCardOptions
   ): LiquidGlassExpandableCard;
+  createToast(el: HTMLElement, options?: ToastOptions): LiquidGlassToast;
+  createModal(el: HTMLElement, options?: ModalOptions): LiquidGlassModal;
   createMetaballCluster(
     el: HTMLElement,
     options?: MetaballClusterOptions
   ): LiquidGlassMetaballCluster;
+  createNavbar(el: HTMLElement, options?: NavbarOptions): LiquidGlassNavbar;
+  createToolbar(el: HTMLElement, options: ToolbarOptions): LiquidGlassToolbar;
 }
 
 export function createSurfaceCleanupRef<
@@ -360,12 +372,52 @@ export function createLiquidGlassHooksWithRuntime(
         deps
       ),
 
+    useLiquidGlassToast: <T extends HTMLElement = HTMLDivElement>(
+      options: ToastOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassToast, ToastOptions, T>(
+        (el, o) => runtime.createToast(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassModal: <T extends HTMLElement = HTMLDivElement>(
+      options: ModalOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassModal, ModalOptions, T>(
+        (el, o) => runtime.createModal(el, o),
+        options,
+        deps
+      ),
+
     useLiquidGlassMetaballs: <T extends HTMLElement = HTMLDivElement>(
       options: MetaballClusterOptions = {},
       deps: readonly unknown[] = []
     ) =>
       useWidgetHook<LiquidGlassMetaballCluster, MetaballClusterOptions, T>(
         (el, o) => runtime.createMetaballCluster(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassNavbar: <T extends HTMLElement = HTMLDivElement>(
+      options: NavbarOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassNavbar, NavbarOptions, T>(
+        (el, o) => runtime.createNavbar(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassToolbar: <T extends HTMLElement = HTMLDivElement>(
+      options: ToolbarOptions,
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassToolbar, ToolbarOptions, T>(
+        (el, o) => runtime.createToolbar(el, o),
         options,
         deps
       ),

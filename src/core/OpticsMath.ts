@@ -34,6 +34,17 @@ export function computeChromaticScales(
   };
 }
 
+/**
+ * Map a raw user aberration setting into a smoothly bounded chromatic dispersion
+ * spread so prism fringes remain crisp and optical rather than tearing neon halos
+ * across curved rims and text edges.
+ */
+export function computeSafeChromaticSpread(aberration: number): number {
+  const safe = Math.max(0, Number.isFinite(aberration) ? aberration : 0);
+  if (safe <= 0.001) return 0;
+  return Math.min(0.18, Math.tanh(safe * 0.45) * 0.16);
+}
+
 export interface SegmentedOpticsBounds {
   effectiveBezel: number;
   maxSafeScale: number;
@@ -65,14 +76,17 @@ export function computeSquishTransform(
   pressScale: number,
   stretch: number
 ): SquishScale2D {
-  const clampedPress = Math.max(0.7, Math.min(1.2, pressScale));
-  const clampedStretch = Math.max(-0.24, Math.min(0.58, stretch));
+  const clampedPress = Math.max(0.74, Math.min(1.18, pressScale));
+  const clampedStretch = Math.max(-0.22, Math.min(0.42, stretch));
   const pressDelta = 1 - clampedPress;
 
-  const sx = (1 + pressDelta * 0.85) * (1 + clampedStretch);
-  const sy = clampedPress / Math.max(0.66, 1 + clampedStretch * 0.68);
+  const rawSx = (1 + pressDelta * 0.96) * (1 + clampedStretch);
+  const rawSy = clampedPress / Math.max(0.72, 1 + clampedStretch * 0.72);
 
-  return { sx, sy };
+  return {
+    sx: Math.max(0.8, Math.min(1.28, rawSx)),
+    sy: Math.max(0.75, Math.min(1.22, rawSy)),
+  };
 }
 
 /**

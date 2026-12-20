@@ -88,6 +88,8 @@ export interface LiquidGlassOptions {
   elasticity?: number;
   /** Hover glow halo & rim boost intensity multiplier (0 = off, 1 = standard, 2.5 = extreme). Default: 1 */
   hoverGlow?: number;
+  /** Intensity of live transmitted caustic light projections (0 = off, 0.85 = subtle, 2.5 = vivid). Default: 0.65 */
+  caustics?: number;
 }
 
 /** Configuration options tailored for LiquidGlassCircle */
@@ -130,6 +132,7 @@ export type ResolvedSurfaceFilterOptions = Required<
     | "hoverGlow"
     | "tiltStiffness"
     | "tiltDamping"
+    | "caustics"
   >
 > & {
   shape?: GlassShape;
@@ -139,6 +142,7 @@ export type ResolvedSurfaceFilterOptions = Required<
   hoverGlow?: number;
   tiltStiffness?: number;
   tiltDamping?: number;
+  caustics?: number;
 };
 
 /**
@@ -168,6 +172,16 @@ export interface FilterCacheResult {
 
   /** Whether the SVG filter includes the feTurbulence frosted micro-grain stage */
   isFrosted: boolean;
+
+  /** Quality tier the filter topology and baked maps were constructed for */
+  tier: "eco" | "ultra";
+
+  /** Refraction multiplier applied in this tier (1.0 in ultra, 0.78 in eco) */
+  refractionMultiplier: number;
+
+  /** Pixel dimensions at which the optical displacement/specular maps were baked */
+  bakeWidth: number;
+  bakeHeight: number;
 
   /** Reference to the SVG element containing the filter definition */
   svg: SVGSVGElement;
@@ -1372,4 +1386,46 @@ export interface ExpandableCardOptions {
   onToggle?: (expanded: boolean) => void;
   /** Fired after accordion animation finishes */
   onComplete?: (expanded: boolean) => void;
+}
+
+export interface NavbarLinkItem {
+  id: string;
+  label: string;
+  href?: string;
+}
+
+export interface NavbarOptions extends Omit<LiquidGlassOptions, "shape"> {
+  brand?: string;
+  links?: NavbarLinkItem[];
+  activeLinkId?: string;
+  ctaLabel?: string;
+  /** Optional scroll container element (defaults to window). */
+  scrollTarget?: HTMLElement | Window | null;
+  collapseDistance?: number;
+  baseHeight?: number;
+  compactHeight?: number;
+  scrolledBlur?: number;
+  scrolledTintAlpha?: number;
+  sticky?: boolean;
+  onNavigate?: (id: string) => void;
+  onCtaClick?: () => void;
+}
+
+export interface ToolbarActionItem {
+  id: string;
+  label: string;
+  /** FontAwesome icon class string (e.g. "fa-solid fa-wand-magic-sparkles"). */
+  iconClass?: string;
+  dividerBefore?: boolean;
+  active?: boolean;
+  disabled?: boolean;
+}
+
+export interface ToolbarOptions extends Omit<LiquidGlassOptions, "shape"> {
+  items: ToolbarActionItem[];
+  activeId?: string;
+  compact?: boolean;
+  position?: "top" | "bottom" | "floating";
+  accentColor?: string;
+  onAction?: (id: string, item: ToolbarActionItem) => void;
 }

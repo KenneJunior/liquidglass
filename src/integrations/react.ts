@@ -12,17 +12,26 @@ import type {
   ButtonOptions,
   CardOptions,
   CircleOptions,
+  DockOptions,
   DropdownMenuOptions,
   ExpandableCardOptions,
+  InputOptions,
   KnobOptions,
   LiquidGlassOptions,
+  MenuOptions,
   MetaballClusterOptions,
+  ModalOptions,
+  NavbarOptions,
   PillOptions,
   PopoverMenuOptions,
+  SegmentedOptions,
   SelectMenuOptions,
   SlideConfirmOptions,
   SliderOptions,
   SplitActionOptions,
+  SwitchOptions,
+  ToastOptions,
+  ToolbarOptions,
 } from "../types/Types.ts";
 import { LiquidGlass } from "../api/api.ts";
 import {
@@ -175,6 +184,83 @@ export function liquidGlassExpandableCardRef<T extends HTMLElement = HTMLDivElem
   };
 }
 
+/** React 19 ref callback mounting a LiquidGlassSwitch into the host node */
+export function liquidGlassSwitchRef<T extends HTMLElement = HTMLDivElement>(
+  options: SwitchOptions
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createSwitch(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassSegmented into the host node */
+export function liquidGlassSegmentedRef<T extends HTMLElement = HTMLDivElement>(
+  options: SegmentedOptions
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createSegmented(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassDock into the host node */
+export function liquidGlassDockRef<T extends HTMLElement = HTMLDivElement>(
+  options: DockOptions
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createDock(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassMenu into the host node */
+export function liquidGlassMenuRef<T extends HTMLElement = HTMLDivElement>(
+  options: MenuOptions
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createMenu(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassInput into the host node */
+export function liquidGlassInputRef<T extends HTMLElement = HTMLDivElement>(
+  options: InputOptions = {}
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createInput(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassToast stack into the host node */
+export function liquidGlassToastRef<T extends HTMLElement = HTMLDivElement>(
+  options: ToastOptions = {}
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createToast(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a LiquidGlassModal dialog into the host node */
+export function liquidGlassModalRef<T extends HTMLElement = HTMLDivElement>(
+  options: ModalOptions = {}
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createModal(el, options);
+    return () => inst.destroy();
+  };
+}
+
 /** React 19 ref callback mounting a LiquidGlassMetaballCluster into the host node */
 export function liquidGlassMetaballsRef<T extends HTMLElement = HTMLDivElement>(
   options: MetaballClusterOptions = {}
@@ -182,6 +268,28 @@ export function liquidGlassMetaballsRef<T extends HTMLElement = HTMLDivElement>(
   return (el: T | null) => {
     if (!el) return () => {};
     const inst = LiquidGlass.createMetaballCluster(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a sticky scroll-reactive LiquidGlassNavbar */
+export function liquidGlassNavbarRef<T extends HTMLElement = HTMLDivElement>(
+  options: NavbarOptions = {}
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createNavbar(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a floating LiquidGlassToolbar */
+export function liquidGlassToolbarRef<T extends HTMLElement = HTMLDivElement>(
+  options: ToolbarOptions
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createToolbar(el, options);
     return () => inst.destroy();
   };
 }

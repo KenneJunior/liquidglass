@@ -21,14 +21,26 @@ import {
   computeCardHoverGlow,
   computeChromaticScales,
   computeFluidElasticDeform,
+  computeSafeChromaticSpread,
   computeTiltSpringProfile,
   type FluidElasticDeform,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
 import {
+  getRuntimeResolvedTier,
   isEcoTierActive,
   isReducedMotionActive,
 } from "../core/PerformanceUtils.ts";
+import {
+  computeFallbackLensStyle,
+  detectBackdropEngine,
+  getForceFallbackPreview,
+} from "../core/RefractionFallback.ts";
+import {
+  computeCausticLayerCss,
+  computeCausticProjection,
+  DEFAULT_LIGHT_SOURCE,
+} from "../core/CausticsUtils.ts";
 import { Spring } from "../core/Spring.ts";
 
 export class LiquidGlassSurface {
@@ -57,9 +69,14 @@ export class LiquidGlassSurface {
     stretchY: Spring;
   };
   protected _inner?: HTMLDivElement;
+  private _causticLayer?: HTMLDivElement;
+  private _fallbackLens?: HTMLDivElement;
+  private _fallbackPrism?: HTMLDivElement;
   private _filter?: FilterCacheResult;
   private _resizeObserver?: ResizeObserver;
   private _mutationObserver?: MutationObserver;
+  private _intersectionObserver?: IntersectionObserver;
+  private _isVisible = true;
   private _internalStyleDepth = 0;
   private _lastFilterW?: number;
   private _lastFilterH?: number;
@@ -73,6 +90,10 @@ export class LiquidGlassSurface {
   private _isDestroyed = false;
   private static readonly _supportsSvgBackdrop: boolean =
     supportsSvgBackdropFilter();
+
+  private static _shouldUseFallback(): boolean {
+    return !LiquidGlassSurface._supportsSvgBackdrop || getForceFallbackPreview();
+  }
 
   private _isPressed = false;
   private _isHovered = false;
@@ -358,6 +379,11 @@ export class LiquidGlassSurface {
         "--lg-hover-glow",
         this.jsOptions.hoverGlow ?? 1
       ),
+      caustics: MathUtils.getCssVar(
+        this.el,
+        "--lg-caustics",
+        this.jsOptions.caustics ?? 0.65
+      ),
       backdrop: {
         blur: MathUtils.getCssVar(
           this.el,
@@ -424,17 +450,20 @@ export class LiquidGlassSurface {
     this._applyTiltPhysicsMode(this._isHovered ? "active" : "rest");
     this._applyLiveFilterParams();
 
-    if (!LiquidGlassSurface._supportsSvgBackdrop || isEcoTierActive()) {
+    if (LiquidGlassSurface._shouldUseFallback()) {
       this._applyBackdropCss();
       return;
     }
 
-    const wantsChromatic = this.opts.aberration > 0.001;
-    const wantsFrosted = (this.opts.backdrop.grain ?? 0) > 0.001;
+    const activeTier = getRuntimeResolvedTier();
+    const wantsChromatic = activeTier === "ultra" && this.opts.aberration > 0.001;
+    const wantsFrosted =
+      activeTier === "ultra" && (this.opts.backdrop.grain ?? 0) > 0.001;
     const topologyChanged =
-      this._filter !== undefined &&
-      (this._filter.isChromatic !== wantsChromatic ||
-        this._filter.isFrosted !== wantsFrosted);
+      this._filter === undefined ||
+      this._filter.tier !== activeTier ||
+      this._filter.isChromatic !== wantsChromatic ||
+      this._filter.isFrosted !== wantsFrosted;
 
     const { W, H, R } = this._getElementBox();
     const sig = this._computeSignature(W, H, R);
@@ -462,6 +491,95 @@ export class LiquidGlassSurface {
     this.refreshLiveVars();
   }
 
+  private _removeFallbackLayers(): void {
+    if (this._fallbackLens) {
+      this._fallbackLens.remove();
+      this._fallbackLens = undefined;
+    }
+    if (this._fallbackPrism) {
+      this._fallbackPrism.remove();
+      this._fallbackPrism = undefined;
+    }
+    this.el.removeAttribute("data-lg-fallback-mode");
+    this.el.removeAttribute("data-lg-fallback-engine");
+  }
+
+  private _ensureFallbackLayers(): void {
+    if (!this._fallbackLens || !this._fallbackLens.isConnected) {
+      const lens = document.createElement("div");
+      lens.className = "lg-fallback-lens";
+      lens.setAttribute("aria-hidden", "true");
+      lens.style.cssText = [
+        "position:absolute",
+        "inset:-2px",
+        "border-radius:inherit",
+        "pointer-events:none",
+        "z-index:0",
+        "box-sizing:border-box",
+        "border-style:solid",
+        "border-color:transparent",
+        "will-change:transform",
+        "-webkit-mask:linear-gradient(#000 0 0) border-box,linear-gradient(#000 0 0) padding-box",
+        "-webkit-mask-composite:xor",
+        "mask:linear-gradient(#000 0 0) border-box,linear-gradient(#000 0 0) padding-box",
+        "mask-composite:exclude",
+      ].join(";");
+      this.el.insertBefore(lens, this.el.firstChild);
+      this._fallbackLens = lens;
+    }
+    if (!this._fallbackPrism || !this._fallbackPrism.isConnected) {
+      const prism = document.createElement("div");
+      prism.className = "lg-fallback-prism";
+      prism.setAttribute("aria-hidden", "true");
+      prism.style.cssText = [
+        "position:absolute",
+        "inset:0",
+        "border-radius:inherit",
+        "pointer-events:none",
+        "z-index:1",
+        "mix-blend-mode:screen",
+      ].join(";");
+      this.el.insertBefore(prism, this._fallbackLens.nextSibling);
+      this._fallbackPrism = prism;
+    }
+  }
+
+  private _updateFallbackLensVisuals(aimX = 0, aimY = -0.35): void {
+    this._ensureFallbackLayers();
+    const lensStyle = computeFallbackLensStyle({
+      blur: Math.max(0, this.opts.backdrop.blur ?? 6),
+      saturation: Math.max(0, this.opts.backdrop.saturation ?? 1.35),
+      brightness: Math.max(0, this.opts.backdrop.brightness ?? 1.0),
+      refractiveIndex: this.opts.refractiveIndex ?? 1.5,
+      refractionScale: this.opts.refractionScale ?? 1.2,
+      bezelWidth: this.opts.bezelWidth ?? 20,
+      specularAlpha: this.opts.specularAlpha ?? 0.65,
+      aberration: this.opts.aberration ?? 0.4,
+      aimX,
+      aimY,
+      engine: detectBackdropEngine(),
+    });
+
+    if (this._fallbackLens) {
+      this._fallbackLens.style.borderWidth = `${lensStyle.ringBorderWidthPx}px`;
+      this._fallbackLens.style.backdropFilter = lensStyle.rimBackdropFilter;
+      this._fallbackLens.style.setProperty(
+        "-webkit-backdrop-filter",
+        lensStyle.rimBackdropFilter
+      );
+      this._fallbackLens.style.transform = `translate3d(${lensStyle.parallaxX}px, ${lensStyle.parallaxY}px, 0) scale(${lensStyle.rimScale})`;
+    }
+    if (this._fallbackPrism) {
+      this._fallbackPrism.style.background = lensStyle.prismGradient;
+      this._fallbackPrism.style.boxShadow = lensStyle.rimBoxShadow;
+    }
+    this.el.style.backdropFilter = lensStyle.baseBackdropFilter;
+    this.el.style.setProperty(
+      "-webkit-backdrop-filter",
+      lensStyle.baseBackdropFilter
+    );
+  }
+
   private _applyBackdropCss(): void {
     this._withInternalStyle(() => {
       const maskUrl = this.el.getAttribute("data-lg-mask");
@@ -471,22 +589,27 @@ export class LiquidGlassSurface {
         webkitMaskPosition?: string;
         webkitMaskRepeat?: string;
       };
-      const useSvg = LiquidGlassSurface._supportsSvgBackdrop && !isEcoTierActive();
-      if (useSvg && this._filter) {
+      const useFallback = LiquidGlassSurface._shouldUseFallback();
+      if (!useFallback && this._filter) {
+        this._removeFallbackLayers();
         const bf = `url(#${this._filter.id})`;
         this.el.style.backdropFilter = bf;
         this.el.style.setProperty("-webkit-backdrop-filter", bf);
-        this.el.removeAttribute("data-lg-tier");
-      } else {
-        this.el.setAttribute("data-lg-tier", isEcoTierActive() ? "eco" : "fallback");
-        const blur = Math.max(0, this.opts.backdrop.blur ?? 6);
-        const sat = Math.max(0, this.opts.backdrop.saturation ?? 1.35);
-        const bri = Math.max(0, this.opts.backdrop.brightness ?? 1.0);
-        const cssFilter = `blur(${blur.toFixed(1)}px) saturate(${(
-          sat * 100
-        ).toFixed(0)}%) brightness(${(bri * 100).toFixed(0)}%)`;
-        this.el.style.backdropFilter = cssFilter;
-        this.el.style.setProperty("-webkit-backdrop-filter", cssFilter);
+        const ecoActive = isEcoTierActive();
+        this.el.setAttribute("data-lg-tier", ecoActive ? "eco" : "ultra");
+        this.el.setAttribute(
+          "data-lg-refraction",
+          ecoActive ? "svg-eco" : "svg-ultra"
+        );
+      } else if (useFallback) {
+        const engine = getForceFallbackPreview()
+          ? "preview"
+          : detectBackdropEngine();
+        this.el.setAttribute("data-lg-tier", "fallback");
+        this.el.setAttribute("data-lg-fallback-mode", "lens-rim");
+        this.el.setAttribute("data-lg-fallback-engine", engine);
+        this.el.setAttribute("data-lg-refraction", "lens-rim");
+        this._updateFallbackLensVisuals(this._lastAimNx, this._lastAimNy);
         if (maskUrl) {
           const nextMask = `url("${maskUrl}")`;
           if (s.maskImage !== nextMask) s.maskImage = nextMask;
@@ -530,7 +653,13 @@ export class LiquidGlassSurface {
       );
       this._inner.style.opacity = innerOpacity.toFixed(3);
     }
-    if (!LiquidGlassSurface._supportsSvgBackdrop || isEcoTierActive()) {
+    this._updateCausticLayer(
+      this._lastAimNx,
+      this._lastAimNy,
+      this.sp ? this.sp.tiltX.getValue() : 0,
+      this.sp ? this.sp.tiltY.getValue() : 0
+    );
+    if (LiquidGlassSurface._shouldUseFallback()) {
       this._applyBackdropCss();
       return;
     }
@@ -550,10 +679,12 @@ export class LiquidGlassSurface {
       fn.setAttribute("slope", String(this.opts.backdrop.brightness))
     );
 
-    this._filter.setFrostedGrain(
-      this.opts.backdrop.grain ?? 0,
-      this.opts.backdrop.blur ?? 0
-    );
+    if (this._filter.isFrosted) {
+      this._filter.setFrostedGrain(
+        this.opts.backdrop.grain ?? 0,
+        this.opts.backdrop.blur ?? 0
+      );
+    }
     if (this._orbitGlow && !this._isHovered) {
       this._applyOrbitVisuals();
     } else {
@@ -700,12 +831,38 @@ export class LiquidGlassSurface {
     this.el.style.willChange = "transform";
   }
 
+  private _setupVisibilityObserver(): void {
+    if (
+      this._intersectionObserver ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+    this._intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (!entry) return;
+        const visible = entry.isIntersecting;
+        this._isVisible = visible;
+        if (!visible && this._af !== null) {
+          cancelAnimationFrame(this._af);
+          this._af = null;
+        } else if (visible && !Object.values(this.sp).every((s) => s.isSettled())) {
+          this._kick();
+        }
+      },
+      { rootMargin: "120px" }
+    );
+    this._intersectionObserver.observe(this.el);
+  }
+
   async _initAsync() {
     const seq = ++this._buildSeq;
     const { W, H, R } = this._getElementBox();
     this._lastSig = this._computeSignature(W, H, R);
+    this._setupVisibilityObserver();
 
-    if (!LiquidGlassSurface._supportsSvgBackdrop) {
+    if (LiquidGlassSurface._shouldUseFallback()) {
       this._lastFilterW = W;
       this._lastFilterH = H;
       this._withInternalStyle(() => {
@@ -769,6 +926,88 @@ export class LiquidGlassSurface {
     });
     this.el.appendChild(d);
     this._inner = d;
+    this._buildCausticLayer();
+  }
+
+  private _buildCausticLayer(): void {
+    const existing = this.el.querySelector<HTMLDivElement>(".lg-caustic-layer");
+    if (existing) {
+      this._causticLayer = existing;
+      return;
+    }
+    const c = document.createElement("div");
+    c.className = "lg-caustic-layer";
+    c.setAttribute("aria-hidden", "true");
+    c.style.cssText = [
+      "position:absolute",
+      "inset:-6%",
+      "border-radius:inherit",
+      "pointer-events:none",
+      "z-index:1",
+      "mix-blend-mode:screen",
+      "opacity:0",
+      "will-change:transform,opacity",
+    ].join(";");
+    if (this._inner && this._inner.parentElement === this.el) {
+      this.el.insertBefore(c, this._inner);
+    } else {
+      this.el.appendChild(c);
+    }
+    this._causticLayer = c;
+  }
+
+  private _updateCausticLayer(
+    aimX = 0,
+    aimY = -0.35,
+    tiltXDeg = 0,
+    tiltYDeg = 0
+  ): void {
+    const intensity = this.opts.caustics ?? 0.65;
+    if (intensity <= 0.01) {
+      if (this._causticLayer) {
+        this._causticLayer.style.opacity = "0";
+      }
+      this.el.removeAttribute("data-lg-caustics");
+      return;
+    }
+    if (!this._causticLayer || !this._causticLayer.isConnected) {
+      this._buildCausticLayer();
+    }
+    const layer = this._causticLayer;
+    if (!layer) return;
+    const rect = this.el.getBoundingClientRect();
+    const w = this.el.offsetWidth || rect.width || 160;
+    const h = this.el.offsetHeight || rect.height || 100;
+    const rawAngle =
+      this._orbitGlow && !this._isHovered
+        ? (Math.atan2(this._orbitGlow.ly, this._orbitGlow.lx) * 180) / Math.PI
+        : Math.hypot(aimX, aimY) > 0.08
+          ? (Math.atan2(aimY, aimX) * 180) / Math.PI
+          : DEFAULT_LIGHT_SOURCE.angleDeg;
+    const projection = computeCausticProjection({
+      elementCenterX: rect.left + rect.width * 0.5,
+      elementCenterY: rect.top + rect.height * 0.5,
+      width: w,
+      height: h,
+      refractiveIndex: this.opts.refractiveIndex ?? 1.52,
+      glassThickness: this.opts.glassThickness ?? 120,
+      aberration: this.opts.aberration ?? 0.05,
+      causticIntensity: intensity,
+      tiltXDeg,
+      tiltYDeg,
+      light: {
+        ...DEFAULT_LIGHT_SOURCE,
+        angleDeg: rawAngle,
+      },
+    });
+    const css = computeCausticLayerCss(projection, {
+      eco: isEcoTierActive() || LiquidGlassSurface._shouldUseFallback(),
+    });
+    layer.style.opacity = css.opacity;
+    layer.style.transform = css.transform;
+    layer.style.background = css.background;
+    layer.style.filter = css.filter;
+    this.el.setAttribute("data-lg-caustics", css.enabled ? "active" : "off");
   }
 
   private _setHovered(hovered: boolean): void {
@@ -960,7 +1199,7 @@ export class LiquidGlassSurface {
         this._applyFilterScales(this.sp.refrScale.getValue());
       }
 
-      if (!LiquidGlassSurface._supportsSvgBackdrop || isEcoTierActive()) {
+      if (LiquidGlassSurface._shouldUseFallback()) {
         if (this._filter) {
           this._filter.svg.remove();
           this._filter = undefined;
@@ -994,17 +1233,17 @@ export class LiquidGlassSurface {
 
       this._withInternalStyle(() => {
         this._ensureElementSetup();
-        const bf = `url(#${nextFilter.id})`;
-        this.el.style.backdropFilter = bf;
-        this.el.style.setProperty("-webkit-backdrop-filter", bf);
       });
+      this._applyBackdropCss();
 
       this._applyLiveFilterParams();
 
       const nextNominalScale =
         nextFilter.maxSafeScale *
         Math.tanh(
-          (nextFilter.maxDisp * this.opts.refractionScale) /
+          (nextFilter.maxDisp *
+            this.opts.refractionScale *
+            nextFilter.refractionMultiplier) /
             nextFilter.maxSafeScale
         );
 
@@ -1276,7 +1515,8 @@ export class LiquidGlassSurface {
   private _kick() {
     if (
       !this._af &&
-      (this._filter || !LiquidGlassSurface._supportsSvgBackdrop) &&
+      this._isVisible &&
+      (this._filter || LiquidGlassSurface._shouldUseFallback()) &&
       !this._isDestroyed
     ) {
       this.lastTime = performance.now();
@@ -1285,7 +1525,7 @@ export class LiquidGlassSurface {
   }
 
   private _loop(ts?: number) {
-    if (this._isDestroyed) {
+    if (this._isDestroyed || !this._isVisible) {
       this._af = null;
       return;
     }
@@ -1370,6 +1610,7 @@ export class LiquidGlassSurface {
         ).toFixed(3);
       }
     }
+    this._updateCausticLayer(dirX / 50, dirY / 50, rx, ry);
     if (this._filter) {
       this._filter.setSpecularLight(dirX, dirY);
       this._filter.setSpecularAlpha(
@@ -1378,6 +1619,10 @@ export class LiquidGlassSurface {
       if (this._filter.mapElG) {
         this._applyFilterScales(rs, dirX / 60, dirY / 60);
       }
+    } else if (LiquidGlassSurface._shouldUseFallback()) {
+      this._withInternalStyle(() => {
+        this._updateFallbackLensVisuals(dirX / 50, dirY / 50);
+      });
     }
     if (!Object.values(this.sp).every((s) => s.isSettled())) {
       this._af = requestAnimationFrame((ts) => this._loop(ts));
@@ -1389,7 +1634,11 @@ export class LiquidGlassSurface {
   private _applyFilterScales(rs: number, aimX = 0, aimY = 0): void {
     if (!this._filter?.mapElG) return;
     const maxSafe = this._filter.maxSafeScale;
-    const rawBase = this._filter.maxDisp * this.opts.refractionScale * rs;
+    const rawBase =
+      this._filter.maxDisp *
+      this.opts.refractionScale *
+      this._filter.refractionMultiplier *
+      rs;
 
     if (!this._filter.isChromatic) {
       const { scaleG } = computeChromaticScales(rawBase, maxSafe, 0);
@@ -1398,7 +1647,7 @@ export class LiquidGlassSurface {
       return;
     }
 
-    const dispSpread = Math.min(0.42, this.opts.aberration * 0.14);
+    const dispSpread = computeSafeChromaticSpread(this.opts.aberration);
     const { scaleR, scaleG, scaleB } = computeChromaticScales(
       rawBase,
       maxSafe,
@@ -1411,7 +1660,7 @@ export class LiquidGlassSurface {
     this._filter.mapElB?.setAttribute("scale", scaleB.toString());
 
     if (this._filter.offsetR || this._filter.offsetB) {
-      const shift = Math.min(2.2, this.opts.aberration * 0.75);
+      const shift = Math.min(1.4, this.opts.aberration * 0.48);
       const dx = aimX * shift;
       const dy = aimY * shift;
       this._filter.offsetR?.setAttribute("dx", (-dx).toFixed(2));
@@ -1439,6 +1688,7 @@ export class LiquidGlassSurface {
     this._unbindInteractionEvents();
     this._resizeObserver?.disconnect();
     this._mutationObserver?.disconnect();
+    this._intersectionObserver?.disconnect();
     const handedOff = this._filter;
     this._filter = undefined;
     return handedOff;
@@ -1468,14 +1718,16 @@ export class LiquidGlassSurface {
   }
 
   /**
-   * Called by LiquidGlass when the resolved Eco/Ultra performance tier changes.
-   * Eco tears down heavy SVG displacement filters and applies GPU-friendly CSS
-   * backdrop-filter blur/saturate/brightness. Ultra rebuilds full SVG optics.
+   * Called by LiquidGlass when the resolved Eco/Ultra tier or fallback preview changes.
+   * Eco ALWAYS preserves genuine SVG displacement image bending using a lightweight
+   * single-pass topology and reduced-resolution baked maps.
    */
   setPerformanceTierChanged(): void {
     if (this._isDestroyed) return;
     this.syncCssVariables();
-    if (isEcoTierActive()) {
+    this._applyTiltPhysicsMode(this._isHovered ? "active" : "rest");
+
+    if (LiquidGlassSurface._shouldUseFallback()) {
       this._buildSeq++;
       if (this._filter) {
         this._filter.svg.remove();
@@ -1484,11 +1736,10 @@ export class LiquidGlassSurface {
         this._lastFilterH = undefined;
       }
       this._applyBackdropCss();
-      this._applyTiltPhysicsMode(this._isHovered ? "active" : "rest");
       return;
     }
-    this.el.removeAttribute("data-lg-tier");
-    this._applyTiltPhysicsMode(this._isHovered ? "active" : "rest");
+
+    this._removeFallbackLayers();
     if (LiquidGlassSurface._supportsSvgBackdrop) {
       this._scheduleRebuild(false);
     }
@@ -1512,12 +1763,19 @@ export class LiquidGlassSurface {
     this._unbindInteractionEvents();
     this._resizeObserver?.disconnect();
     this._mutationObserver?.disconnect();
+    this._intersectionObserver?.disconnect();
     this._filter?.svg.remove();
     this._filter = undefined;
+    this._removeFallbackLayers();
+    this._causticLayer?.remove();
+    this._causticLayer = undefined;
     this._inner?.remove();
     this._inner = undefined;
     this.el.removeAttribute("data-lg-surface");
     this.el.removeAttribute("data-lg-hovered");
+    this.el.removeAttribute("data-lg-refraction");
+    this.el.removeAttribute("data-lg-tier");
+    this.el.removeAttribute("data-lg-caustics");
     this._withInternalStyle(() => {
       const s = this.el.style as CSSStyleDeclaration & {
         webkitMaskImage?: string;
