@@ -16,14 +16,18 @@ import type {
   CircleOptions,
   DockOptions,
   DropdownMenuOptions,
+  ExpandableCardOptions,
   InputOptions,
   KnobOptions,
   LiquidGlassOptions,
   MenuOptions,
   MetaballClusterOptions,
   ModalOptions,
+  PerformanceMode,
+  PerformanceSnapshot,
   PillOptions,
   PopoverMenuOptions,
+  ResolvedPerformanceTier,
   RippleOptions,
   SegmentedOptions,
   SelectMenuOptions,
@@ -53,11 +57,25 @@ import { LiquidGlassSlideConfirm } from "../components/slideConfirm.ts";
 import { LiquidGlassSelectMenu } from "../components/selectMenu.ts";
 import { LiquidGlassDropdownMenu } from "../components/dropdownMenu.ts";
 import { LiquidGlassPopoverMenu } from "../components/popoverMenu.ts";
+import { LiquidGlassExpandableCard } from "../components/expandableCard.ts";
 import { sharedFilterBuilder } from "../components/filters.ts";
 import { ShatterEngine } from "../effects/ShaterEngine.ts";
 import { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
 import { computeHoverProximityWeight } from "../core/OpticsMath.ts";
 import { MathUtils } from "../core/Mathutils.ts";
+import {
+  createAutoTierState,
+  evaluateAutoPerformanceTier,
+  getRuntimePerformanceMode,
+  getRuntimeReducedMotionOverride,
+  getRuntimeResolvedTier,
+  isReducedMotionActive as checkReducedMotionActive,
+  normalizePerformanceMode,
+  setRuntimePerformanceMode,
+  setRuntimeReducedMotionOverride,
+  setRuntimeResolvedTier,
+  type AutoTierEvaluatorState,
+} from "../core/PerformanceUtils.ts";
 import { Spring } from "../core/Spring.ts";
 import {
   createPresetMaskUrl,
@@ -187,6 +205,170 @@ export class LiquidGlass {
   static _ly = -9999;
   static _raf: number | null = null;
 
+  private static _perfAutoState: AutoTierEvaluatorState = createAutoTierState("ultra");
+  private static _perfRaf: number | null = null;
+  private static _perfLastSampleTs = 0;
+  private static _perfFrameCount = 0;
+  private static _perfLastFps: number | null = null;
+  private static _perfListeners = new Set<(snap: PerformanceSnapshot) => void>();
+
+  /** Current user-selected performance mode ('auto' | 'eco' | 'ultra'). */
+  static getPerformanceMode(): PerformanceMode {
+    return getRuntimePerformanceMode();
+  }
+
+  /** Current resolved rendering tier ('eco' | 'ultra'). */
+  static getResolvedPerformanceTier(): ResolvedPerformanceTier {
+    return getRuntimeResolvedTier();
+  }
+
+  /** Snapshot of mode, resolved tier, rolling FPS, and reduced-motion status. */
+  static getPerformanceSnapshot(): PerformanceSnapshot {
+    return {
+      mode: getRuntimePerformanceMode(),
+      resolvedTier: getRuntimeResolvedTier(),
+      fps: this._perfLastFps,
+      reducedMotionOverride: getRuntimeReducedMotionOverride(),
+      reducedMotionActive: checkReducedMotionActive(),
+    };
+  }
+
+  /** Subscribe to performance tier / FPS / reduced-motion updates. */
+  static subscribePerformance(
+    listener: (snapshot: PerformanceSnapshot) => void
+  ): () => void {
+    this._perfListeners.add(listener);
+    listener(this.getPerformanceSnapshot());
+    return () => {
+      this._perfListeners.delete(listener);
+    };
+  }
+
+  private static _emitPerformanceChange(): void {
+    const snap = this.getPerformanceSnapshot();
+    this._perfListeners.forEach((cb) => cb(snap));
+  }
+
+  private static _applyTierToAllSurfaces(): void {
+    const tier = getRuntimeResolvedTier();
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-lg-tier", tier);
+    }
+    this.instances.forEach((surface) => {
+      surface.setPerformanceTierChanged();
+    });
+  }
+
+  private static _stopAutoPerfLoop(): void {
+    if (this._perfRaf !== null) {
+      cancelAnimationFrame(this._perfRaf);
+      this._perfRaf = null;
+    }
+    this._perfLastSampleTs = 0;
+    this._perfFrameCount = 0;
+  }
+
+  private static _startAutoPerfLoop(): void {
+    if (typeof window === "undefined" || this._perfRaf !== null) return;
+    this._perfAutoState = createAutoTierState(getRuntimeResolvedTier());
+    this._perfLastSampleTs = performance.now();
+    this._perfFrameCount = 0;
+
+    const tick = (now: number) => {
+      if (getRuntimePerformanceMode() !== "auto") {
+        this._perfRaf = null;
+        return;
+      }
+      this._perfFrameCount += 1;
+      const dt = now - this._perfLastSampleTs;
+      if (dt >= 500) {
+        const fps = Math.round((this._perfFrameCount * 1000) / Math.max(dt, 1));
+        this._perfLastFps = fps;
+        this._perfLastSampleTs = now;
+        this._perfFrameCount = 0;
+
+        const res = evaluateAutoPerformanceTier(this._perfAutoState, fps, now);
+        this._perfAutoState = res.state;
+        if (res.tierChanged) {
+          setRuntimeResolvedTier(res.resolvedTier);
+          this._applyTierToAllSurfaces();
+        }
+        this._emitPerformanceChange();
+      }
+      this._perfRaf = requestAnimationFrame(tick);
+    };
+
+    this._perfRaf = requestAnimationFrame(tick);
+  }
+
+  /**
+   * Switch rendering quality mode between 'auto' (hysteresis FPS detection),
+   * 'eco' (GPU-friendly CSS backdrop-filter), and 'ultra' (full SVG refraction).
+   */
+  static setPerformanceMode(mode: PerformanceMode): PerformanceSnapshot {
+    const normalized = normalizePerformanceMode(mode);
+    setRuntimePerformanceMode(normalized);
+
+    const prevTier = getRuntimeResolvedTier();
+    let nextTier: ResolvedPerformanceTier = prevTier;
+
+    if (normalized === "eco") {
+      this._stopAutoPerfLoop();
+      nextTier = "eco";
+    } else if (normalized === "ultra") {
+      this._stopAutoPerfLoop();
+      nextTier = "ultra";
+    } else {
+      // Auto starts optimistic in ultra unless currently stepping from a low sample
+      nextTier = "ultra";
+      this._perfAutoState = createAutoTierState(nextTier);
+      this._startAutoPerfLoop();
+    }
+
+    setRuntimeResolvedTier(nextTier);
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-lg-tier", nextTier);
+    }
+    if (nextTier !== prevTier) {
+      this._applyTierToAllSurfaces();
+    }
+    this._emitPerformanceChange();
+    return this.getPerformanceSnapshot();
+  }
+
+  /** Returns the runtime reduced-motion simulator override (null = follow OS). */
+  static getReducedMotionOverride(): boolean | null {
+    return getRuntimeReducedMotionOverride();
+  }
+
+  /** Returns true if reduced motion is active via override or OS preference. */
+  static isReducedMotionActive(): boolean {
+    return checkReducedMotionActive();
+  }
+
+  /**
+   * Force reduced motion on/off for accessibility testing, or pass `null` to
+   * return to the operating system's `prefers-reduced-motion` setting.
+   */
+  static setReducedMotionOverride(override: boolean | null): boolean {
+    setRuntimeReducedMotionOverride(override);
+    const active = checkReducedMotionActive();
+    if (typeof document !== "undefined") {
+      if (override === true) {
+        document.documentElement.setAttribute("data-lg-reduced-motion", "true");
+      } else if (override === false) {
+        document.documentElement.setAttribute("data-lg-reduced-motion", "false");
+      } else {
+        document.documentElement.removeAttribute("data-lg-reduced-motion");
+      }
+    }
+    this.instances.forEach((surface) => {
+      surface.refreshLiveVars();
+    });
+    this._emitPerformanceChange();
+    return active;
+  }
+
   /**
    * Inject base CSS (animations, etc.) if not already present
    * Called automatically by init()
@@ -293,15 +475,152 @@ export class LiquidGlass {
           inset 0 -1px 3px rgba(255, 255, 255, 0.4);
         filter: brightness(1.42);
       }
+      :where([data-lg-surface][data-lg-tier="eco"]) {
+        transition:
+          border-color 0.28s ease,
+          background-color 0.28s ease,
+          box-shadow 0.28s ease;
+      }
+      :where([data-lg-surface][data-lg-tier="eco"]:not([data-lg-hover-glow="off"]):is(:hover, [data-lg-hovered="true"])) {
+        filter: brightness(1.06);
+      }
+      :where([data-lg-surface][data-lg-tier="eco"]) > .liquid-glass-inner {
+        box-shadow:
+          inset 0 1px 1px rgba(255, 255, 255, 0.36),
+          inset 0 -1px 1px rgba(0, 0, 0, 0.12);
+      }
       :where([data-lg-surface]):focus-visible {
         outline: 2px solid rgba(255, 255, 255, 0.78);
         outline-offset: 4px;
       }
+      html[data-lg-reduced-motion="true"] :where([data-lg-surface]),
+      html[data-lg-reduced-motion="true"] :where([data-lg-surface]) > .liquid-glass-inner,
+      html[data-lg-reduced-motion="true"] .lg-expandable-card * {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
       @media (prefers-reduced-motion: reduce) {
         :where([data-lg-surface]),
-        :where([data-lg-surface]) > .liquid-glass-inner {
+        :where([data-lg-surface]) > .liquid-glass-inner,
+        .lg-expandable-card * {
           transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
         }
+      }
+      .lg-expandable-card {
+        position: relative;
+        overflow: hidden;
+        background: rgba(12, 16, 28, calc(0.46 + var(--lg-exp-tint, 0.08) * 0.65));
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+        color: #f8fafc;
+        box-sizing: border-box;
+      }
+      .lg-exp-trigger {
+        position: relative;
+        z-index: 2;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 18px 20px;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        border-radius: inherit;
+      }
+      .lg-exp-trigger:focus-visible {
+        outline: 2px solid var(--lg-exp-accent, #818cf8);
+        outline-offset: -3px;
+      }
+      .lg-exp-head-main {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+      }
+      .lg-exp-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .lg-exp-title {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        line-height: 1.25;
+      }
+      .lg-exp-badge {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 28%, transparent);
+        border: 1px solid color-mix(in srgb, var(--lg-exp-accent, #818cf8) 52%, transparent);
+        color: #e0e7ff;
+      }
+      .lg-exp-subtitle {
+        font-size: 12.5px;
+        opacity: 0.78;
+        line-height: 1.35;
+      }
+      .lg-exp-head-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+      }
+      .lg-exp-summary {
+        font-size: 13px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .lg-exp-chevron-wrap {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        transition: background-color 0.2s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .lg-expandable-card.is-expanded .lg-exp-chevron-wrap {
+        background: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 24%, transparent);
+        border-color: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 46%, transparent);
+      }
+      .lg-exp-chevron {
+        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .lg-expandable-card.is-expanded .lg-exp-chevron {
+        transform: rotate(180deg);
+      }
+      .lg-exp-pane {
+        position: relative;
+        z-index: 2;
+        overflow: hidden;
+        height: 0;
+        opacity: 0;
+        visibility: hidden;
+      }
+      .lg-exp-pane-inner {
+        padding: 0 20px 20px;
+      }
+      .lg-exp-body {
+        padding-top: 16px;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        font-size: 13px;
+        line-height: 1.5;
       }
     `;
     document.head.appendChild(style);
@@ -848,6 +1167,19 @@ export class LiquidGlass {
     return new LiquidGlassPopoverMenu(el, options);
   }
 
+  /** Create an accessible collapsible LiquidGlassExpandableCard inside `container`. */
+  static createExpandableCard(
+      container: string | HTMLElement,
+      options: ExpandableCardOptions = {}
+  ): LiquidGlassExpandableCard {
+    this.injectBaseStyles();
+    const el =
+        typeof container === "string"
+            ? document.querySelector<HTMLElement>(container)!
+            : container;
+    return new LiquidGlassExpandableCard(el, options);
+  }
+
   /**
    * Generate a `data:image/svg+xml` URL for a built-in icon or badge alpha mask
    * suitable for the `data-lg-mask` attribute.
@@ -1201,9 +1533,7 @@ export class LiquidGlass {
     const radius = Math.max(0, options.radius ?? 60);
     const intensity = MathUtils.clamp(options.intensity ?? 0.95, 0.1, 1.35);
     const color = options.color ?? "rgba(255,255,255,1)";
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = checkReducedMotionActive();
 
     let isPaused = Boolean(options.paused);
     let isDestroyed = false;

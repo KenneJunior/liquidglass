@@ -25,6 +25,10 @@ import {
   type FluidElasticDeform,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
+import {
+  isEcoTierActive,
+  isReducedMotionActive,
+} from "../core/PerformanceUtils.ts";
 import { Spring } from "../core/Spring.ts";
 
 export class LiquidGlassSurface {
@@ -65,6 +69,7 @@ export class LiquidGlassSurface {
   private _pendingRebuild = false;
   private _rebuildQueued = false;
   private _rebuildRaf: number | null = null;
+  private _resizeRebuildTimer: number | null = null;
   private _isDestroyed = false;
   private static readonly _supportsSvgBackdrop: boolean =
     supportsSvgBackdropFilter();
@@ -332,8 +337,7 @@ export class LiquidGlassSurface {
         this.jsOptions.tiltDamping ?? this.getDefaultTiltDamping()
       ),
       reducedMotion:
-        this.jsOptions.reducedMotion ??
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        this.jsOptions.reducedMotion ?? isReducedMotionActive(),
       aberration: MathUtils.getCssVar(
         this.el,
         "--lg-aberration",
@@ -420,7 +424,10 @@ export class LiquidGlassSurface {
     this._applyTiltPhysicsMode(this._isHovered ? "active" : "rest");
     this._applyLiveFilterParams();
 
-    if (!LiquidGlassSurface._supportsSvgBackdrop) return;
+    if (!LiquidGlassSurface._supportsSvgBackdrop || isEcoTierActive()) {
+      this._applyBackdropCss();
+      return;
+    }
 
     const wantsChromatic = this.opts.aberration > 0.001;
     const wantsFrosted = (this.opts.backdrop.grain ?? 0) > 0.001;
@@ -464,11 +471,14 @@ export class LiquidGlassSurface {
         webkitMaskPosition?: string;
         webkitMaskRepeat?: string;
       };
-      if (LiquidGlassSurface._supportsSvgBackdrop && this._filter) {
+      const useSvg = LiquidGlassSurface._supportsSvgBackdrop && !isEcoTierActive();
+      if (useSvg && this._filter) {
         const bf = `url(#${this._filter.id})`;
         this.el.style.backdropFilter = bf;
         this.el.style.setProperty("-webkit-backdrop-filter", bf);
+        this.el.removeAttribute("data-lg-tier");
       } else {
+        this.el.setAttribute("data-lg-tier", isEcoTierActive() ? "eco" : "fallback");
         const blur = Math.max(0, this.opts.backdrop.blur ?? 6);
         const sat = Math.max(0, this.opts.backdrop.saturation ?? 1.35);
         const bri = Math.max(0, this.opts.backdrop.brightness ?? 1.0);
@@ -520,7 +530,7 @@ export class LiquidGlassSurface {
       );
       this._inner.style.opacity = innerOpacity.toFixed(3);
     }
-    if (!LiquidGlassSurface._supportsSvgBackdrop) {
+    if (!LiquidGlassSurface._supportsSvgBackdrop || isEcoTierActive()) {
       this._applyBackdropCss();
       return;
     }
@@ -877,6 +887,18 @@ export class LiquidGlassSurface {
     const sig = this._computeSignature(W, H, R);
     if (sig === this._lastSig) return;
     this._lastSig = sig;
+    if (fromResizeObserver && this._filter && (this._lastFilterW ?? 0) > 0 && (this._lastFilterH ?? 0) > 0) {
+      if (this._resizeRebuildTimer !== null) {
+        clearTimeout(this._resizeRebuildTimer);
+      }
+      this._resizeRebuildTimer = window.setTimeout(() => {
+        this._resizeRebuildTimer = null;
+        if (!this._isDestroyed) {
+          this._scheduleRebuild(false);
+        }
+      }, 80);
+      return;
+    }
     this._scheduleRebuild(fromResizeObserver);
   }
 
@@ -938,7 +960,13 @@ export class LiquidGlassSurface {
         this._applyFilterScales(this.sp.refrScale.getValue());
       }
 
-      if (!LiquidGlassSurface._supportsSvgBackdrop) {
+      if (!LiquidGlassSurface._supportsSvgBackdrop || isEcoTierActive()) {
+        if (this._filter) {
+          this._filter.svg.remove();
+          this._filter = undefined;
+          this._lastFilterW = undefined;
+          this._lastFilterH = undefined;
+        }
         this._applyBackdropCss();
         return;
       }
@@ -1404,6 +1432,10 @@ export class LiquidGlassSurface {
       cancelAnimationFrame(this._rebuildRaf);
       this._rebuildRaf = null;
     }
+    if (this._resizeRebuildTimer !== null) {
+      clearTimeout(this._resizeRebuildTimer);
+      this._resizeRebuildTimer = null;
+    }
     this._unbindInteractionEvents();
     this._resizeObserver?.disconnect();
     this._mutationObserver?.disconnect();
@@ -1435,6 +1467,33 @@ export class LiquidGlassSurface {
     }
   }
 
+  /**
+   * Called by LiquidGlass when the resolved Eco/Ultra performance tier changes.
+   * Eco tears down heavy SVG displacement filters and applies GPU-friendly CSS
+   * backdrop-filter blur/saturate/brightness. Ultra rebuilds full SVG optics.
+   */
+  setPerformanceTierChanged(): void {
+    if (this._isDestroyed) return;
+    this.syncCssVariables();
+    if (isEcoTierActive()) {
+      this._buildSeq++;
+      if (this._filter) {
+        this._filter.svg.remove();
+        this._filter = undefined;
+        this._lastFilterW = undefined;
+        this._lastFilterH = undefined;
+      }
+      this._applyBackdropCss();
+      this._applyTiltPhysicsMode(this._isHovered ? "active" : "rest");
+      return;
+    }
+    this.el.removeAttribute("data-lg-tier");
+    this._applyTiltPhysicsMode(this._isHovered ? "active" : "rest");
+    if (LiquidGlassSurface._supportsSvgBackdrop) {
+      this._scheduleRebuild(false);
+    }
+  }
+
   destroy() {
     this._isDestroyed = true;
     this._buildSeq++;
@@ -1445,6 +1504,10 @@ export class LiquidGlassSurface {
     if (this._rebuildRaf) {
       cancelAnimationFrame(this._rebuildRaf);
       this._rebuildRaf = null;
+    }
+    if (this._resizeRebuildTimer !== null) {
+      clearTimeout(this._resizeRebuildTimer);
+      this._resizeRebuildTimer = null;
     }
     this._unbindInteractionEvents();
     this._resizeObserver?.disconnect();

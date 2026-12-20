@@ -54,6 +54,7 @@ export { LiquidGlassSlideConfirm } from "./components/slideConfirm.ts";
 export { LiquidGlassSelectMenu } from "./components/selectMenu.ts";
 export { LiquidGlassDropdownMenu } from "./components/dropdownMenu.ts";
 export { LiquidGlassPopoverMenu } from "./components/popoverMenu.ts";
+export { LiquidGlassExpandableCard } from "./components/expandableCard.ts";
 export { LiquidGlassMetaballCluster } from "./effects/MetaballCluster.ts";
 
 export {
@@ -63,6 +64,28 @@ export {
 } from "./components/filters.ts";
 export { MathUtils } from "./core/Mathutils.ts";
 export { Spring } from "./core/Spring.ts";
+export {
+  DEFAULT_PERF_CONFIG,
+  normalizePerformanceMode,
+  createAutoTierState,
+  evaluateAutoPerformanceTier,
+  parseRgbaColor,
+  compositeOverBackdrop,
+  evaluateWcagContrast,
+  getRuntimePerformanceMode,
+  getRuntimeResolvedTier,
+  isEcoTierActive,
+  getRuntimeReducedMotionOverride,
+  isReducedMotionActive,
+} from "./core/PerformanceUtils.ts";
+export type {
+  PerformanceMode,
+  ResolvedPerformanceTier,
+  PerformanceEvaluatorConfig,
+  AutoTierEvaluatorState,
+  PerformanceSnapshot,
+  WcagEvaluation,
+} from "./core/PerformanceUtils.ts";
 export {
   evaluateMetaballField,
   bakeMetaballOpticalBuffers,
@@ -106,6 +129,11 @@ export {
   computeFloatingMenuPlacement,
   resolveModalDimensions,
   normalizeStageBackdropMode,
+  parseRgbColor,
+  relativeLuminance,
+  contrastRatio,
+  isLightCssColor,
+  resolveContrastForeground,
 } from "./core/ComponentUtils.ts";
 export type {
   ToastTransitionPhase,
@@ -206,6 +234,12 @@ export {
   liquidGlassSliderRef,
   liquidGlassButtonRef,
   liquidGlassKnobRef,
+  liquidGlassSplitActionRef,
+  liquidGlassSlideConfirmRef,
+  liquidGlassSelectMenuRef,
+  liquidGlassDropdownMenuRef,
+  liquidGlassPopoverMenuRef,
+  liquidGlassExpandableCardRef,
   liquidGlassMetaballsRef,
   createLiquidGlassHooks,
 } from "./integrations/react.ts";
@@ -247,6 +281,7 @@ export type {
   DropdownMenuOptions,
   PopoverMenuItem,
   PopoverMenuOptions,
+  ExpandableCardOptions,
   MetaballDropletInput,
   MetaballClusterOptions,
   StageBackdropMode,

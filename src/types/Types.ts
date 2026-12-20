@@ -303,6 +303,12 @@ export interface SliderOptions {
   thumbHeight?: number;
   /** Thumb corner radius in px. Default: 30 */
   thumbRadius?: number;
+  /**
+   * Optional solid primary color for the thumb button at rest (e.g. '#ffffff').
+   * When provided, the thumb renders solid at rest and smoothly activates
+   * Snell-refractive Liquid Glass on hover, click, drag, or keyboard input.
+   */
+  thumbColor?: string;
 
   // ── Press behaviour ──────────────────────────────────────────────────────
   /** Scale the thumb springs to on press (squish). Default: 1 */
@@ -397,6 +403,13 @@ export interface SwitchOptions {
    * Default: [139, 92, 246, 0.5]
    */
   colorOn: [number, number, number, number];
+  /**
+   * Solid primary background color of the thumb button at rest
+   * (e.g. '#ffffff', '#818cf8'). Liquid Glass refraction activates
+   * when the user hovers or clicks/drags the switch.
+   * Default: '#ffffff'
+   */
+  thumbColor?: string;
   checked: boolean;
   /**
    * HTML string for the OFF-state icon rendered on the thumb.
@@ -570,6 +583,12 @@ export interface SegmentedOptions {
   thumbStretch?: number;
   /** Active segment accent glow/tint hex or CSS colour. Default: '#818cf8' */
   accentColor?: string;
+  /**
+   * Optional solid primary color for the active segment pill at rest
+   * (e.g. '#ffffff'). When set, the pill renders solid at rest and activates
+   * Liquid Glass refraction on hover, glide, or drag.
+   */
+  thumbColor?: string;
   /** Track shell background colour. Default: 'rgba(12, 14, 24, 0.48)' */
   trackBackground?: string;
   /** Refractive index of the gliding glass thumb. Default: 1.55 */
@@ -784,6 +803,12 @@ export interface KnobOptions {
   label?: string;
   /** Accent tint for active ticks, arc, and indicator pip. Default: '#818cf8' */
   accentColor?: string;
+  /**
+   * Optional solid primary color for the rotary dome at rest (e.g. '#ffffff').
+   * When provided, the dome renders solid at rest and smoothly activates
+   * Liquid Glass refraction on hover, drag, wheel, or keyboard input.
+   */
+  thumbColor?: string;
   /** Refractive index of the circular dome lens. Default: 1.75 */
   refractiveIndex?: number;
   /** Virtual glass dome slab thickness in px. Default: 95 */
@@ -1100,6 +1125,8 @@ export interface SlideConfirmOptions {
   confirmed?: boolean;
   /** Active progress wake color / accent. Default: '#f97316' */
   accentColor?: string;
+  /** Primary solid color of the thumb button at rest (before liquid glass activates on click/drag). Default: '#ffffff' */
+  thumbColor?: string;
   /** Confirmed emerald/success tint color. Default: '#34d399' */
   confirmColor?: string;
   /** Refractive index of the sliding glass puck. Default: 1.72 */
@@ -1244,8 +1271,10 @@ export interface PopoverMenuOptions {
   triggerIcon?: string;
   /** Popover header title. Default: 'Surface Optics' */
   title?: string;
-  /** Optional header subtitle. Default: 'Adjust active layer behavior' */
+  /** Optional header subtitle. Default: 'Live contextual lens controls' */
   subtitle?: string;
+  /** Short descriptive paragraph shown inside the compact popover */
+  description?: string;
   /** Interactive rows or toggles rendered inside the popover */
   items?: PopoverMenuItem[];
   /** Preferred placement side relative to trigger. Default: 'bottom' */
@@ -1274,4 +1303,73 @@ export interface PopoverMenuOptions {
   onSelect?: (item: PopoverMenuItem, index: number) => void;
   /** Fired when popover opens or closes */
   onOpenChange?: (open: boolean) => void;
+}
+
+export type {
+  PerformanceMode,
+  ResolvedPerformanceTier,
+  PerformanceSnapshot,
+  WcagEvaluation,
+} from "../core/PerformanceUtils.ts";
+
+/**
+ * Configuration for LiquidGlassExpandableCard (collapsible accordion glass card).
+ */
+export interface ExpandableCardOptions {
+  /** Header title text. Default: 'Details' */
+  title?: string;
+  /** Optional subtitle below the title */
+  subtitle?: string;
+  /** Optional compact badge displayed next to the title */
+  badge?: string;
+  /** Optional right-aligned summary text or element (e.g. KPI figure) */
+  summary?: string | HTMLElement;
+  /** Collapsible pane content (HTML string or HTMLElement) */
+  content?: string | HTMLElement;
+  /** Initial expanded state. Default: false */
+  expanded?: boolean;
+  /** Accordion animation duration in ms. Default: 320 */
+  duration?: number;
+  /** Scroll card smoothly into view when expanding near bottom. Default: false */
+  autoScroll?: boolean;
+  /** Collapse when pressing Escape inside the card. Default: true */
+  closeOnEscape?: boolean;
+  /** Corner border radius in px. Default: 22 */
+  borderRadius?: number;
+  /** Card max width CSS value or px number. Default: undefined (fills container) */
+  width?: number | string;
+  /** Accent tint hex/CSS color for badge & chevron focus ring. Default: '#818cf8' */
+  accentColor?: string;
+  /** Translucent glass background tint opacity (0–0.45). Default: 0.08 */
+  tintOpacity?: number;
+  /** Maximum pointer 3D tilt angle in deg. Default: 0 (flat analytics card) */
+  maxTilt?: number;
+  /** Magnetic hover translation in px. Default: 0 */
+  magneticPull?: number;
+  /** Glass optical thickness. Default: 96 */
+  glassThickness?: number;
+  /** Glass bevel width in px. Default: 22 */
+  bezelWidth?: number;
+  /** Refractive index. Default: 1.56 */
+  refractiveIndex?: number;
+  /** Refraction distortion multiplier. Default: 1.15 */
+  refractionScale?: number;
+  /** Specular rim highlight opacity (0–1). Default: 0.62 */
+  specularAlpha?: number;
+  /** Chromatic aberration split intensity. Default: 0.08 */
+  aberration?: number;
+  /** Backdrop blur radius in px. Default: 12 */
+  blur?: number;
+  /** Backdrop saturation multiplier. Default: 1.35 */
+  saturation?: number;
+  /** Backdrop brightness multiplier. Default: 1.0 */
+  brightness?: number;
+  /** Frosted grain amount (0–1). Default: 0 */
+  grain?: number;
+  /** Accessible aria-label override for the trigger button */
+  ariaLabel?: string;
+  /** Fired immediately when expansion state toggles */
+  onToggle?: (expanded: boolean) => void;
+  /** Fired after accordion animation finishes */
+  onComplete?: (expanded: boolean) => void;
 }
