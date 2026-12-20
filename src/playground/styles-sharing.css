@@ -1,0 +1,184 @@
+/* ── Preset Sharing UX, Fallback Preview & Tailwind Export Styles ── */
+
+.preset-share-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.preset-share-bar .preset-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 11px;
+    padding: 7px 9px;
+}
+
+.preset-btn.share-primary {
+    background: linear-gradient(135deg, rgba(129, 140, 248, 0.24), rgba(56, 189, 248, 0.16));
+    border-color: rgba(129, 140, 248, 0.48);
+    color: #eef2ff;
+}
+
+.preset-btn.share-primary:hover {
+    background: linear-gradient(135deg, rgba(129, 140, 248, 0.34), rgba(56, 189, 248, 0.24));
+    border-color: rgba(165, 180, 252, 0.72);
+}
+
+.preset-link-drawer {
+    margin-top: 8px;
+    padding: 9px;
+    border-radius: 10px;
+    background: rgba(10, 14, 24, 0.62);
+    border: 1px solid rgba(129, 140, 248, 0.28);
+    display: grid;
+    gap: 7px;
+}
+
+.preset-link-drawer[hidden] {
+    display: none;
+}
+
+.preset-link-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: rgba(226, 232, 240, 0.88);
+    letter-spacing: 0.02em;
+}
+
+.preset-link-input-row {
+    display: flex;
+    gap: 6px;
+}
+
+.preset-link-input-row input {
+    flex: 1;
+    min-width: 0;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    color: #f8fafc;
+    font-size: 11px;
+    padding: 6px 8px;
+    outline: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.preset-link-input-row input:focus {
+    border-color: rgba(129, 140, 248, 0.72);
+    box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.18);
+}
+
+.preset-link-note {
+    font-size: 10px;
+    color: rgba(148, 163, 184, 0.88);
+    line-height: 1.35;
+}
+
+.preset-shared-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(56, 189, 248, 0.12));
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    font-size: 11px;
+    color: #ecfdf5;
+}
+
+.preset-shared-banner[hidden] {
+    display: none;
+}
+
+.preset-shared-banner-meta {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.preset-shared-banner-actions {
+    display: inline-flex;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.preset-shared-banner button {
+    font-size: 10px;
+    font-weight: 600;
+    border-radius: 6px;
+    padding: 3px 7px;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
+}
+
+.preset-shared-banner button.save-btn {
+    background: rgba(52, 211, 153, 0.26);
+    border-color: rgba(52, 211, 153, 0.56);
+    color: #d1fae5;
+}
+
+/* Per-chip action buttons (Share / Duplicate / Delete) */
+.saved-preset-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.saved-preset-action-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: rgba(203, 213, 225, 0.72);
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.saved-preset-action-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+/* Engine info row inside Accessibility & Motion popover */
+.a11y-engine-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(129, 140, 248, 0.18);
+    border: 1px solid rgba(129, 140, 248, 0.35);
+    color: #e0e7ff;
+    letter-spacing: 0.02em;
+}
+
+.a11y-engine-chip.is-fallback {
+    background: rgba(251, 191, 36, 0.18);
+    border-color: rgba(251, 191, 36, 0.42);
+    color: #fef3c7;
+}
+
+/* Allow 5 tabs inside Export Code modal smoothly */
+.code-format-tabs {
+    flex-wrap: wrap;
+}

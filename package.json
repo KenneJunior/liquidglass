@@ -10,7 +10,29 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
-    }
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "require": "./dist/core/index.cjs"
+    },
+    "./react": {
+      "types": "./dist/integrations/react.d.ts",
+      "import": "./dist/integrations/react.js",
+      "require": "./dist/integrations/react.cjs"
+    },
+    "./elements": {
+      "types": "./dist/integrations/elements.d.ts",
+      "import": "./dist/integrations/elements.js",
+      "require": "./dist/integrations/elements.cjs"
+    },
+    "./tailwind": {
+      "types": "./dist/integrations/tailwind.d.ts",
+      "import": "./dist/integrations/tailwind.js",
+      "require": "./dist/integrations/tailwind.cjs"
+    },
+    "./styles.css": "./dist/liquid-glass.css",
+    "./tailwind-v4.css": "./dist/tailwind-v4.css"
   },
   "files": [
     "dist"
@@ -29,7 +51,7 @@
     "dev": "vite --host 0.0.0.0 --port 3000",
     "lint": "tsc --noEmit",
     "build": "tsc && vite build",
-    "build:lib": "tsup src/index.ts --format cjs,esm --dts --out-dir dist --clean",
+    "build:lib": "tsup src/index.ts src/core/index.ts src/integrations/tailwind.ts src/integrations/react.ts src/integrations/elements.ts --format cjs,esm --dts --splitting --out-dir dist --clean && node -e \"const fs=require('fs');fs.copyFileSync('src/styles/liquid-glass.css','dist/liquid-glass.css');fs.copyFileSync('src/styles/tailwind-v4.css','dist/tailwind-v4.css')\"",
     "preview": "vite preview",
     "prepare": "npm run build:lib",
     "test": "node --experimental-strip-types --test tests/*.test.ts"

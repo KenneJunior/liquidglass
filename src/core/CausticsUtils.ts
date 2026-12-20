@@ -175,3 +175,64 @@ export function computeCausticProjection(
     dispersionPx,
   };
 }
+
+export interface CausticLayerCss {
+  enabled: boolean;
+  opacity: string;
+  transform: string;
+  background: string;
+  filter: string;
+}
+
+/**
+ * Turn a computed CausticProjectionResult into compositor-friendly CSS properties
+ * for the transmitted caustic light lobe cast inside/beneath a refractive surface.
+ */
+export function computeCausticLayerCss(
+  projection: CausticProjectionResult,
+  options: { eco?: boolean } = {}
+): CausticLayerCss {
+  if (!projection.enabled || projection.opacity <= 0.01) {
+    return {
+      enabled: false,
+      opacity: "0",
+      transform: "translate3d(0px, 0px, 0) scale(1)",
+      background: "none",
+      filter: "none",
+    };
+  }
+
+  const isEco = Boolean(options.eco);
+  const clampedOpacity = clamp(projection.opacity * (isEco ? 0.55 : 0.72), 0, 0.78);
+  const shiftX = clamp(projection.castX * 0.48, -32, 32);
+  const shiftY = clamp(projection.castY * 0.48, -32, 32);
+  const spread = clamp(projection.focus, 0.2, 1);
+  const innerStop = Math.round(18 + spread * 14);
+  const outerStop = Math.round(52 + (1 - spread) * 20);
+  const disp = isEco ? 0 : clamp(projection.dispersionPx * 0.42, 0, 5.5);
+
+  const highlightX = clamp(50 - projection.lx * 32, 10, 90);
+  const highlightY = clamp(50 - projection.ly * 32, 10, 90);
+
+  const primaryLobe = `radial-gradient(ellipse 68% 42% at ${highlightX.toFixed(1)}% ${highlightY.toFixed(1)}%, rgba(255, 255, 255, ${(0.34 + spread * 0.24).toFixed(3)}) 0%, rgba(186, 230, 253, ${(0.18 + spread * 0.14).toFixed(3)}) ${innerStop}%, transparent ${outerStop}%)`;
+  const rimArc = `conic-gradient(from ${(projection.rimDeg + 180).toFixed(1)}deg at 50% 50%, transparent 0deg, rgba(255, 255, 255, ${(0.12 + spread * 0.18).toFixed(3)}) 34deg, transparent 74deg, transparent 360deg)`;
+
+  const layers = [primaryLobe, rimArc];
+  if (disp > 0.25) {
+    const cyanX = clamp(highlightX - disp * 1.1, 6, 94);
+    const warmX = clamp(highlightX + disp * 1.1, 6, 94);
+    layers.push(
+      `radial-gradient(ellipse 56% 32% at ${cyanX.toFixed(1)}% ${highlightY.toFixed(1)}%, rgba(125, 211, 252, 0.19) 0%, transparent 56%)`,
+      `radial-gradient(ellipse 56% 32% at ${warmX.toFixed(1)}% ${highlightY.toFixed(1)}%, rgba(253, 186, 116, 0.14) 0%, transparent 56%)`
+    );
+  }
+
+  return {
+    enabled: true,
+    opacity: clampedOpacity.toFixed(3),
+    transform: `translate3d(${shiftX.toFixed(1)}px, ${shiftY.toFixed(1)}px, 0) rotate(${(projection.castAngleDeg * 0.12).toFixed(1)}deg) scale(${projection.stretchScale.toFixed(3)}, ${(1 / Math.sqrt(projection.stretchScale)).toFixed(3)})`,
+    background: layers.join(", "),
+    filter: isEco ? "none" : `blur(${(6 - spread * 2.5).toFixed(1)}px)`,
+  };
+}
+

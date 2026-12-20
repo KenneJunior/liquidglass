@@ -55,6 +55,8 @@ export { LiquidGlassSelectMenu } from "./components/selectMenu.ts";
 export { LiquidGlassDropdownMenu } from "./components/dropdownMenu.ts";
 export { LiquidGlassPopoverMenu } from "./components/popoverMenu.ts";
 export { LiquidGlassExpandableCard } from "./components/expandableCard.ts";
+export { LiquidGlassNavbar } from "./components/navbar.ts";
+export { LiquidGlassToolbar } from "./components/toolbar.ts";
 export { LiquidGlassMetaballCluster } from "./effects/MetaballCluster.ts";
 
 export {
@@ -64,6 +66,29 @@ export {
 } from "./components/filters.ts";
 export { MathUtils } from "./core/Mathutils.ts";
 export { Spring } from "./core/Spring.ts";
+export { LruCache } from "./core/LruCache.ts";
+export type { LruCacheStats } from "./core/LruCache.ts";
+export {
+  DEFAULT_LIGHT_SOURCE,
+  computeCausticProjection,
+  computeCausticLayerCss,
+} from "./core/CausticsUtils.ts";
+export type {
+  LightSourceState,
+  CausticProjectionInput,
+  CausticProjectionResult,
+  CausticLayerCss,
+} from "./core/CausticsUtils.ts";
+export {
+  computeNavbarScrollState,
+  resolveToolbarPlacement,
+  stepToolbarFocusIndex,
+} from "./core/ChromeUtils.ts";
+export type {
+  NavbarScrollInput,
+  NavbarScrollState,
+  ToolbarPlacementResult,
+} from "./core/ChromeUtils.ts";
 export {
   DEFAULT_PERF_CONFIG,
   normalizePerformanceMode,
@@ -72,6 +97,8 @@ export {
   parseRgbaColor,
   compositeOverBackdrop,
   evaluateWcagContrast,
+  autoTuneContrastPair,
+  auditGlassContrastPalette,
   getRuntimePerformanceMode,
   getRuntimeResolvedTier,
   isEcoTierActive,
@@ -85,6 +112,9 @@ export type {
   AutoTierEvaluatorState,
   PerformanceSnapshot,
   WcagEvaluation,
+  ContrastAutoTuneResult,
+  ContrastAuditRow,
+  ContrastAuditSummary,
 } from "./core/PerformanceUtils.ts";
 export {
   evaluateMetaballField,
@@ -94,13 +124,33 @@ export {
 } from "./core/MetaballUtils.ts";
 export {
   DEFAULT_PRESET_CATEGORY,
+  PRESET_SHARE_SCHEMA,
+  PRESET_SHARE_PARAM,
   normalizePresetCategory,
   parsePresetTags,
   collectPresetCategoryCounts,
   collectPresetTagCounts,
   filterCustomPresetEntries,
   computeIntensityProfile,
+  encodePresetSharePayload,
+  decodePresetSharePayload,
+  buildPresetShareUrl,
+  extractPresetTokenFromUrl,
 } from "./core/PresetUtils.ts";
+export {
+  computeEcoRefractionProfile,
+  computeScaledBakeDimensions,
+  detectBackdropEngine,
+  computeFallbackLensStyle,
+  getForceFallbackPreview,
+  setForceFallbackPreview,
+} from "./core/RefractionFallback.ts";
+export type {
+  BackdropEngine,
+  EcoRefractionProfile,
+  FallbackLensInput,
+  FallbackLensStyle,
+} from "./core/RefractionFallback.ts";
 export {
   BUTTON_SIZE_METRICS,
   MODAL_SIZE_MAP,
@@ -201,6 +251,7 @@ export type {
   CustomPresetRecord,
   PresetFilterOptions,
   OpticalIntensitySnapshot,
+  SharedPresetPayload,
 } from "./core/PresetUtils.ts";
 
 export type {
@@ -211,6 +262,7 @@ export type {
 export {
   computeTiltSpringProfile,
   computeHoverProximityWeight,
+  computeSafeChromaticSpread,
 } from "./core/OpticsMath.ts";
 export type { TiltSpringProfile } from "./core/OpticsMath.ts";
 
@@ -219,8 +271,25 @@ export {
   LiquidGlassCardElement,
   LiquidGlassPillElement,
   LiquidGlassCircleElement,
+  LiquidGlassSliderElement,
+  LiquidGlassSwitchElement,
+  LiquidGlassSegmentedElement,
+  LiquidGlassDockElement,
+  LiquidGlassMenuElement,
+  LiquidGlassInputElement,
+  LiquidGlassKnobElement,
   LiquidGlassButtonElement,
+  LiquidGlassToastElement,
+  LiquidGlassModalElement,
+  LiquidGlassSplitActionElement,
+  LiquidGlassSlideConfirmElement,
+  LiquidGlassSelectMenuElement,
+  LiquidGlassDropdownMenuElement,
+  LiquidGlassPopoverMenuElement,
+  LiquidGlassExpandableCardElement,
   LiquidGlassMetaballsElement,
+  LiquidGlassNavbarElement,
+  LiquidGlassToolbarElement,
   parseSurfaceAttributes,
   defineLiquidGlassElements,
   enableAutoHydration,
@@ -232,8 +301,15 @@ export {
   liquidGlassPillRef,
   liquidGlassCircleRef,
   liquidGlassSliderRef,
-  liquidGlassButtonRef,
+  liquidGlassSwitchRef,
+  liquidGlassSegmentedRef,
+  liquidGlassDockRef,
+  liquidGlassMenuRef,
+  liquidGlassInputRef,
   liquidGlassKnobRef,
+  liquidGlassButtonRef,
+  liquidGlassToastRef,
+  liquidGlassModalRef,
   liquidGlassSplitActionRef,
   liquidGlassSlideConfirmRef,
   liquidGlassSelectMenuRef,
@@ -241,6 +317,8 @@ export {
   liquidGlassPopoverMenuRef,
   liquidGlassExpandableCardRef,
   liquidGlassMetaballsRef,
+  liquidGlassNavbarRef,
+  liquidGlassToolbarRef,
   createLiquidGlassHooks,
 } from "./integrations/react.ts";
 export type {
@@ -282,6 +360,10 @@ export type {
   PopoverMenuItem,
   PopoverMenuOptions,
   ExpandableCardOptions,
+  NavbarLinkItem,
+  NavbarOptions,
+  ToolbarActionItem,
+  ToolbarOptions,
   MetaballDropletInput,
   MetaballClusterOptions,
   StageBackdropMode,

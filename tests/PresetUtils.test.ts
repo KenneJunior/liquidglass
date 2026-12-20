@@ -1,13 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildPresetShareUrl,
   collectPresetCategoryCounts,
   collectPresetTagCounts,
   computeIntensityProfile,
+  decodePresetSharePayload,
   DEFAULT_PRESET_CATEGORY,
+  encodePresetSharePayload,
+  extractPresetTokenFromUrl,
   filterCustomPresetEntries,
   normalizePresetCategory,
   parsePresetTags,
+  PRESET_SHARE_SCHEMA,
   type CustomPresetRecord,
 } from "../src/core/PresetUtils.ts";
 
@@ -104,4 +109,53 @@ test("computeIntensityProfile scales cleanly from subtle normal glass to extreme
   assert.equal(max.featureFlags.aberration, true);
   assert.equal(max.featureFlags.grain, true);
   assert.equal(max.featureFlags.glowPulse, true);
+});
+
+test("preset share payload round-trips Unicode names, vars, flags, and strips unsafe CSS colors", () => {
+  const original: CustomPresetRecord = {
+    label: "Prism Glass ✨",
+    category: "Crystal",
+    tags: ["prism", "glow"],
+    vars: {
+      "--lg-refractive-index": "1.82",
+      "--lg-blur": "6",
+      "--lg-specular-alpha": "0.91",
+      "--evil-var": "999",
+    },
+    featureFlags: {
+      refraction: true,
+      aberration: true,
+      grain: false,
+    },
+    surfaceBg: "rgba(255, 255, 255, 0.08)",
+    surfaceBorder: "url(javascript:alert(1))",
+  };
+
+  const token = encodePresetSharePayload(original);
+  assert.ok(token.startsWith(`${PRESET_SHARE_SCHEMA}.`));
+
+  const decoded = decodePresetSharePayload(token);
+  assert.ok(decoded);
+  assert.equal(decoded.label, "Prism Glass ✨");
+  assert.equal(decoded.category, "Crystal");
+  assert.deepEqual(decoded.tags, ["prism", "glow"]);
+  assert.equal(decoded.vars["--lg-refractive-index"], "1.82");
+  assert.equal(decoded.vars["--evil-var"], undefined);
+  assert.equal(decoded.featureFlags?.refraction, true);
+  assert.equal(decoded.surfaceBg, "rgba(255, 255, 255, 0.08)");
+  assert.equal(decoded.surfaceBorder, "rgba(255, 255, 255, 0.15)");
+
+  const url = buildPresetShareUrl("https://example.com/playground#old", original);
+  assert.ok(url.startsWith("https://example.com/playground#preset=lg-p1."));
+  const extracted = extractPresetTokenFromUrl("", new URL(url).hash);
+  assert.equal(extracted, token);
+  assert.deepEqual(decodePresetSharePayload(url)?.label, "Prism Glass ✨");
+});
+
+test("decodePresetSharePayload rejects malformed, empty, or non-v1 tokens", () => {
+  assert.equal(decodePresetSharePayload(""), null);
+  assert.equal(decodePresetSharePayload("not-base64!!!"), null);
+  assert.equal(decodePresetSharePayload("lg-p1." + Buffer.from('{"v":2,"label":"x","vars":{"--lg-blur":"2"}}').toString("base64url")), null);
+  assert.equal(decodePresetSharePayload("lg-p1." + Buffer.from('{"v":1,"label":"x","vars":{}}').toString("base64url")), null);
+  assert.equal(extractPresetTokenFromUrl("?preset=lg-p1.abc", ""), "lg-p1.abc");
 });

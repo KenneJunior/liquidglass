@@ -16,12 +16,22 @@ import { sharedOpticalWorker } from "../core/OpticalWorker.ts";
 import {
   computeChromaticScales,
   computeFrostedGrainFilterParams,
+  computeSafeChromaticSpread,
 } from "../core/OpticsMath.ts";
+import { getRuntimeResolvedTier } from "../core/PerformanceUtils.ts";
+import {
+  computeEcoRefractionProfile,
+  computeScaledBakeDimensions,
+  type EcoRefractionProfile,
+} from "../core/RefractionFallback.ts";
+import { LruCache, type LruCacheStats } from "../core/LruCache.ts";
 
 interface BakedOpticalMaps {
   dispURL: string;
   specURL: string;
   maxDisp: number;
+  bakeWidth: number;
+  bakeHeight: number;
 }
 
 type ConcreteGlassShape = Exclude<GlassShape, "auto">;
@@ -84,12 +94,25 @@ function buildSpecularDirMatrix(lx: number, ly: number): string {
  */
 export class GlassFilterBuilder {
   private static _filterId = 0;
-  private mapCache: Map<string, Promise<BakedOpticalMaps>>;
+  static readonly DEFAULT_MAX_CACHE_ENTRIES = 48;
+  private mapCache: LruCache<string, Promise<BakedOpticalMaps>>;
   private resolvedMaps: Map<string, BakedOpticalMaps>;
 
-  constructor() {
-    this.mapCache = new Map();
+  constructor(maxCacheEntries = GlassFilterBuilder.DEFAULT_MAX_CACHE_ENTRIES) {
     this.resolvedMaps = new Map();
+    this.mapCache = new LruCache<string, Promise<BakedOpticalMaps>>(
+      maxCacheEntries,
+      (evictedKey) => {
+        const maps = this.resolvedMaps.get(evictedKey);
+        if (maps) {
+          this.resolvedMaps.delete(evictedKey);
+          if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+            URL.revokeObjectURL(maps.dispURL);
+            URL.revokeObjectURL(maps.specURL);
+          }
+        }
+      }
+    );
   }
 
   /**
@@ -103,17 +126,18 @@ export class GlassFilterBuilder {
    * Generate a cache key for the baked optical maps (geometry + Snell optics)
    */
   private generateMapCacheKey(
-    W: number,
-    H: number,
+    bakeW: number,
+    bakeH: number,
     R: number,
     shape: ConcreteGlassShape,
     curvature: number,
     cornerSmoothing: number,
     opts: ResolvedSurfaceFilterOptions,
-    maskUrl: string | null
+    maskUrl: string | null,
+    tier: "eco" | "ultra"
   ): string {
     const smoothKey = shape === "card" ? cornerSmoothing : 0;
-    return `${W}_${H}_${R}_${shape}_${curvature}_${smoothKey}_${opts.refractiveIndex}_${opts.glassThickness}_${opts.bezelWidth}_${maskUrl || "sdf"}`;
+    return `${tier}_${bakeW}_${bakeH}_${R}_${shape}_${curvature}_${smoothKey}_${opts.refractiveIndex}_${opts.glassThickness}_${opts.bezelWidth}_${maskUrl || "sdf"}`;
   }
 
   /**
@@ -155,37 +179,71 @@ export class GlassFilterBuilder {
     const curvature = opts.domeCurvature ?? getDefaultCurvature(shape);
     const cornerSmoothing = opts.cornerSmoothing ?? 2.6;
 
-    const cacheKey = this.generateMapCacheKey(
+    // Resolve tier profile: Eco ALWAYS preserves SVG displacement image bending
+    // while lowering map resolution and disabling chromatic split / grain noise.
+    const profile: EcoRefractionProfile = computeEcoRefractionProfile(
+      getRuntimeResolvedTier()
+    );
+    const { bakeW, bakeH, scaleX, scaleY } = computeScaledBakeDimensions(
       W,
       H,
-      R,
+      profile
+    );
+    const avgScale = (scaleX + scaleY) * 0.5;
+    const scaledOpts: ResolvedSurfaceFilterOptions =
+      avgScale < 0.999
+        ? {
+            ...opts,
+            glassThickness: Math.max(8, opts.glassThickness * avgScale),
+            bezelWidth: Math.max(4, opts.bezelWidth * avgScale),
+          }
+        : opts;
+    const scaledR = R * avgScale;
+
+    const cacheKey = this.generateMapCacheKey(
+      bakeW,
+      bakeH,
+      Math.round(scaledR * 10) / 10,
       shape,
       curvature,
       cornerSmoothing,
       opts,
-      maskUrl
+      maskUrl,
+      profile.tier
     );
 
     let mapsPromise = this.mapCache.get(cacheKey);
     if (!mapsPromise) {
       mapsPromise = this.bakeOpticalMaps(
         el,
-        W,
-        H,
-        R,
+        bakeW,
+        bakeH,
+        scaledR,
         shape,
         curvature,
         cornerSmoothing,
-        opts,
+        scaledOpts,
         maskUrl
       ).then((maps) => {
-        this.resolvedMaps.set(cacheKey, maps);
-        return maps;
-      });
+          // Only retain resolved URLs if this entry is still live in the LRU cache
+          if (this.mapCache.has(cacheKey)) {
+            this.resolvedMaps.set(cacheKey, maps);
+          } else if (
+            typeof URL !== "undefined" &&
+            typeof URL.revokeObjectURL === "function"
+          ) {
+            URL.revokeObjectURL(maps.dispURL);
+            URL.revokeObjectURL(maps.specURL);
+          }
+          return maps;
+        });
       this.mapCache.set(cacheKey, mapsPromise);
     }
 
-    const { dispURL, specURL, maxDisp } = await mapsPromise;
+    const { dispURL, specURL, maxDisp: bakedMaxDisp, bakeWidth, bakeHeight } =
+      await mapsPromise;
+    // Scale displacement amplitude back into CSS pixels when maps were baked at reduced resolution
+    const maxDisp = avgScale < 0.999 ? bakedMaxDisp / avgScale : bakedMaxDisp;
 
     if (maskUrl) {
       this.applyElementMask(el, maskUrl);
@@ -197,12 +255,12 @@ export class GlassFilterBuilder {
     const mapIdR = `${id}-map-r`;
     const mapIdG = `${id}-map-g`;
     const mapIdB = `${id}-map-b`;
-    const isChromatic = opts.aberration > 0.001;
+    const isChromatic = profile.chromaticEnabled && opts.aberration > 0.001;
     const grainParams = computeFrostedGrainFilterParams(
       opts.backdrop.grain ?? 0,
       opts.backdrop.blur ?? 0
     );
-    const isFrosted = grainParams.enabled;
+    const isFrosted = profile.grainEnabled && grainParams.enabled;
 
     const svg = this.createSVGElement(
       id,
@@ -216,7 +274,8 @@ export class GlassFilterBuilder {
       maxDisp,
       opts,
       isChromatic,
-      isFrosted
+      isFrosted,
+      profile.refractionMultiplier
     );
     document.body.appendChild(svg);
 
@@ -240,6 +299,10 @@ export class GlassFilterBuilder {
       offsetB: svg.querySelector(`#${id}-offset-b`),
       isChromatic,
       isFrosted,
+      tier: profile.tier,
+      refractionMultiplier: profile.refractionMultiplier,
+      bakeWidth,
+      bakeHeight,
       svg,
       syncBounds: (nextW: number, nextH: number) => {
         const w = Math.max(1, Math.round(nextW));
@@ -335,7 +398,13 @@ export class GlassFilterBuilder {
         this.predecodeUrl(dispURL),
         this.predecodeUrl(specURL),
       ]);
-      return { dispURL, specURL, maxDisp: workerRes.maxDisp };
+      return {
+        dispURL,
+        specURL,
+        maxDisp: workerRes.maxDisp,
+        bakeWidth: W,
+        bakeHeight: H,
+      };
     }
 
     // Main-thread fallback when Worker or OffscreenCanvas is unavailable
@@ -423,7 +492,7 @@ export class GlassFilterBuilder {
       this.predecodeUrl(specURL),
     ]);
 
-    return { dispURL, specURL, maxDisp };
+    return { dispURL, specURL, maxDisp, bakeWidth: W, bakeHeight: H };
   }
 
   /**
@@ -485,7 +554,8 @@ export class GlassFilterBuilder {
     maxDisp: number,
     opts: ResolvedSurfaceFilterOptions,
     isChromatic: boolean,
-    isFrosted: boolean
+    isFrosted: boolean,
+    refractionMultiplier = 1.0
   ): SVGSVGElement {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("aria-hidden", "true");
@@ -493,9 +563,9 @@ export class GlassFilterBuilder {
       "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;";
 
     const maxSafeScale = Math.max(8, Math.min(W, H) * 0.88);
-    const dispSpread = Math.min(0.24, opts.aberration * 0.12);
+    const dispSpread = isChromatic ? computeSafeChromaticSpread(opts.aberration) : 0;
     const { scaleR, scaleG, scaleB } = computeChromaticScales(
-      maxDisp * opts.refractionScale,
+      maxDisp * opts.refractionScale * refractionMultiplier,
       maxSafeScale,
       dispSpread
     );
@@ -529,14 +599,14 @@ export class GlassFilterBuilder {
         <feDisplacementMap id="${mapIdG}" in="green_channel" in2="disp_map" scale="${scaleG}" xChannelSelector="R" yChannelSelector="G" result="green_disp"/>
         <feDisplacementMap id="${mapIdB}" in="blue_channel" in2="disp_map_b" scale="${scaleB}" xChannelSelector="R" yChannelSelector="G" result="blue_disp"/>
 
-        <feComposite in="red_disp" in2="green_disp" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="rg_combine"/>
-        <feComposite in="blue_disp" in2="rg_combine" operator="arithmetic" k1="0" k2="1" k3="1" k4="0" result="displaced"/>`
+        <feBlend in="red_disp" in2="green_disp" mode="screen" result="rg_combine"/>
+        <feBlend in="blue_disp" in2="rg_combine" mode="screen" result="displaced"/>`
       : `
         <feDisplacementMap id="${mapIdG}" in="${backdropInput}" in2="disp_map" scale="${scaleG}" xChannelSelector="R" yChannelSelector="G" result="displaced"/>`;
 
     svg.innerHTML = `
     <defs>
-      <filter id="${id}" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" color-interpolation-filters="sRGB">
+      <filter id="${id}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" color-interpolation-filters="sRGB">
         <feGaussianBlur in="SourceGraphic" stdDeviation="${
           opts.backdrop.blur
         }" edgeMode="duplicate" result="blurred"/>
@@ -557,6 +627,9 @@ export class GlassFilterBuilder {
         <feImage id="${id}-spec-img" href="${specURL}" x="0" y="0" width="${W}" height="${H}" result="specular" preserveAspectRatio="none"/>
         <feColorMatrix id="${id}-spec-dir" in="specular" type="matrix" values="${defaultSpecMatrix}" result="specular_lit"/>
         <feComponentTransfer in="specular_lit" result="spec_faded">
+          <feFuncR type="linear" slope="1" intercept="0"/>
+          <feFuncG type="linear" slope="1" intercept="0"/>
+          <feFuncB type="linear" slope="1" intercept="0"/>
           <feFuncA id="${id}-spec-alpha" type="linear" slope="${opts.specularAlpha}"/>
         </feComponentTransfer>
         <feBlend in="spec_faded" in2="displaced" mode="screen"/>
@@ -570,12 +643,35 @@ export class GlassFilterBuilder {
    * Clear the optical map cache and revoke all object URLs
    */
   clearCache(): void {
+    this.mapCache.clear();
     this.resolvedMaps.forEach((maps) => {
-      URL.revokeObjectURL(maps.dispURL);
-      URL.revokeObjectURL(maps.specURL);
+      if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+        URL.revokeObjectURL(maps.dispURL);
+        URL.revokeObjectURL(maps.specURL);
+      }
     });
     this.resolvedMaps.clear();
-    this.mapCache.clear();
+  }
+
+  /**
+   * Update the maximum retained optical maps in the bounded LRU cache.
+   */
+  setMaxCacheEntries(maxEntries: number): number {
+    return this.mapCache.setMaxEntries(maxEntries);
+  }
+
+  /**
+   * Read the maximum retained optical maps limit.
+   */
+  getMaxCacheEntries(): number {
+    return this.mapCache.maxEntries;
+  }
+
+  /**
+   * Get cache occupancy and LRU hit/miss/eviction statistics.
+   */
+  getCacheStats(): LruCacheStats {
+    return this.mapCache.getStats();
   }
 
   /**

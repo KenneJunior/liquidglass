@@ -195,3 +195,252 @@ export function computeIntensityProfile(percent: number): OpticalIntensitySnapsh
     glowPulseIntensity: Number((0.75 + warpT * 0.7).toFixed(2)),
   };
 }
+
+export const PRESET_SHARE_SCHEMA = "lg-p1";
+export const PRESET_SHARE_PARAM = "preset";
+
+export interface SharedPresetPayload {
+  v: 1;
+  label: string;
+  category: string;
+  tags: string[];
+  vars: Record<string, string>;
+  featureFlags?: Record<string, boolean>;
+  surfaceBg?: string;
+  surfaceBorder?: string;
+}
+
+const BASE64_ALPHABET =
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  if (typeof btoa === "function") {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i];
+    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    const triplet = (a << 16) | (b << 8) | c;
+    out += BASE64_ALPHABET[(triplet >> 18) & 63];
+    out += BASE64_ALPHABET[(triplet >> 12) & 63];
+    if (i + 1 < bytes.length) out += BASE64_ALPHABET[(triplet >> 6) & 63];
+    if (i + 2 < bytes.length) out += BASE64_ALPHABET[triplet & 63];
+  }
+  return out.replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function base64UrlToBytes(token: string): Uint8Array | null {
+  if (!token || !/^[A-Za-z0-9\-_]+$/.test(token)) return null;
+  const padded = token.replace(/-/g, "+").replace(/_/g, "/");
+  const rem = padded.length % 4;
+  if (rem === 1) return null;
+  const base64 = rem === 0 ? padded : padded + "=".repeat(4 - rem);
+  try {
+    if (typeof atob === "function") {
+      const binary = atob(base64);
+      const out = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        out[i] = binary.charCodeAt(i);
+      }
+      return out;
+    }
+    const clean = base64.replace(/=+$/g, "");
+    const byteLen = Math.floor((clean.length * 3) / 4);
+    const out = new Uint8Array(byteLen);
+    let pos = 0;
+    for (let i = 0; i < clean.length; i += 4) {
+      const c1 = BASE64_ALPHABET.indexOf(clean[i]);
+      const c2 = BASE64_ALPHABET.indexOf(clean[i + 1]);
+      const c3 = i + 2 < clean.length ? BASE64_ALPHABET.indexOf(clean[i + 2]) : -1;
+      const c4 = i + 3 < clean.length ? BASE64_ALPHABET.indexOf(clean[i + 3]) : -1;
+      if (c1 < 0 || c2 < 0) return null;
+      const triplet = (c1 << 18) | (c2 << 12) | ((c3 < 0 ? 0 : c3) << 6) | (c4 < 0 ? 0 : c4);
+      if (pos < byteLen) out[pos++] = (triplet >> 16) & 255;
+      if (c3 >= 0 && pos < byteLen) out[pos++] = (triplet >> 8) & 255;
+      if (c4 >= 0 && pos < byteLen) out[pos++] = triplet & 255;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeSafeCssColor(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim().slice(0, 96);
+  if (!trimmed) return undefined;
+  // Disallow semicolons, braces, URLs, or expression injections
+  if (/[;{}<>\\]|url\(|expression\(/i.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+/**
+ * Encode a custom optical preset into a compact, URL-safe Base64url token
+ * that supports Unicode names, categories, tags, CSS vars, and feature flags.
+ */
+export function encodePresetSharePayload(preset: CustomPresetRecord): string {
+  const cleanVars: Record<string, string> = {};
+  for (const [key, val] of Object.entries(preset.vars || {})) {
+    if (!key.startsWith("--lg-")) continue;
+    const num = Number(val);
+    if (Number.isFinite(num)) {
+      cleanVars[key] = Number(num.toFixed(4)).toString();
+    }
+  }
+
+  const cleanFlags: Record<string, boolean> = {};
+  if (preset.featureFlags && typeof preset.featureFlags === "object") {
+    for (const [key, val] of Object.entries(preset.featureFlags)) {
+      if (typeof val === "boolean" && /^[a-zA-Z0-9_]{1,28}$/.test(key)) {
+        cleanFlags[key] = val;
+      }
+    }
+  }
+
+  const payload: SharedPresetPayload = {
+    v: 1,
+    label: (typeof preset.label === "string" ? preset.label : "Shared Glass")
+      .trim()
+      .slice(0, 32) || "Shared Glass",
+    category: normalizePresetCategory(preset.category),
+    tags: parsePresetTags(preset.tags),
+    vars: cleanVars,
+    ...(Object.keys(cleanFlags).length > 0 ? { featureFlags: cleanFlags } : {}),
+  };
+
+  const bg = sanitizeSafeCssColor(preset.surfaceBg);
+  const border = sanitizeSafeCssColor(preset.surfaceBorder);
+  if (bg) payload.surfaceBg = bg;
+  if (border) payload.surfaceBorder = border;
+
+  const json = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(json);
+  return `${PRESET_SHARE_SCHEMA}.${bytesToBase64Url(bytes)}`;
+}
+
+/**
+ * Decode and strictly validate a shared preset token (or full URL containing one).
+ * Returns `null` for malformed, tampered, or empty inputs.
+ */
+export function decodePresetSharePayload(
+  rawInput: unknown
+): CustomPresetRecord | null {
+  if (typeof rawInput !== "string") return null;
+  let token = rawInput.trim();
+  if (!token) return null;
+
+  // Support pasting a full share URL directly into the import box
+  if (/^https?:\/\//i.test(token) || token.includes("preset=")) {
+    const extracted = extractPresetTokenFromRawString(token);
+    if (!extracted) return null;
+    token = extracted;
+  }
+
+  if (token.startsWith(`${PRESET_SHARE_SCHEMA}.`)) {
+    token = token.slice(PRESET_SHARE_SCHEMA.length + 1);
+  }
+
+  const bytes = base64UrlToBytes(token);
+  if (!bytes || bytes.length > 8192) return null;
+
+  let parsed: unknown;
+  try {
+    const text = new TextDecoder().decode(bytes);
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return null;
+  }
+  const obj = parsed as Record<string, unknown>;
+  if (obj.v !== 1 || typeof obj.label !== "string" || !obj.vars || typeof obj.vars !== "object" || Array.isArray(obj.vars)) {
+    return null;
+  }
+
+  const label = obj.label.trim().slice(0, 32);
+  if (!label) return null;
+
+  const cleanVars: Record<string, string> = {};
+  for (const [k, v] of Object.entries(obj.vars as Record<string, unknown>)) {
+    if (!k.startsWith("--lg-") || k.length > 48) continue;
+    const num = Number(v);
+    if (Number.isFinite(num) && Math.abs(num) <= 10000) {
+      cleanVars[k] = String(num);
+    }
+  }
+  if (Object.keys(cleanVars).length === 0) return null;
+
+  let cleanFlags: Record<string, boolean> | undefined;
+  if (obj.featureFlags && typeof obj.featureFlags === "object" && !Array.isArray(obj.featureFlags)) {
+    cleanFlags = {};
+    for (const [k, v] of Object.entries(obj.featureFlags as Record<string, unknown>)) {
+      if (typeof v === "boolean" && /^[a-zA-Z0-9_]{1,28}$/.test(k)) {
+        cleanFlags[k] = v;
+      }
+    }
+    if (Object.keys(cleanFlags).length === 0) cleanFlags = undefined;
+  }
+
+  return {
+    label,
+    category: normalizePresetCategory(obj.category),
+    tags: parsePresetTags(obj.tags),
+    vars: cleanVars,
+    ...(cleanFlags ? { featureFlags: cleanFlags } : {}),
+    surfaceBg: sanitizeSafeCssColor(obj.surfaceBg) || "rgba(255, 255, 255, 0.03)",
+    surfaceBorder: sanitizeSafeCssColor(obj.surfaceBorder) || "rgba(255, 255, 255, 0.15)",
+    savedAt: Date.now(),
+  };
+}
+
+/**
+ * Build a shareable URL containing the encoded preset in the hash fragment
+ * (`#preset=lg-p1.<token>`) so servers never truncate or reject large queries.
+ */
+export function buildPresetShareUrl(
+  baseUrl: string,
+  preset: CustomPresetRecord
+): string {
+  const token = encodePresetSharePayload(preset);
+  const hashIdx = baseUrl.indexOf("#");
+  const cleanBase = hashIdx >= 0 ? baseUrl.slice(0, hashIdx) : baseUrl;
+  return `${cleanBase}#${PRESET_SHARE_PARAM}=${token}`;
+}
+
+function extractPresetTokenFromRawString(raw: string): string | null {
+  const match = raw.match(/(?:[#?&]|^)preset=([^&#\s]+)/i);
+  if (!match || !match[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
+/**
+ * Extract an encoded preset token from `location.search` or `location.hash`.
+ */
+export function extractPresetTokenFromUrl(
+  search = "",
+  hash = ""
+): string | null {
+  if (hash) {
+    const cleanHash = hash.startsWith("#") ? hash.slice(1) : hash;
+    const fromHash = extractPresetTokenFromRawString(cleanHash);
+    if (fromHash) return fromHash;
+  }
+  if (search) {
+    const cleanSearch = search.startsWith("?") ? search.slice(1) : search;
+    const fromSearch = extractPresetTokenFromRawString(cleanSearch);
+    if (fromSearch) return fromSearch;
+  }
+  return null;
+}

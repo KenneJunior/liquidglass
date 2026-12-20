@@ -11,6 +11,7 @@ import {
   computeFrostedGrainFilterParams,
   computeGelVelocitySkew,
   computeHoverProximityWeight,
+  computeSafeChromaticSpread,
   computeSegmentedOpticsBounds,
   computeSquishTransform,
   computeTiltSpringProfile,
@@ -305,3 +306,29 @@ test("computeChromaticOffsetShift scales with aberration and clamps extreme aim 
   assert.ok(Math.abs(extreme.dx - 3.6) < 1e-12);
   assert.ok(Math.abs(extreme.dy + 3.6) < 1e-12);
 });
+
+test("computeSafeChromaticSpread returns zero at rest, stays monotonically bounded, and caps <= 0.18", () => {
+  assert.equal(computeSafeChromaticSpread(0), 0);
+  assert.equal(computeSafeChromaticSpread(-1), 0);
+  assert.equal(computeSafeChromaticSpread(0.0005), 0);
+
+  const s1 = computeSafeChromaticSpread(0.5);
+  const s2 = computeSafeChromaticSpread(1.5);
+  const s3 = computeSafeChromaticSpread(4.0);
+  const sExtreme = computeSafeChromaticSpread(50);
+
+  assert.ok(s1 > 0);
+  assert.ok(s2 > s1);
+  assert.ok(s3 >= s2);
+  assert.ok(sExtreme <= 0.18, `expected <= 0.18, got ${sExtreme}`);
+});
+
+test("filters.ts uses screen blending (not arithmetic alpha-sum) and userSpaceOnUse primitiveUnits", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const filterSrc = await readFile(new URL("../src/components/filters.ts", import.meta.url), "utf8");
+  assert.match(filterSrc, /primitiveUnits="userSpaceOnUse"/);
+  assert.match(filterSrc, /mode="screen"/);
+  assert.doesNotMatch(filterSrc, /operator="arithmetic"[^>]*k2="1"[^>]*k3="1"/);
+  assert.match(filterSrc, /computeSafeChromaticSpread\(/);
+});
+

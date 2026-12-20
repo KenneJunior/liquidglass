@@ -1,0 +1,101 @@
+/**
+ * Liquid Glass — Tailwind CSS v4 CSS-First Theme & Utilities
+ * Import directly after `@import "tailwindcss";` in your global stylesheet.
+ * Zero JavaScript config file required.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-lg-accent: var(--lg-accent-color, #818cf8);
+  --color-lg-surface: var(--lg-surface-bg, rgba(255, 255, 255, 0.08));
+  --color-lg-border: var(--lg-surface-border, rgba(255, 255, 255, 0.18));
+  --color-lg-ink: var(--lg-surface-fg, #f8fafc);
+
+  --radius-lg-card: var(--lg-surface-radius, 24px);
+  --radius-lg-pill: 9999px;
+
+  --shadow-lg-glass:
+    0 20px 50px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-lg-prism:
+    0 22px 54px rgba(0, 0, 0, 0.32),
+    inset 1px 0 3px rgba(56, 189, 248, 0.24),
+    inset -1px 0 3px rgba(251, 146, 60, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+
+  --ease-lg-spring: cubic-bezier(0.22, 1.32, 0.36, 1);
+}
+
+@utility lg-surface {
+  position: relative;
+  border-radius: var(--lg-surface-radius, 20px);
+  background: var(--lg-surface-bg, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.18));
+  color: var(--lg-surface-fg, #f8fafc);
+  backdrop-filter:
+    blur(calc(var(--lg-blur, 8) * 1px))
+    saturate(var(--lg-saturation, 1.45))
+    brightness(var(--lg-brightness, 0.96));
+  -webkit-backdrop-filter:
+    blur(calc(var(--lg-blur, 8) * 1px))
+    saturate(var(--lg-saturation, 1.45))
+    brightness(var(--lg-brightness, 0.96));
+  box-shadow: var(--shadow-lg-glass);
+  overflow: hidden;
+}
+
+@utility lg-refraction-soft {
+  --lg-refraction-scale: 1.05;
+  --lg-aberration: 0;
+  --lg-blur: 10;
+}
+
+@utility lg-refraction-crystal {
+  --lg-refraction-scale: 1.85;
+  --lg-aberration: 0.85;
+  --lg-blur: 2;
+  --lg-saturation: 1.85;
+}
+
+@utility lg-caustic-glow {
+  --lg-caustics: 1.1;
+  box-shadow:
+    0 20px 54px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -18px 34px rgba(186, 230, 253, 0.14);
+}
+
+@utility lg-rim-prism {
+  box-shadow: var(--shadow-lg-prism);
+}
+
+@utility lg-navbar-shell {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  border-radius: 9999px;
+  padding: 0.65rem 1.25rem;
+  background: rgba(12, 18, 32, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(14px) saturate(1.55);
+  -webkit-backdrop-filter: blur(14px) saturate(1.55);
+}
+
+@utility lg-toolbar-shell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  padding: 0.375rem 0.5rem;
+  background: rgba(12, 18, 32, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
