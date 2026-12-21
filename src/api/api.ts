@@ -214,6 +214,7 @@ export class LiquidGlass {
   static instances = new Map<HTMLElement, LiquidGlassSurface>();
   static _glowPulses = new WeakMap<HTMLElement, GlowPulseInstance>();
   static orb: HTMLElement | null = null;
+  private static _orbEnabled = false;
 
   static isTracking = false;
   static isMobileTracking = false;
@@ -1437,7 +1438,7 @@ export class LiquidGlass {
       }
     });
 
-    this.setOrbEnabled(options.enableOrb !== false, options.orbColor);
+    this.setOrbEnabled(options.enableOrb === true, options.orbColor);
 
     // Set up pointer tracking only once globally
     if (!this.isTracking) {
@@ -1486,11 +1487,15 @@ export class LiquidGlass {
   static refreshLive(selector?: string): void {
     if (selector) {
       document.querySelectorAll<HTMLElement>(selector).forEach((el) => {
+        if (!el.isConnected) return;
         this.instances.get(el)?.refreshLiveVars();
       });
       return;
     }
-    this.instances.forEach((surface) => surface.refreshLiveVars());
+    this.instances.forEach((surface, el) => {
+      if (!el.isConnected) return;
+      surface.refreshLiveVars();
+    });
   }
 
   /**
@@ -1518,10 +1523,11 @@ export class LiquidGlass {
    * Enable or disable the ambient pointer orb globally without re-initializing surfaces.
    */
   static setOrbEnabled(enabled: boolean, orbColor?: string): void {
+    this._orbEnabled = enabled;
     if (!enabled) {
       if (this.orb) {
-        this.orb.style.display = "none";
-        this.orb.style.opacity = "0";
+        this.orb.remove();
+        this.orb = null;
       }
       return;
     }
@@ -1583,6 +1589,9 @@ export class LiquidGlass {
           this.instances.delete(el);
           return;
         }
+        if (!surface.wantsPointerTracking()) {
+          return;
+        }
         const rect = el.getBoundingClientRect();
         const M = 100; // detection margin in pixels
         const dxOutside = Math.max(rect.left - this._lx, this._lx - rect.right, 0);
@@ -1615,11 +1624,19 @@ export class LiquidGlass {
       this._lx = e.clientX;
       this._ly = e.clientY;
 
-      if (this.orb && this.orb.style.display !== "none" && e.pointerType !== "touch") {
+      if (this._orbEnabled && this.orb && e.pointerType !== "touch") {
         this.orb.style.left = this._lx + "px";
         this.orb.style.top = this._ly + "px";
         this.orb.style.opacity = "1";
       }
+
+      let anyTracking = false;
+      this.instances.forEach((surface, el) => {
+        if (el.isConnected && surface.wantsPointerTracking()) {
+          anyTracking = true;
+        }
+      });
+      if (!anyTracking) return;
 
       // Throttle updates with requestAnimationFrame
       if (!this._raf) {
@@ -1636,8 +1653,10 @@ export class LiquidGlass {
     document.addEventListener("pointermove", handlePointer);
 
     const restAll = () => {
-      if (this.orb) this.orb.style.opacity = "0";
-      this.instances.forEach((s) => s.rest());
+      if (this._orbEnabled && this.orb) this.orb.style.opacity = "0";
+      this.instances.forEach((s) => {
+        if (s.wantsPointerTracking()) s.rest();
+      });
     };
 
     document.addEventListener("pointerup", (e: PointerEvent) => {
