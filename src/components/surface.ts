@@ -20,7 +20,6 @@ import {
   computeActiveFilterStages,
   releaseFilterResult,
 } from "./filters.ts";
-import { serializeOpticalMapKey } from "../core/LruCache.ts";
 import { MathUtils } from "../core/Mathutils.ts";
 import {
   computeCardHoverGlow,
@@ -37,9 +36,6 @@ import {
   isReducedMotionActive,
 } from "../core/PerformanceUtils.ts";
 import {
-  computeEcoRefractionProfile,
-  computeFallbackLensStyle,
-  computeScaledBakeDimensions,
   detectBackdropEngine,
   getSimulatedBackdropEngine,
   resolveEffectiveBackdropEngine,
@@ -52,11 +48,19 @@ import {
 } from "../core/CausticsUtils.ts";
 import { Spring } from "../core/Spring.ts";
 import {
-  getSharedGrainTextureUrl,
   sharedRafTicker,
   sharedResizeObserver,
   shouldUseChromaticFilter,
 } from "../core/RuntimeScheduler.ts";
+import {
+  applySurfaceFallbackVisuals,
+  removeSurfaceFallbackLayers,
+  type FallbackLayerNodes,
+} from "./surfaceFallback.ts";
+import {
+  computeSurfaceBakeSignature,
+  resolveSurfaceOptions,
+} from "./surfaceOptics.ts";
 
 export class LiquidGlassSurface {
   protected readonly el: HTMLElement;
@@ -85,10 +89,7 @@ export class LiquidGlassSurface {
   };
   protected _inner?: HTMLDivElement;
   private _causticLayer?: HTMLDivElement;
-  private _fallbackLens?: HTMLDivElement;
-  private _fallbackPrism?: HTMLDivElement;
-  private _fallbackBevel?: HTMLDivElement;
-  private _fallbackGrain?: HTMLDivElement;
+  private _fallbackLayers: FallbackLayerNodes = {};
   private _filter?: FilterCacheResult;
   private _unobserveResize?: () => void;
   private _mutationObserver?: MutationObserver;
@@ -338,114 +339,13 @@ export class LiquidGlassSurface {
   }
 
   syncCssVariables() {
-    const rawCurvature = getComputedStyle(this.el)
-      .getPropertyValue("--lg-dome-curvature")
-      .trim();
-    const parsedCurvature =
-      rawCurvature !== "" ? parseFloat(rawCurvature) : undefined;
-    const domeCurvature =
-      parsedCurvature !== undefined && !Number.isNaN(parsedCurvature)
-        ? parsedCurvature
-        : this.jsOptions.domeCurvature ?? this.getDefaultDomeCurvature();
-
-    this.opts = {
+    this.opts = resolveSurfaceOptions(this.el, this.jsOptions, {
       shape: this.getShapeType(),
-      domeCurvature,
-      cornerSmoothing: MathUtils.getCssVar(
-        this.el,
-        "--lg-corner-smoothing",
-        this.jsOptions.cornerSmoothing ?? this.getDefaultCornerSmoothing()
-      ),
-      refractiveIndex: MathUtils.getCssVar(
-        this.el,
-        "--lg-refractive-index",
-        this.jsOptions.refractiveIndex ?? 1.6
-      ),
-      glassThickness: MathUtils.getCssVar(
-        this.el,
-        "--lg-glass-thickness",
-        this.jsOptions.glassThickness ?? 120
-      ),
-      bezelWidth: MathUtils.getCssVar(
-        this.el,
-        "--lg-bezel-width",
-        this.jsOptions.bezelWidth ?? 28
-      ),
-      refractionScale: MathUtils.getCssVar(
-        this.el,
-        "--lg-refraction-scale",
-        this.jsOptions.refractionScale ?? 1.2
-      ),
-      specularAlpha: MathUtils.getCssVar(
-        this.el,
-        "--lg-specular-alpha",
-        this.jsOptions.specularAlpha ?? 0.75
-      ),
-      maxTilt: MathUtils.getCssVar(
-        this.el,
-        "--lg-max-tilt",
-        this.jsOptions.maxTilt ?? 0
-      ),
-      tiltStiffness: MathUtils.getCssVar(
-        this.el,
-        "--lg-tilt-stiffness",
-        this.jsOptions.tiltStiffness ?? this.getDefaultTiltStiffness()
-      ),
-      tiltDamping: MathUtils.getCssVar(
-        this.el,
-        "--lg-tilt-damping",
-        this.jsOptions.tiltDamping ?? this.getDefaultTiltDamping()
-      ),
-      reducedMotion:
-        this.jsOptions.reducedMotion ?? isReducedMotionActive(),
-      aberration: MathUtils.getCssVar(
-        this.el,
-        "--lg-aberration",
-        this.jsOptions.aberration ?? 0
-      ),
-      magneticPull: MathUtils.getCssVar(
-        this.el,
-        "--lg-magnetic-pull",
-        this.jsOptions.magneticPull ?? 0
-      ),
-      elasticity: MathUtils.getCssVar(
-        this.el,
-        "--lg-elasticity",
-        this.jsOptions.elasticity ?? 0
-      ),
-      hoverGlow: MathUtils.getCssVar(
-        this.el,
-        "--lg-hover-glow",
-        this.jsOptions.hoverGlow ?? 0
-      ),
-      caustics: MathUtils.getCssVar(
-        this.el,
-        "--lg-caustics",
-        this.jsOptions.caustics ?? 0
-      ),
-      backdrop: {
-        blur: MathUtils.getCssVar(
-          this.el,
-          "--lg-blur",
-          this.jsOptions.backdrop?.blur ?? 0
-        ),
-        saturation: MathUtils.getCssVar(
-          this.el,
-          "--lg-saturation",
-          this.jsOptions.backdrop?.saturation ?? 1
-        ),
-        brightness: MathUtils.getCssVar(
-          this.el,
-          "--lg-brightness",
-          this.jsOptions.backdrop?.brightness ?? 1.0
-        ),
-        grain: MathUtils.getCssVar(
-          this.el,
-          "--lg-grain",
-          this.jsOptions.backdrop?.grain ?? 0
-        ),
-      },
-    };
+      domeCurvature: this.getDefaultDomeCurvature(),
+      cornerSmoothing: this.getDefaultCornerSmoothing(),
+      tiltStiffness: this.getDefaultTiltStiffness(),
+      tiltDamping: this.getDefaultTiltDamping(),
+    });
     const hgLevel = this.opts.hoverGlow ?? 0;
     if (hgLevel <= 0.005) {
       this.el.setAttribute("data-lg-hover-glow", "off");
@@ -665,132 +565,8 @@ export class LiquidGlassSurface {
     this.refreshLiveVars();
   }
 
-  private _resolveFallbackTheme(): "dark" | "light" {
-    const themed = this.el.closest(".lg-light, .lg-dark, [data-lg-theme]");
-    if (themed) {
-      if (
-        themed.classList.contains("lg-light") ||
-        themed.getAttribute("data-lg-theme") === "light"
-      ) {
-        return "light";
-      }
-      if (
-        themed.classList.contains("lg-dark") ||
-        themed.getAttribute("data-lg-theme") === "dark"
-      ) {
-        return "dark";
-      }
-      if (
-        themed.getAttribute("data-lg-theme") === "auto" &&
-        typeof window !== "undefined" &&
-        window.matchMedia?.("(prefers-color-scheme: light)").matches
-      ) {
-        return "light";
-      }
-    }
-    return "dark";
-  }
-
   private _removeFallbackLayers(): void {
-    if (this._fallbackLens) {
-      this._fallbackLens.remove();
-      this._fallbackLens = undefined;
-    }
-    if (this._fallbackPrism) {
-      this._fallbackPrism.remove();
-      this._fallbackPrism = undefined;
-    }
-    if (this._fallbackBevel) {
-      this._fallbackBevel.remove();
-      this._fallbackBevel = undefined;
-    }
-    if (this._fallbackGrain) {
-      this._fallbackGrain.remove();
-      this._fallbackGrain = undefined;
-    }
-    this.el.removeAttribute("data-lg-fallback-mode");
-    this.el.removeAttribute("data-lg-fallback-engine");
-    this.el.removeAttribute("data-lg-fallback-simulated");
-  }
-
-  private _ensureFallbackLayers(): void {
-    if (!this._fallbackLens || !this._fallbackLens.isConnected) {
-      const lens = document.createElement("div");
-      lens.className = "lg-fallback-lens";
-      lens.setAttribute("aria-hidden", "true");
-      lens.style.cssText = [
-        "position:absolute",
-        "inset:-2px",
-        "border-radius:inherit",
-        "pointer-events:none",
-        "z-index:0",
-        "box-sizing:border-box",
-        "border-style:solid",
-        "border-color:transparent",
-        "will-change:transform",
-        "-webkit-mask:linear-gradient(#000 0 0) border-box,linear-gradient(#000 0 0) padding-box",
-        "-webkit-mask-composite:xor",
-        "mask:linear-gradient(#000 0 0) border-box,linear-gradient(#000 0 0) padding-box",
-        "mask-composite:exclude",
-      ].join(";");
-      this.el.insertBefore(lens, this.el.firstChild);
-      this._fallbackLens = lens;
-    }
-    if (!this._fallbackPrism || !this._fallbackPrism.isConnected) {
-      const prism = document.createElement("div");
-      prism.className = "lg-fallback-prism";
-      prism.setAttribute("aria-hidden", "true");
-      prism.style.cssText = [
-        "position:absolute",
-        "inset:0",
-        "border-radius:inherit",
-        "pointer-events:none",
-        "z-index:1",
-        "mix-blend-mode:screen",
-      ].join(";");
-      this.el.insertBefore(prism, this._fallbackLens.nextSibling);
-      this._fallbackPrism = prism;
-    }
-    if (!this._fallbackBevel || !this._fallbackBevel.isConnected) {
-      const bevel = document.createElement("div");
-      bevel.className = "lg-fallback-bevel";
-      bevel.setAttribute("aria-hidden", "true");
-      bevel.style.cssText = [
-        "position:absolute",
-        "inset:0",
-        "border-radius:inherit",
-        "padding:1.5px",
-        "box-sizing:border-box",
-        "pointer-events:none",
-        "z-index:2",
-        "transform:translateZ(0)",
-        "-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0)",
-        "-webkit-mask-composite:xor",
-        "mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0)",
-        "mask-composite:exclude",
-      ].join(";");
-      this.el.insertBefore(bevel, this._fallbackPrism.nextSibling);
-      this._fallbackBevel = bevel;
-    }
-    if (!this._fallbackGrain || !this._fallbackGrain.isConnected) {
-      const grain = document.createElement("div");
-      grain.className = "lg-fallback-grain";
-      grain.setAttribute("aria-hidden", "true");
-      const grainUrl = getSharedGrainTextureUrl();
-      grain.style.cssText = [
-        "position:absolute",
-        "inset:0",
-        "border-radius:inherit",
-        "pointer-events:none",
-        "z-index:1",
-        "opacity:0",
-        "mix-blend-mode:overlay",
-        ...(grainUrl ? [`background-image:url("${grainUrl}")`] : []),
-        "background-size:96px 96px",
-      ].join(";");
-      this.el.insertBefore(grain, this._fallbackBevel.nextSibling);
-      this._fallbackGrain = grain;
-    }
+    removeSurfaceFallbackLayers(this.el, this._fallbackLayers);
   }
 
   private _updateFallbackLensVisuals(aimX = 0, aimY = -0.35): void {
@@ -803,55 +579,15 @@ export class LiquidGlassSurface {
       this.el.removeAttribute("data-lg-tier");
       return;
     }
-    this._ensureFallbackLayers();
     const { W, H } = this._getElementBox();
     const minDim = W > 0 && H > 0 ? Math.min(W, H) : undefined;
-    const theme = this._resolveFallbackTheme();
-    const engine = resolveEffectiveBackdropEngine(detectBackdropEngine());
-    const ecoActive = isEcoTierActive();
-    const lensStyle = computeFallbackLensStyle({
-      blur: Math.max(0, this.opts.backdrop.blur ?? 0),
-      saturation: Math.max(0, this.opts.backdrop.saturation ?? 1),
-      brightness: Math.max(0, this.opts.backdrop.brightness ?? 1.0),
-      refractiveIndex: this.opts.refractiveIndex ?? 1.5,
-      refractionScale: this.opts.refractionScale ?? 1.2,
-      bezelWidth: this.opts.bezelWidth ?? 20,
-      glassThickness: this.opts.glassThickness ?? 110,
-      specularAlpha: this.opts.specularAlpha ?? 0.65,
-      aberration: ecoActive ? 0 : this.opts.aberration ?? 0,
-      grain: ecoActive ? 0 : this.opts.backdrop.grain ?? 0,
-      elementMinDim: minDim,
-      theme,
+    applySurfaceFallbackVisuals(
+      this.el,
+      this._fallbackLayers,
+      this.opts,
+      minDim,
       aimX,
-      aimY,
-      engine,
-    });
-
-    if (this._fallbackLens) {
-      this._fallbackLens.style.borderWidth = `${lensStyle.ringBorderWidthPx}px`;
-      this._fallbackLens.style.backdropFilter = lensStyle.rimBackdropFilter;
-      this._fallbackLens.style.setProperty(
-        "-webkit-backdrop-filter",
-        lensStyle.rimBackdropFilter
-      );
-      this._fallbackLens.style.boxShadow = lensStyle.meniscusShadow;
-      this._fallbackLens.style.transform = `translate3d(${lensStyle.parallaxX}px, ${lensStyle.parallaxY}px, 0) scale(${lensStyle.rimScale})`;
-    }
-    if (this._fallbackPrism) {
-      this._fallbackPrism.style.background = lensStyle.prismGradient;
-      this._fallbackPrism.style.boxShadow = lensStyle.rimBoxShadow;
-      this._fallbackPrism.style.mixBlendMode = theme === "light" ? "soft-light" : "screen";
-    }
-    if (this._fallbackBevel) {
-      this._fallbackBevel.style.background = lensStyle.bevelGradient;
-    }
-    if (this._fallbackGrain) {
-      this._fallbackGrain.style.opacity = String(lensStyle.grainOpacity);
-    }
-    this.el.style.backdropFilter = lensStyle.baseBackdropFilter;
-    this.el.style.setProperty(
-      "-webkit-backdrop-filter",
-      lensStyle.baseBackdropFilter
+      aimY
     );
   }
 
@@ -1133,46 +869,7 @@ export class LiquidGlassSurface {
    * saturation, brightness, maxTilt, magneticPull) are excluded so they update live in place.
    */
   private _computeSignature(W: number, H: number, R: number): string {
-    const maskUrl = this.el.getAttribute("data-lg-mask");
-    const requested = this.opts.shape;
-    let shape: "circle" | "pill" | "card" = "card";
-    if (requested === "circle" || requested === "pill" || requested === "card") {
-      shape = requested;
-    } else {
-      const minHalf = Math.min(W, H) * 0.5;
-      if (R >= minHalf - 1.5) {
-        shape = Math.abs(W - H) <= 2 ? "circle" : "pill";
-      }
-    }
-    const profile = computeEcoRefractionProfile(getRuntimeResolvedTier());
-    const { bakeW, bakeH, scaleX, scaleY } = computeScaledBakeDimensions(
-      W,
-      H,
-      profile
-    );
-    const avgScale = (scaleX + scaleY) * 0.5;
-    const glassThickness =
-      avgScale < 0.999
-        ? Math.max(8, this.opts.glassThickness * avgScale)
-        : this.opts.glassThickness;
-    const bezelWidth =
-      avgScale < 0.999
-        ? Math.max(4, this.opts.bezelWidth * avgScale)
-        : this.opts.bezelWidth;
-
-    return serializeOpticalMapKey({
-      tier: profile.tier,
-      bakeW,
-      bakeH,
-      radius: R * avgScale,
-      shape,
-      curvature: this.opts.domeCurvature,
-      cornerSmoothing: this.opts.cornerSmoothing,
-      refractiveIndex: this.opts.refractiveIndex,
-      glassThickness,
-      bezelWidth,
-      maskUrl,
-    });
+    return computeSurfaceBakeSignature(this.el, this.opts, W, H, R);
   }
 
   protected _withInternalStyle(fn: () => void): void {
