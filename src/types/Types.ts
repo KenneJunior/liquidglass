@@ -197,6 +197,12 @@ export interface FilterCacheResult {
 
   /** Update the frosted micro-grain opacity and frequency in place */
   setFrostedGrain: (grain: number, blur: number) => void;
+
+  /**
+   * Release this filter's reference-counted lease on its cached displacement/specular maps.
+   * Safe and idempotent to call multiple times; call before removing the SVG element.
+   */
+  release?: () => void;
 }
 
 
@@ -1380,6 +1386,10 @@ export interface ExpandableCardOptions {
   brightness?: number;
   /** Frosted grain amount (0–1). Default: 0 */
   grain?: number;
+  /** Hover glow halo multiplier (0–2). Default: 0.24 */
+  hoverGlow?: number;
+  /** Transmitted caustic intensity (0–2). Default: 0.18 */
+  caustics?: number;
   /** Accessible aria-label override for the trigger button */
   ariaLabel?: string;
   /** Fired immediately when expansion state toggles */
@@ -1428,4 +1438,133 @@ export interface ToolbarOptions extends Omit<LiquidGlassOptions, "shape"> {
   position?: "top" | "bottom" | "floating";
   accentColor?: string;
   onAction?: (id: string, item: ToolbarActionItem) => void;
+}
+
+/**
+ * Configuration for LiquidGlassBottomSheet (draggable detent-based glass sheet).
+ */
+export interface BottomSheetOptions extends Omit<LiquidGlassOptions, "shape"> {
+  /** Sheet header title */
+  title?: string;
+  /** Optional subtitle below the title */
+  subtitle?: string;
+  /** Optional compact badge beside the title */
+  badge?: string;
+  /** Body content (HTML string or HTMLElement) */
+  content?: string | HTMLElement;
+  /** Optional footer actions node or HTML */
+  footer?: string | HTMLElement;
+  /** Initial open state. Default: false */
+  open?: boolean;
+  /** Sorted height fraction detents within (0.18, 0.96]. Default: [0.46, 0.84] */
+  snapPoints?: number[];
+  /** Initial detent index inside `snapPoints`. Default: 0 */
+  initialSnapIndex?: number;
+  /** Viewport overlay ('fixed') or inside container ('contained'). Default: 'fixed' */
+  placement?: "fixed" | "contained";
+  /** Dimming backdrop opacity (0–0.85). Default: 0.48 */
+  scrimOpacity?: number;
+  /** Allow closing by clicking outside the sheet. Default: true */
+  closeOnBackdrop?: boolean;
+  /** Allow closing with Escape key. Default: true */
+  closeOnEscape?: boolean;
+  /** Show top-right close button. Default: true */
+  showCloseButton?: boolean;
+  /** Show drag grabber handle bar. Default: true */
+  showHandle?: boolean;
+  /** Allow dragging sheet between detents and down to dismiss. Default: true */
+  draggable?: boolean;
+  /** Unified spring preset name. Default: 'sheet' */
+  springPreset?: "snappy" | "gentle" | "bouncy" | "sheet" | "crisp";
+  /** Accent tint hex or CSS color. Default: '#818cf8' */
+  accentColor?: string;
+  /** Maximum sheet width on wider screens (centered). Default: 560 */
+  maxWidth?: number;
+  /** Corner radius on top edge in px. Default: 26 */
+  borderRadius?: number;
+  /** Accessible aria-label override */
+  ariaLabel?: string;
+  /** Fired whenever open/close state changes */
+  onOpenChange?: (open: boolean) => void;
+  /** Fired whenever active snap detent changes */
+  onSnapChange?: (index: number, ratio: number) => void;
+}
+
+/**
+ * Configuration for LiquidGlassTooltip (accessible refractive glass tooltip).
+ */
+export interface TooltipOptions extends Omit<LiquidGlassOptions, "shape"> {
+  /** Tooltip body text or HTML node */
+  content: string | HTMLElement;
+  /** Optional short heading line */
+  title?: string;
+  /** Optional right-aligned shortcut hint (e.g. '⌘K') */
+  shortcut?: string;
+  /** Optional trigger label used when auto-creating a trigger button inside `container` */
+  triggerLabel?: string;
+  /** Optional external trigger element to attach tooltip listeners to */
+  target?: HTMLElement;
+  /** Preferred side relative to anchor. Default: 'top' */
+  placement?: "top" | "bottom" | "left" | "right";
+  /** Gap between trigger and tooltip in px. Default: 10 */
+  offset?: number;
+  /** Open delay on pointer hover in ms. Default: 160 */
+  delay?: number;
+  /** Close delay after pointer leave in ms. Default: 80 */
+  hideDelay?: number;
+  /** Maximum tooltip width in px. Default: 240 */
+  maxWidth?: number;
+  /** Show directional caret pointer. Default: true */
+  showArrow?: boolean;
+  /** Allow hovering inside the tooltip without dismissing. Default: false */
+  interactive?: boolean;
+  /** Render inside container ('contained') or viewport overlay ('fixed'). Default: 'fixed' */
+  positioning?: "fixed" | "contained";
+  /** Unified spring preset name. Default: 'snappy' */
+  springPreset?: "snappy" | "gentle" | "bouncy" | "sheet" | "crisp";
+  /** Accent tint hex or CSS color. Default: '#818cf8' */
+  accentColor?: string;
+  /** Fired when visibility changes */
+  onOpenChange?: (open: boolean) => void;
+}
+
+/** Single tab descriptor for LiquidGlassTabs */
+export interface TabItem {
+  id: string;
+  label: string;
+  /** Optional inline HTML or SVG icon */
+  icon?: string;
+  /** Optional compact badge text */
+  badge?: string;
+  /** Disable selecting this tab */
+  disabled?: boolean;
+  /** Optional panel content rendered below the tablist */
+  content?: string | HTMLElement;
+}
+
+/** Visual indicator style for LiquidGlassTabs */
+export type TabsVariant = "pill" | "underline";
+
+/**
+ * Configuration for LiquidGlassTabs (accessible tabbed container with spring indicator).
+ */
+export interface TabsOptions extends Omit<LiquidGlassOptions, "shape"> {
+  /** Ordered list of tabs */
+  items: TabItem[];
+  /** Initially active tab id (defaults to first enabled tab) */
+  value?: string;
+  /** Visual style: capsule 'pill' thumb or 'underline' accent bar. Default: 'pill' */
+  variant?: TabsVariant;
+  /** Stretch tabs evenly across available width. Default: false */
+  fitted?: boolean;
+  /** Unified spring preset driving indicator glide and panel transitions. Default: 'snappy' */
+  springPreset?: "snappy" | "gentle" | "bouncy" | "sheet" | "crisp";
+  /** Accent color for active badge/underline/focus ring. Default: '#818cf8' */
+  accentColor?: string;
+  /** Accessible label for the tablist. Default: 'Tabs' */
+  ariaLabel?: string;
+  /** Show tab panels automatically when items carry `content`. Default: true */
+  showPanels?: boolean;
+  /** Fired whenever the active tab changes */
+  onChange?: (id: string, item: TabItem, index: number) => void;
 }

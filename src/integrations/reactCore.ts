@@ -1,4 +1,5 @@
 import type {
+  BottomSheetOptions,
   ButtonOptions,
   CardOptions,
   CircleOptions,
@@ -20,9 +21,12 @@ import type {
   SliderOptions,
   SplitActionOptions,
   SwitchOptions,
+  TabsOptions,
   ToastOptions,
   ToolbarOptions,
+  TooltipOptions,
 } from "../types/Types.ts";
+import type { LiquidGlassBottomSheet } from "../components/bottomSheet.ts";
 import type { LiquidGlassButton } from "../components/button.ts";
 import type { LiquidGlassDock } from "../components/dock.ts";
 import type { LiquidGlassDropdownMenu } from "../components/dropdownMenu.ts";
@@ -40,8 +44,10 @@ import type { LiquidGlassSlider } from "../components/slider.ts";
 import type { LiquidGlassSplitAction } from "../components/splitAction.ts";
 import type { LiquidGlassSurface } from "../components/surface.ts";
 import type { LiquidGlassSwitch } from "../components/switch.ts";
+import type { LiquidGlassTabs } from "../components/tabs.ts";
 import type { LiquidGlassToast } from "../components/toast.ts";
 import type { LiquidGlassToolbar } from "../components/toolbar.ts";
+import type { LiquidGlassTooltip } from "../components/tooltip.ts";
 import type { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
 
 /** Structural subset of React hooks API needed by createLiquidGlassHooks(React) */
@@ -104,6 +110,12 @@ export interface LiquidGlassRuntimeAdapter {
   ): LiquidGlassMetaballCluster;
   createNavbar(el: HTMLElement, options?: NavbarOptions): LiquidGlassNavbar;
   createToolbar(el: HTMLElement, options: ToolbarOptions): LiquidGlassToolbar;
+  createBottomSheet(
+    el: HTMLElement,
+    options?: BottomSheetOptions
+  ): LiquidGlassBottomSheet;
+  createTooltip(el: HTMLElement, options: TooltipOptions): LiquidGlassTooltip;
+  createTabs(el: HTMLElement, options: TabsOptions): LiquidGlassTabs;
 }
 
 export function createSurfaceCleanupRef<
@@ -418,6 +430,36 @@ export function createLiquidGlassHooksWithRuntime(
     ) =>
       useWidgetHook<LiquidGlassToolbar, ToolbarOptions, T>(
         (el, o) => runtime.createToolbar(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassBottomSheet: <T extends HTMLElement = HTMLDivElement>(
+      options: BottomSheetOptions = {},
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassBottomSheet, BottomSheetOptions, T>(
+        (el, o) => runtime.createBottomSheet(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassTooltip: <T extends HTMLElement = HTMLDivElement>(
+      options: TooltipOptions,
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassTooltip, TooltipOptions, T>(
+        (el, o) => runtime.createTooltip(el, o),
+        options,
+        deps
+      ),
+
+    useLiquidGlassTabs: <T extends HTMLElement = HTMLDivElement>(
+      options: TabsOptions,
+      deps: readonly unknown[] = []
+    ) =>
+      useWidgetHook<LiquidGlassTabs, TabsOptions, T>(
+        (el, o) => runtime.createTabs(el, o),
         options,
         deps
       ),

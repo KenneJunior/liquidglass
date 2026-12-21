@@ -11,6 +11,7 @@
  */
 
 import type {
+  BottomSheetOptions,
   ButtonOptions,
   CardOptions,
   CircleOptions,
@@ -37,8 +38,10 @@ import type {
   SliderOptions,
   SplitActionOptions,
   SwitchOptions,
+  TabsOptions,
   ToastOptions,
   ToolbarOptions,
+  TooltipOptions,
 } from "../types/Types.ts";
 import { LiquidGlassSurface } from "../components/surface.ts";
 import { LiquidGlassCircle } from "../components/circle.ts";
@@ -62,9 +65,12 @@ import { LiquidGlassPopoverMenu } from "../components/popoverMenu.ts";
 import { LiquidGlassExpandableCard } from "../components/expandableCard.ts";
 import { LiquidGlassNavbar } from "../components/navbar.ts";
 import { LiquidGlassToolbar } from "../components/toolbar.ts";
+import { LiquidGlassBottomSheet } from "../components/bottomSheet.ts";
+import { LiquidGlassTooltip } from "../components/tooltip.ts";
+import { LiquidGlassTabs } from "../components/tabs.ts";
 import { sharedFilterBuilder } from "../components/filters.ts";
 import type { LruCacheStats } from "../core/LruCache.ts";
-import { ShatterEngine } from "../effects/ShaterEngine.ts";
+import { ShatterEngine } from "../effects/ShatterEngine.ts";
 import { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
 import { computeHoverProximityWeight } from "../core/OpticsMath.ts";
 import { MathUtils } from "../core/Mathutils.ts";
@@ -533,14 +539,16 @@ export class LiquidGlass {
       }
       html[data-lg-reduced-motion="true"] :where([data-lg-surface]),
       html[data-lg-reduced-motion="true"] :where([data-lg-surface]) > .liquid-glass-inner,
-      html[data-lg-reduced-motion="true"] .lg-expandable-card * {
+      html[data-lg-reduced-motion="true"] .lg-expandable-card *,
+      html[data-lg-reduced-motion="true"] .lg-navbar-root * {
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
       }
       @media (prefers-reduced-motion: reduce) {
         :where([data-lg-surface]),
         :where([data-lg-surface]) > .liquid-glass-inner,
-        .lg-expandable-card * {
+        .lg-expandable-card *,
+        .lg-navbar-root * {
           transition-duration: 0.01ms !important;
           animation-duration: 0.01ms !important;
         }
@@ -548,21 +556,31 @@ export class LiquidGlass {
       .lg-expandable-card {
         position: relative;
         overflow: hidden;
-        background: rgba(12, 16, 28, calc(0.46 + var(--lg-exp-tint, 0.08) * 0.65));
+        background: rgba(10, 14, 26, calc(0.14 + var(--lg-exp-tint, 0.14) * 1.15));
         border: 1px solid rgba(255, 255, 255, 0.22);
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+        box-shadow:
+          0 20px 44px rgba(0, 0, 0, 0.30),
+          inset 0 1px 0 rgba(255, 255, 255, 0.30),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.08);
         color: #f8fafc;
         box-sizing: border-box;
+        transition: border-color 0.24s ease, box-shadow 0.24s ease;
+      }
+      .lg-expandable-card:hover {
+        border-color: rgba(255, 255, 255, 0.32);
+      }
+      .lg-expandable-card.is-expanded {
+        border-color: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 38%, rgba(255, 255, 255, 0.28));
       }
       .lg-exp-trigger {
         position: relative;
-        z-index: 2;
+        z-index: 4;
         width: 100%;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
-        padding: 18px 20px;
+        gap: 18px;
+        padding: 20px 22px;
         border: 0;
         background: transparent;
         color: inherit;
@@ -570,6 +588,10 @@ export class LiquidGlass {
         text-align: left;
         cursor: pointer;
         border-radius: inherit;
+        transition: background-color 0.18s ease;
+      }
+      .lg-exp-trigger:hover {
+        background: rgba(255, 255, 255, 0.04);
       }
       .lg-exp-trigger:focus-visible {
         outline: 2px solid var(--lg-exp-accent, #818cf8);
@@ -578,87 +600,739 @@ export class LiquidGlass {
       .lg-exp-head-main {
         display: flex;
         flex-direction: column;
-        gap: 4px;
+        gap: 5px;
         min-width: 0;
       }
       .lg-exp-title-row {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
         flex-wrap: wrap;
       }
       .lg-exp-title {
-        font-size: 15px;
+        font-size: 15.5px;
         font-weight: 600;
-        letter-spacing: -0.015em;
+        letter-spacing: -0.02em;
         line-height: 1.25;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
       }
       .lg-exp-badge {
-        font-size: 10.5px;
+        font-size: 10px;
         font-weight: 600;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
-        padding: 2px 8px;
-        border-radius: 6px;
-        background: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 28%, transparent);
-        border: 1px solid color-mix(in srgb, var(--lg-exp-accent, #818cf8) 52%, transparent);
-        color: #e0e7ff;
+        padding: 2.5px 7px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 22%, rgba(255, 255, 255, 0.06));
+        border: 1px solid color-mix(in srgb, var(--lg-exp-accent, #818cf8) 44%, transparent);
+        color: #eef2ff;
+        line-height: 1.2;
       }
       .lg-exp-subtitle {
         font-size: 12.5px;
-        opacity: 0.78;
-        line-height: 1.35;
+        color: rgba(226, 232, 240, 0.78);
+        line-height: 1.4;
       }
       .lg-exp-head-right {
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 14px;
         flex-shrink: 0;
       }
       .lg-exp-summary {
-        font-size: 13px;
+        font-size: 13.5px;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
+        letter-spacing: -0.01em;
         text-align: right;
         white-space: nowrap;
+        color: rgba(248, 250, 252, 0.94);
       }
       .lg-exp-chevron-wrap {
-        width: 28px;
-        height: 28px;
+        width: 30px;
+        height: 30px;
         border-radius: 999px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        background: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        transition: background-color 0.2s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        background: rgba(255, 255, 255, 0.09);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.36s cubic-bezier(0.22, 1.28, 0.36, 1);
+      }
+      .lg-exp-trigger:hover .lg-exp-chevron-wrap {
+        background: rgba(255, 255, 255, 0.15);
+        border-color: rgba(255, 255, 255, 0.28);
       }
       .lg-expandable-card.is-expanded .lg-exp-chevron-wrap {
-        background: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 24%, transparent);
-        border-color: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 46%, transparent);
+        background: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 28%, rgba(255, 255, 255, 0.08));
+        border-color: color-mix(in srgb, var(--lg-exp-accent, #818cf8) 56%, transparent);
       }
       .lg-exp-chevron {
-        transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 0.42s cubic-bezier(0.22, 1.28, 0.36, 1);
       }
       .lg-expandable-card.is-expanded .lg-exp-chevron {
         transform: rotate(180deg);
       }
       .lg-exp-pane {
         position: relative;
-        z-index: 2;
+        z-index: 4;
         overflow: hidden;
         height: 0;
         opacity: 0;
         visibility: hidden;
       }
       .lg-exp-pane-inner {
-        padding: 0 20px 20px;
+        padding: 0 22px 22px;
       }
       .lg-exp-body {
-        padding-top: 16px;
-        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        padding-top: 18px;
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
         font-size: 13px;
         line-height: 1.5;
+      }
+      .lg-exp-stagger-item {
+        transform-origin: center top;
+      }
+
+      /* ── Responsive Navbar & Drawer ───────────────────────── */
+      .lg-navbar-root {
+        position: relative;
+        width: 100%;
+        box-sizing: border-box;
+      }
+      .lg-navbar {
+        max-width: 100%;
+        min-width: 0;
+      }
+      .lg-navbar-brand {
+        min-width: 0;
+      }
+      .lg-navbar-brand > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .lg-navbar-actions {
+        position: relative;
+        z-index: 5;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+      .lg-navbar-menu-btn {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        padding: 0;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        background: rgba(255, 255, 255, 0.12);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        color: #ffffff;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background-color 160ms ease, border-color 160ms ease, transform 200ms cubic-bezier(0.22, 1.24, 0.36, 1);
+      }
+      .lg-navbar-menu-btn:hover {
+        background: rgba(255, 255, 255, 0.2);
+        border-color: rgba(255, 255, 255, 0.38);
+      }
+      .lg-navbar-menu-btn:focus-visible {
+        outline: 2px solid #818cf8;
+        outline-offset: 2px;
+      }
+      .lg-navbar-root[data-lg-compact="true"] .lg-navbar {
+        gap: 8px !important;
+        padding: 0 8px 0 13px !important;
+      }
+      .lg-navbar-root[data-lg-compact="true"] .lg-navbar-links {
+        display: none !important;
+      }
+      .lg-navbar-root[data-lg-compact="true"] .lg-navbar-menu-btn {
+        display: inline-flex;
+      }
+      .lg-navbar-root[data-lg-compact="true"] .lg-navbar-cta {
+        padding: 7px 11px !important;
+        font-size: 11.5px !important;
+      }
+      .lg-navbar-root[data-lg-xs="true"] .lg-navbar {
+        padding: 0 7px 0 11px !important;
+      }
+      .lg-navbar-root[data-lg-xs="true"] .lg-navbar-brand {
+        font-size: 12.5px !important;
+        gap: 7px !important;
+      }
+      .lg-navbar-drawer {
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 0;
+        right: 0;
+        z-index: 40;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 8px;
+        border-radius: 18px;
+        background: rgba(10, 15, 28, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow:
+          0 20px 44px rgba(0, 0, 0, 0.48),
+          inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(22px) saturate(1.65);
+        -webkit-backdrop-filter: blur(22px) saturate(1.65);
+        transform-origin: top center;
+        animation: lgNavDrawerIn 240ms cubic-bezier(0.22, 1.24, 0.36, 1);
+      }
+      .lg-navbar-drawer[hidden] {
+        display: none;
+      }
+      .lg-navbar-drawer-link {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding: 11px 14px;
+        border-radius: 12px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: rgba(226, 232, 240, 0.86);
+        font: 500 13px/1.2 'Inter', system-ui, sans-serif;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+      }
+      .lg-navbar-drawer-link:hover {
+        background: rgba(255, 255, 255, 0.08);
+        color: #ffffff;
+      }
+      .lg-navbar-drawer-link.is-active {
+        background: rgba(255, 255, 255, 0.16);
+        border-color: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
+        font-weight: 600;
+      }
+      .lg-navbar-drawer-link.is-active::after {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: #a5b4fc;
+        box-shadow: 0 0 8px rgba(165, 180, 252, 0.8);
+      }
+      @keyframes lgNavDrawerIn {
+        from {
+          opacity: 0;
+          transform: translateY(-6px) scale(0.97);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      /* ── Responsive Floating Toolbar ──────────────────────── */
+      .lg-toolbar {
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+      .lg-toolbar-items {
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .lg-toolbar-items::-webkit-scrollbar {
+        display: none;
+      }
+      .lg-toolbar[data-lg-compact="true"] {
+        padding: 5px 7px !important;
+      }
+      .lg-toolbar[data-lg-compact="true"] .lg-toolbar-btn {
+        padding: 9px 12px !important;
+      }
+      .lg-toolbar[data-lg-compact="true"] .lg-toolbar-btn[data-has-icon="true"] .lg-toolbar-label {
+        display: none;
+      }
+
+      /* ── Bottom Sheet ─────────────────────────────────────── */
+      .lg-sheet-root {
+        inset: 0;
+        z-index: 950;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .lg-sheet-root.is-fixed {
+        position: fixed;
+      }
+      .lg-sheet-root.is-contained {
+        position: absolute;
+        z-index: 40;
+        border-radius: inherit;
+      }
+      .lg-sheet-root.is-open {
+        pointer-events: auto;
+      }
+      .lg-sheet-scrim {
+        position: absolute;
+        inset: 0;
+        background: rgba(5, 8, 18, var(--lg-sheet-scrim, 0.48));
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 120ms linear;
+      }
+      .lg-sheet-root.is-open .lg-sheet-scrim {
+        pointer-events: auto;
+      }
+      .lg-sheet-panel {
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        width: calc(100% - 16px);
+        max-width: 560px;
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        background: var(--lg-sheet-bg, linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.14) 0%,
+          rgba(12, 16, 30, 0.78) 100%
+        ));
+        border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.22));
+        border-bottom: 0;
+        box-shadow:
+          0 -18px 50px var(--lg-shadow-color, rgba(0, 0, 0, 0.45)),
+          inset 0 1px 0 var(--lg-rim-highlight, rgba(255, 255, 255, 0.36));
+        color: var(--lg-surface-fg, #f8fafc);
+        overflow: hidden;
+        will-change: transform;
+      }
+      .lg-sheet-panel.is-dragging {
+        cursor: grabbing;
+      }
+      .lg-sheet-handle-zone {
+        position: relative;
+        z-index: 6;
+        display: flex;
+        justify-content: center;
+        padding: 10px 0 4px;
+        cursor: grab;
+        touch-action: none;
+      }
+      .lg-sheet-handle {
+        width: 40px;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.36);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+      }
+      .lg-sheet-header {
+        position: relative;
+        z-index: 6;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 20px 12px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        touch-action: none;
+      }
+      .lg-sheet-head-main {
+        min-width: 0;
+        flex: 1;
+      }
+      .lg-sheet-title-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .lg-sheet-title {
+        margin: 0;
+        font: 650 15.5px/1.25 'Inter', system-ui, sans-serif;
+        color: var(--lg-surface-fg, #f8fafc);
+        letter-spacing: -0.015em;
+      }
+      .lg-sheet-badge {
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--lg-sheet-accent, #818cf8) 26%, rgba(255, 255, 255, 0.08));
+        border: 1px solid color-mix(in srgb, var(--lg-sheet-accent, #818cf8) 44%, transparent);
+        color: #e0e7ff;
+        font: 600 10px/1.2 'JetBrains Mono', monospace;
+        letter-spacing: 0.02em;
+      }
+      .lg-sheet-subtitle {
+        margin: 4px 0 0;
+        font: 400 12.5px/1.4 'Inter', system-ui, sans-serif;
+        color: var(--lg-surface-muted, rgba(226, 232, 240, 0.72));
+      }
+      .lg-sheet-close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.08);
+        color: rgba(248, 250, 252, 0.86);
+        cursor: pointer;
+        flex-shrink: 0;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 150ms ease, transform 160ms ease;
+      }
+      .lg-sheet-close:hover {
+        background: rgba(255, 255, 255, 0.18);
+      }
+      .lg-sheet-close:focus-visible {
+        outline: 2px solid var(--lg-sheet-accent, #818cf8);
+        outline-offset: 2px;
+      }
+      .lg-sheet-body {
+        position: relative;
+        z-index: 6;
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 16px 20px;
+        font: 400 13px/1.55 'Inter', system-ui, sans-serif;
+        color: rgba(226, 232, 240, 0.88);
+      }
+      .lg-sheet-footer {
+        position: relative;
+        z-index: 6;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 12px 20px max(16px, env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.1));
+        background: color-mix(in srgb, var(--lg-sheet-bg, rgba(8, 12, 24, 0.24)) 72%, transparent);
+      }
+      .lg-sheet-footer[hidden] {
+        display: none;
+      }
+
+      /* ── Tooltip ──────────────────────────────────────────── */
+      .lg-tooltip-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.08);
+        color: #f8fafc;
+        font: 550 12.5px/1.2 'Inter', system-ui, sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 150ms ease, border-color 150ms ease, transform 180ms ease;
+      }
+      .lg-tooltip-trigger:hover {
+        background: rgba(255, 255, 255, 0.14);
+        border-color: rgba(255, 255, 255, 0.34);
+      }
+      .lg-tooltip-trigger:focus-visible {
+        outline: 2px solid #818cf8;
+        outline-offset: 2px;
+      }
+      .lg-tooltip {
+        z-index: 1050;
+        box-sizing: border-box;
+        overflow: visible;
+        pointer-events: none;
+        opacity: 0;
+        visibility: hidden;
+        transform-origin: center;
+        transform: translate3d(0, 4px, 0) scale(0.95);
+        transition:
+          opacity var(--lg-tip-duration, 220ms) ease,
+          transform var(--lg-tip-duration, 220ms) var(--lg-tip-ease, cubic-bezier(0.22, 1.12, 0.36, 1)),
+          visibility 0ms linear var(--lg-tip-duration, 220ms);
+      }
+      .lg-tooltip-surface {
+        position: relative;
+        box-sizing: border-box;
+        padding: 8px 11px;
+        border-radius: 12px;
+        background: var(--lg-tooltip-bg, rgba(10, 15, 28, 0.84));
+        border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.22));
+        box-shadow:
+          0 16px 38px var(--lg-shadow-color, rgba(0, 0, 0, 0.45)),
+          inset 0 1px 0 var(--lg-rim-highlight, rgba(255, 255, 255, 0.28));
+        color: var(--lg-surface-fg, #f8fafc);
+        overflow: hidden;
+      }
+      .lg-tooltip.is-fixed {
+        position: fixed;
+      }
+      .lg-tooltip.is-contained {
+        position: absolute;
+        z-index: 60;
+      }
+      .lg-tooltip[data-placement="bottom"] {
+        transform: translate3d(0, -4px, 0) scale(0.95);
+      }
+      .lg-tooltip[data-placement="left"] {
+        transform: translate3d(4px, 0, 0) scale(0.95);
+      }
+      .lg-tooltip[data-placement="right"] {
+        transform: translate3d(-4px, 0, 0) scale(0.95);
+      }
+      .lg-tooltip.is-visible {
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translate3d(0, 0, 0) scale(1);
+        transition:
+          opacity var(--lg-tip-duration, 220ms) ease,
+          transform var(--lg-tip-duration, 220ms) var(--lg-tip-ease, cubic-bezier(0.22, 1.12, 0.36, 1)),
+          visibility 0ms linear 0ms;
+      }
+      .lg-tooltip-inner {
+        position: relative;
+        z-index: 6;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .lg-tooltip-copy {
+        min-width: 0;
+      }
+      .lg-tooltip-title {
+        font: 650 11.5px/1.25 'Inter', system-ui, sans-serif;
+        color: var(--lg-surface-fg, #ffffff);
+        margin-bottom: 2px;
+      }
+      .lg-tooltip-body {
+        font: 450 11.5px/1.38 'Inter', system-ui, sans-serif;
+        color: var(--lg-surface-muted, rgba(226, 232, 240, 0.86));
+      }
+      .lg-tooltip-shortcut {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.18));
+        font: 600 10px/1.2 'JetBrains Mono', monospace;
+        color: var(--lg-surface-fg, #e0e7ff);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .lg-tooltip-arrow {
+        position: absolute;
+        width: 9px;
+        height: 9px;
+        background: var(--lg-tooltip-bg, rgba(12, 18, 34, 0.96));
+        border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.24));
+        transform: rotate(45deg);
+        z-index: 0;
+      }
+      .lg-tooltip[data-placement="top"] .lg-tooltip-arrow {
+        left: calc(var(--lg-tip-arrow, 50%) - 4.5px);
+        bottom: -4px;
+        border-top: 0;
+        border-left: 0;
+      }
+      .lg-tooltip[data-placement="bottom"] .lg-tooltip-arrow {
+        left: calc(var(--lg-tip-arrow, 50%) - 4.5px);
+        top: -4px;
+        border-bottom: 0;
+        border-right: 0;
+      }
+      .lg-tooltip[data-placement="left"] .lg-tooltip-arrow {
+        top: calc(var(--lg-tip-arrow, 50%) - 4.5px);
+        right: -4px;
+        border-bottom: 0;
+        border-left: 0;
+      }
+      .lg-tooltip[data-placement="right"] .lg-tooltip-arrow {
+        top: calc(var(--lg-tip-arrow, 50%) - 4.5px);
+        left: -4px;
+        border-top: 0;
+        border-right: 0;
+      }
+
+      /* ── Tabs ─────────────────────────────────────────────── */
+      .lg-tabs {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        width: 100%;
+        min-width: 0;
+      }
+      .lg-tabs-bar {
+        position: relative;
+        display: inline-flex;
+        align-self: flex-start;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: 4px;
+        border-radius: 999px;
+        background: var(--lg-shell-bg, rgba(10, 15, 28, 0.5));
+        border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.18));
+        box-shadow:
+          0 12px 30px var(--lg-shadow-color, rgba(0, 0, 0, 0.3)),
+          inset 0 1px 0 var(--lg-rim-highlight, rgba(255, 255, 255, 0.24));
+        overflow: hidden;
+      }
+      .lg-tabs.is-fitted .lg-tabs-bar {
+        display: flex;
+        align-self: stretch;
+        width: 100%;
+      }
+      .lg-tabs.is-underline .lg-tabs-bar {
+        border-radius: 14px;
+        padding: 4px 6px 0;
+        background: color-mix(in srgb, var(--lg-shell-bg, rgba(10, 15, 28, 0.34)) 82%, transparent);
+        border-bottom: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.14));
+      }
+      .lg-tabs-list {
+        position: relative;
+        z-index: 6;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .lg-tabs-list::-webkit-scrollbar {
+        display: none;
+      }
+      .lg-tabs.is-fitted .lg-tabs-list {
+        display: flex;
+        width: 100%;
+      }
+      .lg-tabs-indicator {
+        position: absolute;
+        left: 0;
+        pointer-events: none;
+        z-index: 1;
+        will-change: transform, width;
+      }
+      .lg-tabs.is-pill .lg-tabs-indicator {
+        top: 0;
+        bottom: 0;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--lg-tabs-accent, #818cf8) 38%, rgba(255, 255, 255, 0.16));
+        border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.28));
+        box-shadow:
+          inset 0 1px 0 var(--lg-rim-highlight, rgba(255, 255, 255, 0.38)),
+          0 4px 14px var(--lg-shadow-color, rgba(0, 0, 0, 0.24));
+      }
+      .lg-tabs.is-underline .lg-tabs-indicator {
+        bottom: 0;
+        height: 2.5px;
+        border-radius: 999px;
+        background: var(--lg-tabs-accent, #818cf8);
+        box-shadow: 0 0 12px color-mix(in srgb, var(--lg-tabs-accent, #818cf8) 72%, transparent);
+      }
+      .lg-tab-btn {
+        position: relative;
+        z-index: 2;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 8px 15px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--lg-surface-muted, rgba(226, 232, 240, 0.72));
+        font: 600 12.5px/1.15 'Inter', system-ui, sans-serif;
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        transition: color 160ms ease, opacity 160ms ease;
+      }
+      .lg-tabs.is-fitted .lg-tab-btn {
+        flex: 1 1 0;
+      }
+      .lg-tabs.is-underline .lg-tab-btn {
+        border-radius: 10px 10px 0 0;
+        padding: 9px 14px 11px;
+      }
+      .lg-tab-btn:hover:not(:disabled) {
+        color: rgba(248, 250, 252, 0.94);
+      }
+      .lg-tab-btn.is-active {
+        color: #ffffff;
+      }
+      .lg-tab-btn:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+      .lg-tab-btn:focus-visible {
+        outline: 2px solid var(--lg-tabs-accent, #818cf8);
+        outline-offset: 2px;
+      }
+      .lg-tab-icon {
+        display: inline-flex;
+        align-items: center;
+        font-size: 12px;
+      }
+      .lg-tab-badge {
+        padding: 1.5px 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        font: 600 10px/1.15 'JetBrains Mono', monospace;
+        color: #e0e7ff;
+      }
+      .lg-tab-btn.is-active .lg-tab-badge {
+        background: color-mix(in srgb, var(--lg-tabs-accent, #818cf8) 38%, rgba(255, 255, 255, 0.18));
+      }
+      .lg-tabs-panels {
+        width: 100%;
+        min-width: 0;
+      }
+      .lg-tab-panel {
+        padding: 16px 18px;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(12, 16, 28, 0.38);
+        color: rgba(226, 232, 240, 0.9);
+        font: 400 13px/1.55 'Inter', system-ui, sans-serif;
+      }
+      .lg-tab-panel[hidden] {
+        display: none;
+      }
+      .lg-tab-panel.is-entering {
+        animation: lgTabPanelIn var(--lg-tabs-duration, 240ms) var(--lg-tabs-ease, cubic-bezier(0.22, 1.12, 0.36, 1));
+      }
+      @keyframes lgTabPanelIn {
+        from {
+          opacity: 0;
+          transform: translate3d(var(--lg-tab-shift, 14px), 0, 0);
+        }
+        to {
+          opacity: 1;
+          transform: translate3d(0, 0, 0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lg-tooltip,
+        .lg-tooltip.is-visible,
+        .lg-tab-panel.is-entering {
+          transition: none;
+          animation: none;
+        }
       }
     `;
     document.head.appendChild(style);
@@ -1256,6 +1930,45 @@ export class LiquidGlass {
         ? document.querySelector<HTMLElement>(container)!
         : container;
     return new LiquidGlassToolbar(el, options);
+  }
+
+  /** Create a draggable detent-based LiquidGlassBottomSheet inside `container`. */
+  static createBottomSheet(
+    container: string | HTMLElement,
+    options: BottomSheetOptions = {}
+  ): LiquidGlassBottomSheet {
+    this.injectBaseStyles();
+    const el =
+      typeof container === "string"
+        ? document.querySelector<HTMLElement>(container)!
+        : container;
+    return new LiquidGlassBottomSheet(el, options);
+  }
+
+  /** Create an accessible refractive LiquidGlassTooltip attached to `target` or auto-trigger inside `container`. */
+  static createTooltip(
+    container: string | HTMLElement,
+    options: TooltipOptions
+  ): LiquidGlassTooltip {
+    this.injectBaseStyles();
+    const el =
+      typeof container === "string"
+        ? document.querySelector<HTMLElement>(container)!
+        : container;
+    return new LiquidGlassTooltip(el, options);
+  }
+
+  /** Create an accessible spring-animated LiquidGlassTabs container inside `container`. */
+  static createTabs(
+    container: string | HTMLElement,
+    options: TabsOptions
+  ): LiquidGlassTabs {
+    this.injectBaseStyles();
+    const el =
+      typeof container === "string"
+        ? document.querySelector<HTMLElement>(container)!
+        : container;
+    return new LiquidGlassTabs(el, options);
   }
 
   /**

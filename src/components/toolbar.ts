@@ -5,7 +5,7 @@
 
 import type { ToolbarActionItem, ToolbarOptions } from "../types/Types.ts";
 import { resolveToolbarPlacement, stepToolbarFocusIndex } from "../core/ChromeUtils.ts";
-import { Spring } from "../core/Spring.ts";
+import { Spring, SPRING_PRESETS } from "../core/Spring.ts";
 import { LiquidGlassSurface } from "./surface.ts";
 
 export class LiquidGlassToolbar {
@@ -17,11 +17,14 @@ export class LiquidGlassToolbar {
   private options: ToolbarOptions;
   private buttons: HTMLButtonElement[] = [];
   private activeId: string;
-  private highlightX = new Spring(0, 420, 28);
-  private highlightW = new Spring(40, 420, 28);
-  private highlightA = new Spring(0, 320, 24);
+  private highlightX = new Spring(0, SPRING_PRESETS.snappy.stiffness, SPRING_PRESETS.snappy.damping);
+  private highlightW = new Spring(40, SPRING_PRESETS.snappy.stiffness, SPRING_PRESETS.snappy.damping);
+  private highlightA = new Spring(0, SPRING_PRESETS.gentle.stiffness, SPRING_PRESETS.gentle.damping);
   private rafId: number | null = null;
   private lastTs = 0;
+  private resizeObserver: ResizeObserver | null = null;
+  private autoCompact = false;
+  private naturalExpandedWidth = 0;
   private destroyed = false;
 
   constructor(container: HTMLElement, options: ToolbarOptions) {
@@ -30,15 +33,22 @@ export class LiquidGlassToolbar {
       compact: false,
       position: "floating",
       accentColor: "#818cf8",
-      refractiveIndex: 1.56,
-      glassThickness: 78,
-      bezelWidth: 18,
-      refractionScale: 1.25,
-      specularAlpha: 0.62,
-      aberration: 0.35,
-      maxTilt: 2,
-      magneticPull: 3,
-      caustics: 0.55,
+      refractiveIndex: 1.5,
+      glassThickness: 62,
+      bezelWidth: 14,
+      refractionScale: 0.9,
+      specularAlpha: 0.36,
+      aberration: 0.14,
+      maxTilt: 1.5,
+      magneticPull: 2,
+      hoverGlow: 0.2,
+      caustics: 0.25,
+      backdrop: {
+        blur: 16,
+        saturation: 1.55,
+        brightness: 0.96,
+        grain: 0,
+      },
       ...options,
     };
     this.activeId = this.options.activeId ?? this.options.items.find((i) => i.active)?.id ?? "";
@@ -54,23 +64,27 @@ export class LiquidGlassToolbar {
       "z-index:20",
       "display:inline-flex",
       "align-items:center",
+      "max-width:100%",
+      "box-sizing:border-box",
       "border-radius:9999px",
-      this.options.compact ? "padding:4px 6px;" : "padding:6px 8px;",
-      "background:rgba(15,23,42,0.28)",
-      "border:1px solid rgba(255,255,255,0.2)",
-      "box-shadow:0 16px 40px rgba(0,0,0,0.34),inset 0 1px 0 rgba(255,255,255,0.28)",
+      this.options.compact ? "padding:5px 7px;" : "padding:6px 9px;",
+      "background:rgba(10,15,28,0.52)",
+      "border:1px solid rgba(255,255,255,0.22)",
+      "box-shadow:0 18px 42px rgba(0,0,0,0.44),inset 0 1px 0 rgba(255,255,255,0.32),inset 0 -1px 0 rgba(255,255,255,0.08)",
       "overflow:hidden",
       "user-select:none",
     ].join(";");
+    bar.setAttribute("data-lg-compact", this.options.compact ? "true" : "false");
 
     const wrap = document.createElement("div");
     wrap.className = "lg-toolbar-items";
     wrap.style.cssText = [
       "position:relative",
-      "z-index:4",
+      "z-index:5",
       "display:inline-flex",
       "align-items:center",
-      "gap:4px",
+      "gap:3px",
+      "max-width:100%",
     ].join(";");
     this.itemsWrap = wrap;
 
@@ -79,15 +93,16 @@ export class LiquidGlassToolbar {
     hl.setAttribute("aria-hidden", "true");
     hl.style.cssText = [
       "position:absolute",
-      "top:0",
-      "bottom:0",
+      "box-sizing:border-box",
+      "top:1px",
+      "bottom:1px",
       "left:0",
       "border-radius:9999px",
       "pointer-events:none",
       "opacity:0",
-      `background:color-mix(in srgb, ${this.options.accentColor} 32%, rgba(255,255,255,0.16))`,
-      "border:1px solid rgba(255,255,255,0.24)",
-      "box-shadow:inset 0 1px 0 rgba(255,255,255,0.34)",
+      `background:color-mix(in srgb, ${this.options.accentColor} 38%, rgba(255,255,255,0.16))`,
+      "border:1px solid rgba(255,255,255,0.28)",
+      "box-shadow:inset 0 1px 0 rgba(255,255,255,0.38),0 2px 10px rgba(0,0,0,0.24)",
       "will-change:transform,width,opacity",
     ].join(";");
     wrap.appendChild(hl);
@@ -95,6 +110,7 @@ export class LiquidGlassToolbar {
 
     bar.appendChild(wrap);
     this.el = bar;
+    this.applyOpticalVars();
     this.container.appendChild(bar);
 
     this.renderItems(this.options.items);
@@ -102,7 +118,7 @@ export class LiquidGlassToolbar {
     wrap.addEventListener("pointerleave", () => {
       const activeBtn = this.buttons.find((b) => b.dataset.actionId === this.activeId);
       if (activeBtn) {
-        this.targetHighlight(activeBtn, 0.72);
+        this.targetHighlight(activeBtn, 0.85);
       } else {
         this.highlightA.setTarget(0);
         this.kick();
@@ -117,7 +133,7 @@ export class LiquidGlassToolbar {
       const nextIdx = stepToolbarFocusIndex(cur, e.key === "ArrowRight" ? 1 : -1, enabled.length);
       e.preventDefault();
       enabled[nextIdx].focus();
-      this.targetHighlight(enabled[nextIdx], 0.9);
+      this.targetHighlight(enabled[nextIdx], 0.95);
     });
 
     this.surface = new LiquidGlassSurface(bar, {
@@ -128,16 +144,121 @@ export class LiquidGlassToolbar {
       refractionScale: this.options.refractionScale,
       specularAlpha: this.options.specularAlpha,
       aberration: this.options.aberration,
-      maxTilt: this.options.maxTilt ?? 2,
-      magneticPull: this.options.magneticPull ?? 3,
-      caustics: this.options.caustics ?? 0.55,
+      maxTilt: this.options.maxTilt ?? 1.5,
+      magneticPull: this.options.magneticPull ?? 2,
+      hoverGlow: this.options.hoverGlow ?? 0.2,
+      caustics: this.options.caustics ?? 0.25,
       backdrop: {
-        blur: this.options.backdrop?.blur ?? 10,
+        blur: this.options.backdrop?.blur ?? 16,
         saturation: this.options.backdrop?.saturation ?? 1.55,
-        brightness: this.options.backdrop?.brightness ?? 1.0,
+        brightness: this.options.backdrop?.brightness ?? 0.96,
         grain: this.options.backdrop?.grain ?? 0,
       },
     });
+
+    if (typeof ResizeObserver !== "undefined") {
+      this.resizeObserver = new ResizeObserver(() => {
+        if (!this.destroyed) this.updateResponsiveLayout();
+      });
+      this.resizeObserver.observe(this.container);
+    }
+    this.updateResponsiveLayout(true);
+    requestAnimationFrame(() => {
+      if (!this.destroyed) this.updateResponsiveLayout(true);
+    });
+  }
+
+  private isEffectiveCompact(): boolean {
+    return Boolean(this.options.compact) || this.autoCompact;
+  }
+
+  private applyCompactAttribute(): void {
+    const compact = this.isEffectiveCompact();
+    this.el.setAttribute("data-lg-compact", compact ? "true" : "false");
+    this.el.style.padding = compact ? "5px 7px" : "6px 9px";
+    requestAnimationFrame(() => {
+      if (this.destroyed) return;
+      const activeBtn = this.buttons.find((b) => b.dataset.actionId === this.activeId);
+      if (activeBtn) this.targetHighlight(activeBtn, 0.72, true);
+      this.surface.refreshLiveVars();
+    });
+  }
+
+  private measureNaturalWidth(): number {
+    const prevAttr = this.el.getAttribute("data-lg-compact");
+    this.el.setAttribute("data-lg-compact", "false");
+    const w = this.itemsWrap.scrollWidth + 24;
+    if (prevAttr !== null) {
+      this.el.setAttribute("data-lg-compact", prevAttr);
+    }
+    return w;
+  }
+
+  private updateResponsiveLayout(remeasure = false): void {
+    if (this.destroyed) return;
+    const availW = this.container.clientWidth || this.container.getBoundingClientRect().width || 0;
+    if (availW <= 0) return;
+    const hasIcons = this.options.items.some((item) => Boolean(item.iconClass));
+    if (remeasure || this.naturalExpandedWidth <= 0) {
+      this.naturalExpandedWidth = this.measureNaturalWidth();
+    }
+    const nextAutoCompact =
+      hasIcons &&
+      !this.options.compact &&
+      (availW < this.naturalExpandedWidth + 8 || availW <= 420);
+    if (nextAutoCompact !== this.autoCompact) {
+      this.autoCompact = nextAutoCompact;
+      this.applyCompactAttribute();
+    } else if (remeasure) {
+      const activeBtn = this.buttons.find((b) => b.dataset.actionId === this.activeId);
+      if (activeBtn) this.targetHighlight(activeBtn, 0.72, true);
+    }
+  }
+
+  private applyOpticalVars(): void {
+    const s = this.el.style;
+    if (this.options.refractiveIndex !== undefined) {
+      s.setProperty("--lg-refractive-index", String(this.options.refractiveIndex));
+    }
+    if (this.options.glassThickness !== undefined) {
+      s.setProperty("--lg-glass-thickness", String(this.options.glassThickness));
+    }
+    if (this.options.bezelWidth !== undefined) {
+      s.setProperty("--lg-bezel-width", String(this.options.bezelWidth));
+    }
+    if (this.options.refractionScale !== undefined) {
+      s.setProperty("--lg-refraction-scale", String(this.options.refractionScale));
+    }
+    if (this.options.specularAlpha !== undefined) {
+      s.setProperty("--lg-specular-alpha", String(this.options.specularAlpha));
+    }
+    if (this.options.aberration !== undefined) {
+      s.setProperty("--lg-aberration", String(this.options.aberration));
+    }
+    if (this.options.maxTilt !== undefined) {
+      s.setProperty("--lg-max-tilt", String(this.options.maxTilt));
+    }
+    if (this.options.magneticPull !== undefined) {
+      s.setProperty("--lg-magnetic-pull", String(this.options.magneticPull));
+    }
+    if (this.options.hoverGlow !== undefined) {
+      s.setProperty("--lg-hover-glow", String(this.options.hoverGlow));
+    }
+    if (this.options.caustics !== undefined) {
+      s.setProperty("--lg-caustics", String(this.options.caustics));
+    }
+    if (this.options.backdrop?.blur !== undefined) {
+      s.setProperty("--lg-blur", String(this.options.backdrop.blur));
+    }
+    if (this.options.backdrop?.saturation !== undefined) {
+      s.setProperty("--lg-saturation", String(this.options.backdrop.saturation));
+    }
+    if (this.options.backdrop?.brightness !== undefined) {
+      s.setProperty("--lg-brightness", String(this.options.backdrop.brightness));
+    }
+    if (this.options.backdrop?.grain !== undefined) {
+      s.setProperty("--lg-grain", String(this.options.backdrop.grain));
+    }
   }
 
   private renderItems(items: ToolbarActionItem[]): void {
@@ -159,22 +280,26 @@ export class LiquidGlassToolbar {
       btn.type = "button";
       btn.className = "lg-toolbar-btn";
       btn.dataset.actionId = item.id;
+      btn.dataset.hasIcon = item.iconClass ? "true" : "false";
       btn.disabled = Boolean(item.disabled);
       btn.setAttribute("aria-label", item.label);
+      btn.title = item.label;
       btn.style.cssText = [
         "position:relative",
         "z-index:2",
         "display:inline-flex",
         "align-items:center",
+        "justify-content:center",
         "gap:7px",
         "border:0",
         "background:transparent",
         "color:rgba(248,250,252,0.88)",
         "font:600 12px/1 'Inter',system-ui,sans-serif",
-        this.options.compact ? "padding:7px 10px;" : "padding:9px 14px;",
+        "padding:9px 14px",
         "border-radius:9999px",
         "cursor:pointer",
         "white-space:nowrap",
+        "flex-shrink:0",
         "transition:color 150ms ease,opacity 150ms ease",
       ].join(";");
       if (item.disabled) {
@@ -188,11 +313,10 @@ export class LiquidGlassToolbar {
         ic.setAttribute("aria-hidden", "true");
         btn.appendChild(ic);
       }
-      if (!this.options.compact || !item.iconClass) {
-        const lbl = document.createElement("span");
-        lbl.textContent = item.label;
-        btn.appendChild(lbl);
-      }
+      const lbl = document.createElement("span");
+      lbl.className = "lg-toolbar-label";
+      lbl.textContent = item.label;
+      btn.appendChild(lbl);
 
       btn.addEventListener("pointerenter", () => {
         if (!btn.disabled) this.targetHighlight(btn, 0.92);
@@ -207,6 +331,7 @@ export class LiquidGlassToolbar {
       this.buttons.push(btn);
     });
 
+    this.naturalExpandedWidth = 0;
     this.syncActiveState();
     requestAnimationFrame(() => {
       const activeBtn = this.buttons.find((b) => b.dataset.actionId === this.activeId);
@@ -289,19 +414,30 @@ export class LiquidGlassToolbar {
   updateOptions(next: Partial<ToolbarOptions>): void {
     if (this.destroyed) return;
     const prevCompact = this.options.compact;
-    this.options = { ...this.options, ...next };
+    this.options = {
+      ...this.options,
+      ...next,
+      backdrop: next.backdrop
+        ? { ...this.options.backdrop, ...next.backdrop }
+        : this.options.backdrop,
+    };
     if (next.accentColor) {
-      this.highlightEl.style.background = `color-mix(in srgb, ${next.accentColor} 32%, rgba(255,255,255,0.16))`;
+      this.highlightEl.style.background = `color-mix(in srgb, ${next.accentColor} 38%, rgba(255,255,255,0.16))`;
     }
-    if (next.compact !== undefined && next.compact !== prevCompact) {
-      this.el.style.padding = next.compact ? "4px 6px" : "6px 8px";
+    if (next.items) {
       this.renderItems(this.options.items);
-    } else if (next.items) {
-      this.renderItems(next.items);
+      this.updateResponsiveLayout(true);
+    } else if (next.compact !== undefined && next.compact !== prevCompact) {
+      this.autoCompact = false;
+      this.applyCompactAttribute();
+      if (!next.compact) {
+        this.updateResponsiveLayout(true);
+      }
     }
     if (next.activeId !== undefined) {
       this.setActive(next.activeId);
     }
+    this.applyOpticalVars();
     this.surface.updateOptions({
       refractiveIndex: this.options.refractiveIndex,
       glassThickness: this.options.glassThickness,
@@ -309,7 +445,9 @@ export class LiquidGlassToolbar {
       refractionScale: this.options.refractionScale,
       specularAlpha: this.options.specularAlpha,
       aberration: this.options.aberration,
+      hoverGlow: this.options.hoverGlow,
       caustics: this.options.caustics,
+      backdrop: this.options.backdrop,
     });
   }
 
@@ -319,6 +457,8 @@ export class LiquidGlassToolbar {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     this.surface.destroy();
     this.el.remove();
   }

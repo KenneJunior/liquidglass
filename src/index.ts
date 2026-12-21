@@ -57,17 +57,55 @@ export { LiquidGlassPopoverMenu } from "./components/popoverMenu.ts";
 export { LiquidGlassExpandableCard } from "./components/expandableCard.ts";
 export { LiquidGlassNavbar } from "./components/navbar.ts";
 export { LiquidGlassToolbar } from "./components/toolbar.ts";
+export { LiquidGlassBottomSheet } from "./components/bottomSheet.ts";
+export { LiquidGlassTooltip } from "./components/tooltip.ts";
+export { LiquidGlassTabs } from "./components/tabs.ts";
 export { LiquidGlassMetaballCluster } from "./effects/MetaballCluster.ts";
 
 export {
   buildGlassFilterAsync,
   GlassFilterBuilder,
+  releaseFilterResult,
   sharedFilterBuilder,
 } from "./components/filters.ts";
 export { MathUtils } from "./core/Mathutils.ts";
-export { Spring } from "./core/Spring.ts";
-export { LruCache } from "./core/LruCache.ts";
-export type { LruCacheStats } from "./core/LruCache.ts";
+export {
+  Spring,
+  SPRING_PRESETS,
+  resolveSpringPreset,
+  sampleDampedSpring,
+  toSpringTuple,
+} from "./core/Spring.ts";
+export type { SpringPresetName, SpringPresetSpec } from "./core/Spring.ts";
+export {
+  normalizeSnapPoints,
+  computeSheetSnapTarget,
+  computeTooltipPosition,
+  stepTabIndex,
+  boundaryTabIndex,
+} from "./core/PrimitivesUtils.ts";
+export type {
+  TooltipPlacement,
+  RectLike,
+  SheetSnapResult,
+  TooltipPositionResult,
+} from "./core/PrimitivesUtils.ts";
+export {
+  LruCache,
+  OpticalMapCache,
+  isBlobObjectUrl,
+  safeRevokeObjectUrl,
+  serializeOpticalMapKey,
+} from "./core/LruCache.ts";
+export type {
+  LruCacheStats,
+  OpticalShapeKind,
+  OpticalTierKind,
+  OpticalMapKeyInput,
+  OpticalMapCacheStats,
+  OpticalMapLease,
+  OpticalMapCacheOptions,
+} from "./core/LruCache.ts";
 export {
   DEFAULT_LIGHT_SOURCE,
   computeCausticProjection,
@@ -141,6 +179,7 @@ export {
   computeEcoRefractionProfile,
   computeScaledBakeDimensions,
   detectBackdropEngine,
+  getFallbackEngineProfile,
   computeFallbackLensStyle,
   getForceFallbackPreview,
   setForceFallbackPreview,
@@ -148,6 +187,8 @@ export {
 export type {
   BackdropEngine,
   EcoRefractionProfile,
+  FallbackThemeMode,
+  FallbackEngineProfile,
   FallbackLensInput,
   FallbackLensStyle,
 } from "./core/RefractionFallback.ts";
@@ -290,6 +331,9 @@ export {
   LiquidGlassMetaballsElement,
   LiquidGlassNavbarElement,
   LiquidGlassToolbarElement,
+  LiquidGlassBottomSheetElement,
+  LiquidGlassTooltipElement,
+  LiquidGlassTabsElement,
   parseSurfaceAttributes,
   defineLiquidGlassElements,
   enableAutoHydration,
@@ -319,6 +363,9 @@ export {
   liquidGlassMetaballsRef,
   liquidGlassNavbarRef,
   liquidGlassToolbarRef,
+  liquidGlassBottomSheetRef,
+  liquidGlassTooltipRef,
+  liquidGlassTabsRef,
   createLiquidGlassHooks,
 } from "./integrations/react.ts";
 export type {
@@ -364,6 +411,11 @@ export type {
   NavbarOptions,
   ToolbarActionItem,
   ToolbarOptions,
+  BottomSheetOptions,
+  TooltipOptions,
+  TabItem,
+  TabsVariant,
+  TabsOptions,
   MetaballDropletInput,
   MetaballClusterOptions,
   StageBackdropMode,

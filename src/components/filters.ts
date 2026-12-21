@@ -24,7 +24,13 @@ import {
   computeScaledBakeDimensions,
   type EcoRefractionProfile,
 } from "../core/RefractionFallback.ts";
-import { LruCache, type LruCacheStats } from "../core/LruCache.ts";
+import {
+  OpticalMapCache,
+  safeRevokeObjectUrl,
+  serializeOpticalMapKey,
+  type LruCacheStats,
+  type OpticalMapCacheStats,
+} from "../core/LruCache.ts";
 
 interface BakedOpticalMaps {
   dispURL: string;
@@ -95,24 +101,21 @@ function buildSpecularDirMatrix(lx: number, ly: number): string {
 export class GlassFilterBuilder {
   private static _filterId = 0;
   static readonly DEFAULT_MAX_CACHE_ENTRIES = 48;
-  private mapCache: LruCache<string, Promise<BakedOpticalMaps>>;
-  private resolvedMaps: Map<string, BakedOpticalMaps>;
+  static readonly DEFAULT_REVOKE_DELAY_MS = 150;
+  private mapCache: OpticalMapCache<BakedOpticalMaps>;
 
-  constructor(maxCacheEntries = GlassFilterBuilder.DEFAULT_MAX_CACHE_ENTRIES) {
-    this.resolvedMaps = new Map();
-    this.mapCache = new LruCache<string, Promise<BakedOpticalMaps>>(
-      maxCacheEntries,
-      (evictedKey) => {
-        const maps = this.resolvedMaps.get(evictedKey);
-        if (maps) {
-          this.resolvedMaps.delete(evictedKey);
-          if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
-            URL.revokeObjectURL(maps.dispURL);
-            URL.revokeObjectURL(maps.specURL);
-          }
-        }
-      }
-    );
+  constructor(
+    maxCacheEntries = GlassFilterBuilder.DEFAULT_MAX_CACHE_ENTRIES,
+    revokeDelayMs = GlassFilterBuilder.DEFAULT_REVOKE_DELAY_MS
+  ) {
+    this.mapCache = new OpticalMapCache<BakedOpticalMaps>({
+      maxEntries: maxCacheEntries,
+      revokeDelayMs,
+      onDispose: (_evictedKey, maps) => {
+        safeRevokeObjectUrl(maps.dispURL);
+        safeRevokeObjectUrl(maps.specURL);
+      },
+    });
   }
 
   /**
@@ -123,7 +126,9 @@ export class GlassFilterBuilder {
   }
 
   /**
-   * Generate a cache key for the baked optical maps (geometry + Snell optics)
+   * Generate a canonical, collision-free, quantized cache key for baked optical maps.
+   * Uses the actual scaled bake parameters passed to bakeOpticalMaps and excludes
+   * CSS-only / live SVG attributes.
    */
   private generateMapCacheKey(
     bakeW: number,
@@ -136,8 +141,19 @@ export class GlassFilterBuilder {
     maskUrl: string | null,
     tier: "eco" | "ultra"
   ): string {
-    const smoothKey = shape === "card" ? cornerSmoothing : 0;
-    return `${tier}_${bakeW}_${bakeH}_${R}_${shape}_${curvature}_${smoothKey}_${opts.refractiveIndex}_${opts.glassThickness}_${opts.bezelWidth}_${maskUrl || "sdf"}`;
+    return serializeOpticalMapKey({
+      tier,
+      bakeW,
+      bakeH,
+      radius: R,
+      shape,
+      curvature,
+      cornerSmoothing,
+      refractiveIndex: opts.refractiveIndex,
+      glassThickness: opts.glassThickness,
+      bezelWidth: opts.bezelWidth,
+      maskUrl,
+    });
   }
 
   /**
@@ -203,18 +219,17 @@ export class GlassFilterBuilder {
     const cacheKey = this.generateMapCacheKey(
       bakeW,
       bakeH,
-      Math.round(scaledR * 10) / 10,
+      scaledR,
       shape,
       curvature,
       cornerSmoothing,
-      opts,
+      scaledOpts,
       maskUrl,
       profile.tier
     );
 
-    let mapsPromise = this.mapCache.get(cacheKey);
-    if (!mapsPromise) {
-      mapsPromise = this.bakeOpticalMaps(
+    const lease = await this.mapCache.acquire(cacheKey, () =>
+      this.bakeOpticalMaps(
         el,
         bakeW,
         bakeH,
@@ -224,24 +239,10 @@ export class GlassFilterBuilder {
         cornerSmoothing,
         scaledOpts,
         maskUrl
-      ).then((maps) => {
-          // Only retain resolved URLs if this entry is still live in the LRU cache
-          if (this.mapCache.has(cacheKey)) {
-            this.resolvedMaps.set(cacheKey, maps);
-          } else if (
-            typeof URL !== "undefined" &&
-            typeof URL.revokeObjectURL === "function"
-          ) {
-            URL.revokeObjectURL(maps.dispURL);
-            URL.revokeObjectURL(maps.specURL);
-          }
-          return maps;
-        });
-      this.mapCache.set(cacheKey, mapsPromise);
-    }
-
+      )
+    );
     const { dispURL, specURL, maxDisp: bakedMaxDisp, bakeWidth, bakeHeight } =
-      await mapsPromise;
+      lease.value;
     // Scale displacement amplitude back into CSS pixels when maps were baked at reduced resolution
     const maxDisp = avgScale < 0.999 ? bakedMaxDisp / avgScale : bakedMaxDisp;
 
@@ -332,6 +333,7 @@ export class GlassFilterBuilder {
         grainTurbEl.setAttribute("numOctaves", String(next.numOctaves));
         grainMatrixEl.setAttribute("values", next.matrixValues);
       },
+      release: lease.release,
     };
 
     return result;
@@ -640,17 +642,11 @@ export class GlassFilterBuilder {
   }
 
   /**
-   * Clear the optical map cache and revoke all object URLs
+   * Clear the warm optical map cache. Unreferenced object URLs are revoked;
+   * entries still leased by mounted DOM/SVG filters remain valid until released.
    */
   clearCache(): void {
     this.mapCache.clear();
-    this.resolvedMaps.forEach((maps) => {
-      if (typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
-        URL.revokeObjectURL(maps.dispURL);
-        URL.revokeObjectURL(maps.specURL);
-      }
-    });
-    this.resolvedMaps.clear();
   }
 
   /**
@@ -675,11 +671,27 @@ export class GlassFilterBuilder {
   }
 
   /**
+   * Get detailed cache telemetry including active leases, in-flight bakes, and pending revokes.
+   */
+  getDetailedCacheStats(): OpticalMapCacheStats {
+    return this.mapCache.getDetailedStats();
+  }
+
+  /**
    * Get the current cached optical map count
    */
   getCacheSize(): number {
     return this.mapCache.size;
   }
+}
+
+/**
+ * Safely release a built filter's cache lease and remove its SVG node.
+ */
+export function releaseFilterResult(filter?: FilterCacheResult | null): void {
+  if (!filter) return;
+  filter.release?.();
+  filter.svg.remove();
 }
 
 /** Shared global filter builder used across surfaces, sliders, and switches. */

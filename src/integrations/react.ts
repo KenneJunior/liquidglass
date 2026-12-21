@@ -9,6 +9,7 @@
  */
 
 import type {
+  BottomSheetOptions,
   ButtonOptions,
   CardOptions,
   CircleOptions,
@@ -30,8 +31,10 @@ import type {
   SliderOptions,
   SplitActionOptions,
   SwitchOptions,
+  TabsOptions,
   ToastOptions,
   ToolbarOptions,
+  TooltipOptions,
 } from "../types/Types.ts";
 import { LiquidGlass } from "../api/api.ts";
 import {
@@ -290,6 +293,39 @@ export function liquidGlassToolbarRef<T extends HTMLElement = HTMLDivElement>(
   return (el: T | null) => {
     if (!el) return () => {};
     const inst = LiquidGlass.createToolbar(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting a draggable LiquidGlassBottomSheet */
+export function liquidGlassBottomSheetRef<T extends HTMLElement = HTMLDivElement>(
+  options: BottomSheetOptions = {}
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createBottomSheet(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting an accessible LiquidGlassTooltip */
+export function liquidGlassTooltipRef<T extends HTMLElement = HTMLDivElement>(
+  options: TooltipOptions
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createTooltip(el, options);
+    return () => inst.destroy();
+  };
+}
+
+/** React 19 ref callback mounting an accessible LiquidGlassTabs container */
+export function liquidGlassTabsRef<T extends HTMLElement = HTMLDivElement>(
+  options: TabsOptions
+): ReactCleanupRefCallback<T> {
+  return (el: T | null) => {
+    if (!el) return () => {};
+    const inst = LiquidGlass.createTabs(el, options);
     return () => inst.destroy();
   };
 }

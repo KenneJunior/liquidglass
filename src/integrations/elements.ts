@@ -1,9 +1,10 @@
 /**
- * Auto-hydrating Custom HTML Elements for all 21 Liquid Glass controls and
+ * Auto-hydrating Custom HTML Elements for all 26 Liquid Glass controls and
  * declarative `[data-lg]` MutationObserver hydration.
  */
 
 import type {
+  BottomSheetOptions,
   ButtonOptions,
   ButtonSize,
   ButtonVariant,
@@ -32,14 +33,21 @@ import type {
   SliderOptions,
   SplitActionOptions,
   SwitchOptions,
+  TabItem,
+  TabsOptions,
+  TabsVariant,
   ToastItemOptions,
   ToastOptions,
   ToastPosition,
   ToolbarActionItem,
   ToolbarOptions,
+  TooltipOptions,
 } from "../types/Types.ts";
 import type { MetaballMotionMode } from "../core/MetaballUtils.ts";
+import type { TooltipPlacement } from "../core/PrimitivesUtils.ts";
+import type { SpringPresetName } from "../core/Spring.ts";
 import { LiquidGlass } from "../api/api.ts";
+import type { LiquidGlassBottomSheet } from "../components/bottomSheet.ts";
 import type { LiquidGlassButton } from "../components/button.ts";
 import type { LiquidGlassDock } from "../components/dock.ts";
 import type { LiquidGlassDropdownMenu } from "../components/dropdownMenu.ts";
@@ -56,8 +64,10 @@ import type { LiquidGlassSlideConfirm } from "../components/slideConfirm.ts";
 import type { LiquidGlassSlider } from "../components/slider.ts";
 import type { LiquidGlassSplitAction } from "../components/splitAction.ts";
 import type { LiquidGlassSwitch } from "../components/switch.ts";
+import type { LiquidGlassTabs } from "../components/tabs.ts";
 import type { LiquidGlassToast } from "../components/toast.ts";
 import type { LiquidGlassToolbar } from "../components/toolbar.ts";
+import type { LiquidGlassTooltip } from "../components/tooltip.ts";
 import type { LiquidGlassMetaballCluster } from "../effects/MetaballCluster.ts";
 
 import {
@@ -1367,10 +1377,105 @@ export class LiquidGlassToolbarElement extends BaseHTMLElement {
   }
 }
 
+export class LiquidGlassBottomSheetElement extends BaseHTMLElement {
+  private _instance: LiquidGlassBottomSheet | null = null;
+  get instance(): LiquidGlassBottomSheet | null {
+    return this._instance;
+  }
+  connectedCallback(): void {
+    if (this._instance) return;
+    const snapPoints = parseJsonAttr<number[]>(this, "snap-points", [0.46, 0.84]);
+    const opts: BottomSheetOptions = {
+      title: this.getAttribute("title") ?? "Glass Sheet",
+      subtitle: this.getAttribute("subtitle") ?? undefined,
+      badge: this.getAttribute("badge") ?? undefined,
+      open: parseBoolAttr(this, "open") ?? false,
+      placement: (this.getAttribute("placement") as "fixed" | "contained") ?? "fixed",
+      snapPoints,
+      springPreset: (this.getAttribute("spring-preset") as SpringPresetName) ?? "sheet",
+      accentColor: this.getAttribute("accent-color") ?? undefined,
+      ...readOpticalAttrs(this),
+      onOpenChange: (open) => {
+        this.dispatchEvent(new CustomEvent("open-change", { detail: { open }, bubbles: true }));
+      },
+      onSnapChange: (index, ratio) => {
+        this.dispatchEvent(
+          new CustomEvent("snap-change", { detail: { index, ratio }, bubbles: true })
+        );
+      },
+    };
+    this._instance = LiquidGlass.createBottomSheet(this as unknown as HTMLElement, opts);
+  }
+  disconnectedCallback(): void {
+    this._instance?.destroy();
+    this._instance = null;
+  }
+}
+
+export class LiquidGlassTooltipElement extends BaseHTMLElement {
+  private _instance: LiquidGlassTooltip | null = null;
+  get instance(): LiquidGlassTooltip | null {
+    return this._instance;
+  }
+  connectedCallback(): void {
+    if (this._instance) return;
+    const opts: TooltipOptions = {
+      content: this.getAttribute("content") ?? "Glass tooltip",
+      title: this.getAttribute("title") ?? undefined,
+      shortcut: this.getAttribute("shortcut") ?? undefined,
+      triggerLabel: this.getAttribute("trigger-label") ?? "Hover info",
+      placement: (this.getAttribute("placement") as TooltipPlacement) ?? "top",
+      springPreset: (this.getAttribute("spring-preset") as SpringPresetName) ?? "snappy",
+      positioning: (this.getAttribute("positioning") as "fixed" | "contained") ?? "fixed",
+      accentColor: this.getAttribute("accent-color") ?? undefined,
+      ...readOpticalAttrs(this),
+      onOpenChange: (open) => {
+        this.dispatchEvent(new CustomEvent("open-change", { detail: { open }, bubbles: true }));
+      },
+    };
+    this._instance = LiquidGlass.createTooltip(this as unknown as HTMLElement, opts);
+  }
+  disconnectedCallback(): void {
+    this._instance?.destroy();
+    this._instance = null;
+  }
+}
+
+export class LiquidGlassTabsElement extends BaseHTMLElement {
+  private _instance: LiquidGlassTabs | null = null;
+  get instance(): LiquidGlassTabs | null {
+    return this._instance;
+  }
+  connectedCallback(): void {
+    if (this._instance) return;
+    const items = parseJsonAttr<TabItem[]>(this, "items", [
+      { id: "optics", label: "Optics", content: "Refractive Snell bezel controls." },
+      { id: "motion", label: "Motion", content: "Unified damped spring presets." },
+    ]);
+    const opts: TabsOptions = {
+      items,
+      value: this.getAttribute("value") ?? items[0]?.id,
+      variant: (this.getAttribute("variant") as TabsVariant) ?? "pill",
+      fitted: parseBoolAttr(this, "fitted") ?? false,
+      springPreset: (this.getAttribute("spring-preset") as SpringPresetName) ?? "snappy",
+      accentColor: this.getAttribute("accent-color") ?? undefined,
+      ...readOpticalAttrs(this),
+      onChange: (id, item, index) => {
+        this.dispatchEvent(new CustomEvent("change", { detail: { id, item, index }, bubbles: true }));
+      },
+    };
+    this._instance = LiquidGlass.createTabs(this as unknown as HTMLElement, opts);
+  }
+  disconnectedCallback(): void {
+    this._instance?.destroy();
+    this._instance = null;
+  }
+}
+
 let _elementsDefined = false;
 
 /**
- * Register all 23 Liquid Glass Web Components. Safe to call multiple times.
+ * Register all 26 Liquid Glass Web Components. Safe to call multiple times.
  */
 export function defineLiquidGlassElements(): void {
   if (_elementsDefined || typeof customElements === "undefined") return;
@@ -1400,6 +1505,9 @@ export function defineLiquidGlassElements(): void {
     ["liquid-glass-metaballs", LiquidGlassMetaballsElement],
     ["liquid-glass-navbar", LiquidGlassNavbarElement],
     ["liquid-glass-toolbar", LiquidGlassToolbarElement],
+    ["liquid-glass-bottom-sheet", LiquidGlassBottomSheetElement],
+    ["liquid-glass-tooltip", LiquidGlassTooltipElement],
+    ["liquid-glass-tabs", LiquidGlassTabsElement],
   ];
 
   for (const [tag, ctor] of registry) {

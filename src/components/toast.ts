@@ -16,7 +16,7 @@ import type {
   ToastPosition,
   ToastTone,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   TOAST_LIQUID_SPRINGS,
   computeToastEvictions,
@@ -811,11 +811,11 @@ export class LiquidGlassToast {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || !entry.el.isConnected) {
-      result.svg.remove();
+      releaseFilterResult(result);
       return;
     }
 
-    entry.filter?.svg.remove();
+    releaseFilterResult(entry.filter);
     entry.filter = result;
 
     const placeholder = entry.el.querySelector("svg:last-child");
@@ -944,7 +944,7 @@ export class LiquidGlassToast {
   private _removeImmediate(entry: ActiveToastEntry): void {
     const prevTops = this.reducedMotion ? null : this._captureLayoutTops();
     entry.resizeObserver?.disconnect();
-    entry.filter?.svg.remove();
+    releaseFilterResult(entry.filter);
     entry.el.remove();
     this.entries = this.entries.filter((e) => e.id !== entry.id);
     if (prevTops) {
@@ -1133,7 +1133,7 @@ export class LiquidGlassToast {
     }
     this.entries.forEach((e) => {
       e.resizeObserver?.disconnect();
-      e.filter?.svg.remove();
+      releaseFilterResult(e.filter);
     });
     this.entries = [];
     this.stackEl.remove();
