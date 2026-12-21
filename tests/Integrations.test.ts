@@ -106,6 +106,9 @@ test("React integration factory exposes typed hooks and SSR-safe null ref callba
   assert.equal(typeof hooks.useLiquidGlassMetaballs, "function");
   assert.equal(typeof hooks.useLiquidGlassNavbar, "function");
   assert.equal(typeof hooks.useLiquidGlassToolbar, "function");
+  assert.equal(typeof hooks.useLiquidGlassBottomSheet, "function");
+  assert.equal(typeof hooks.useLiquidGlassTooltip, "function");
+  assert.equal(typeof hooks.useLiquidGlassTabs, "function");
 
   const hookResult = hooks.useLiquidGlassCard({ refractiveIndex: 1.8 });
   assert.deepEqual(hookResult.ref, { current: null });
@@ -132,7 +135,7 @@ test("React integration factory exposes typed hooks and SSR-safe null ref callba
   assert.equal(destroyCalls, 1);
 });
 
-test("package entry re-exports all 23 React 19 cleanup refs and Web Components", async () => {
+test("package entry re-exports all 26 React 19 cleanup refs and Web Components", async () => {
   const { readFile } = await import("node:fs/promises");
   const indexSource = await readFile(new URL("../src/index.ts", import.meta.url), "utf8");
   const reactSource = await readFile(new URL("../src/integrations/react.ts", import.meta.url), "utf8");
@@ -162,6 +165,9 @@ test("package entry re-exports all 23 React 19 cleanup refs and Web Components",
     "liquidGlassMetaballsRef",
     "liquidGlassNavbarRef",
     "liquidGlassToolbarRef",
+    "liquidGlassBottomSheetRef",
+    "liquidGlassTooltipRef",
+    "liquidGlassTabsRef",
   ];
   for (const name of expectedRefs) {
     assert.match(reactSource, new RegExp(`export function ${name}\\b`), `react.ts missing ${name}`);
@@ -192,6 +198,9 @@ test("package entry re-exports all 23 React 19 cleanup refs and Web Components",
     ["liquid-glass-metaballs", "LiquidGlassMetaballsElement"],
     ["liquid-glass-navbar", "LiquidGlassNavbarElement"],
     ["liquid-glass-toolbar", "LiquidGlassToolbarElement"],
+    ["liquid-glass-bottom-sheet", "LiquidGlassBottomSheetElement"],
+    ["liquid-glass-tooltip", "LiquidGlassTooltipElement"],
+    ["liquid-glass-tabs", "LiquidGlassTabsElement"],
   ];
   for (const [tag, className] of expectedElements) {
     assert.match(elementsSource, new RegExp(`export class ${className}\\b`), `elements.ts missing ${className}`);
@@ -231,6 +240,15 @@ test("liquidGlassTailwindPlugin registers base vars, components, utilities, and 
   }
   assert.ok(cssSource.includes(".lg-navbar-shell"), "liquid-glass.css missing .lg-navbar-shell");
   assert.ok(cssSource.includes(".lg-toolbar-shell"), "liquid-glass.css missing .lg-toolbar-shell");
+  assert.ok(cssSource.includes(".lg-tabs-shell"), "liquid-glass.css missing .lg-tabs-shell");
+  assert.ok(cssSource.includes(".lg-tooltip-shell"), "liquid-glass.css missing .lg-tooltip-shell");
+  assert.ok(cssSource.includes(".lg-sheet-shell"), "liquid-glass.css missing .lg-sheet-shell");
+  assert.ok(cssSource.includes('[data-lg-theme="light"]'), "liquid-glass.css missing light theme selector");
+  assert.ok(cssSource.includes('[data-lg-theme="auto"]'), "liquid-glass.css missing auto theme selector");
+  assert.ok(cssSource.includes("@supports not (backdrop-filter: url("), "liquid-glass.css missing Safari/Firefox fallback query");
+  assert.ok(cssSource.includes("prefers-reduced-transparency"), "liquid-glass.css missing reduced transparency support");
+  assert.ok(cssSource.includes("safe-area-inset-bottom"), "liquid-glass.css missing safe-area inset");
+  assert.ok(cssSource.includes("touch-action: manipulation"), "liquid-glass.css missing touch-action polish");
 });
 
 test("Tailwind v4 stylesheet defines @theme tokens and utilities matching live recipes", async () => {
@@ -251,6 +269,11 @@ test("Tailwind v4 stylesheet defines @theme tokens and utilities matching live r
     "@utility lg-rim-prism",
     "@utility lg-navbar-shell",
     "@utility lg-toolbar-shell",
+    "@utility lg-tabs-shell",
+    "@utility lg-tooltip-shell",
+    "@utility lg-sheet-shell",
+    "@utility lg-theme-light",
+    "@utility lg-theme-dark",
   ]) {
     assert.ok(tw4.includes(directive), `tailwind-v4.css missing ${directive}`);
   }

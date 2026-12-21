@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 *.local
+liquid.env
 
 # Editor directories and files
 .vscode/*
@@ -31,4 +32,3 @@ dist-ssr
 /src/components/switch.js
 /src/types/Types.js
 /src/utils/utils.js
-liquid.env

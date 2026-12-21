@@ -30,6 +30,11 @@ A physically accurate glass UI component library. Every surface bends light usin
   - [Button — `LiquidGlass.createButton()`](#button--liquidglasscreatebutton)
   - [Toast Notifications — `LiquidGlass.createToast()`](#toast-notifications--liquidglasscreatetoast)
   - [Modal Dialog — `LiquidGlass.createModal()`](#modal-dialog--liquidglasscreatemodal)
+  - [Expandable Card — `LiquidGlass.createExpandableCard()`](#expandable-card--liquidglasscreateexpandablecard)
+  - [Navbar & Floating Toolbar — `createNavbar()` / `createToolbar()`](#navbar--floating-toolbar--createnavbar--createtoolbar)
+  - [Bottom Sheet — `LiquidGlass.createBottomSheet()`](#bottom-sheet--liquidglasscreatebottomsheet)
+  - [Tooltip — `LiquidGlass.createTooltip()`](#tooltip--liquidglasscreatetooltip)
+  - [Tabs — `LiquidGlass.createTabs()`](#tabs--liquidglasscreatetabs)
 - [Optical Effects](#optical-effects)
   - [Glow Pulse — `LiquidGlass.addGlowPulse()`](#glow-pulse--liquidglassaddglowpulse)
   - [Shatter — `LiquidGlass.addShatter()`](#shatter--liquidglassaddshatter)
@@ -95,16 +100,15 @@ where force = (target - value) · stiffness
 
 This is Hooke's Law with damping — the standard equation for a damped harmonic oscillator. The `isSettled()` check stops the rAF loop once both displacement and velocity are below 0.001, preventing unnecessary frames when nothing is moving.
 
-Spring presets used across components:
+Unified `SPRING_PRESETS` shared across components (`import { SPRING_PRESETS, resolveSpringPreset, sampleDampedSpring } from '@kennejunior/liquidglass'`):
 
-| Property                | Stiffness                  | Damping | Character                 |
-|-------------------------|----------------------------|---------|---------------------------|
-| Thumb position (switch) | 1000                       | 80      | Smooth, slight overshoot  |
-| Scale squish (both)     | 2000                       | 80      | Snappy, minimal overshoot |
-| Brightness (both)       | 2000                       | 80      | Snappy                    |
-| Track colour (switch)   | 1000                       | 80      | Smooth                    |
-| Refraction pulse (both) | 100                        | 10      | Bouncy, visible overshoot |
-| Tilt (surface)          | configurable via `maxTilt` | —       | Smooth                    |
+| Preset   | Stiffness | Damping | `dampingRatio` | `naturalFreq` | Duration | Character |
+|----------|-----------|---------|----------------|---------------|----------|-----------|
+| `snappy` | `460`     | `32`    | `0.82`         | `14.0`        | `220ms`  | Crisp tabs, tooltips, and toolbar highlights |
+| `gentle` | `300`     | `28`    | `0.88`         | `10.5`        | `320ms`  | Soft opacity & ambient reveals |
+| `bouncy` | `380`     | `22`    | `0.68`         | `12.2`        | `420ms`  | Staggered child entrances & playful lifts |
+| `sheet`  | `340`     | `30`    | `0.82`         | `11.4`        | `380ms`  | Bottom sheets & accordion expansions |
+| `crisp`  | `520`     | `42`    | `0.96`         | `11.0`        | `200ms`  | Near-critical dismissals without wobble |
 
 ### SVG filter pipeline
 
@@ -759,6 +763,98 @@ modal.open();
 
 ---
 
+## Expandable Card — `LiquidGlass.createExpandableCard()`
+
+Accessible collapsible card (`aria-expanded`, `aria-controls`, `role="region"`, Escape collapse) with wall-clock `requestAnimationFrame` damped spring accordion motion (`SPRING_PRESETS.sheet` / `crisp`) and staggered child entrances (`SPRING_PRESETS.bouncy`). Writes element-level `--lg-*` properties so global `:root` defaults never shadow per-card options.
+
+```ts
+const card = LiquidGlass.createExpandableCard('#panel', {
+  title: 'Optical Metrics',
+  subtitle: 'Snell displacement summary',
+  badge: 'LIVE',
+  expanded: false,
+  blur: 14,
+  content: '<p>Detailed metrics staggered smoothly on expand.</p>',
+});
+card.toggle();
+```
+
+---
+
+## Navbar & Floating Toolbar — `createNavbar()` / `createToolbar()`
+
+Responsive navigation primitives backed by `ResizeObserver`:
+- **`LiquidGlassNavbar`**: Scroll-reactive sticky header bar that auto-collapses into a frosted glass mobile dropdown drawer when width is constrained.
+- **`LiquidGlassToolbar`**: Floating pill action bar with spring-gliding highlight (`SPRING_PRESETS.snappy` / `gentle`), keyboard Left/Right navigation, and auto-compact icon-only mode on narrow screens.
+
+Both ship zero-JS SSR shells (`.lg-navbar-shell`, `.lg-toolbar-shell`) in `liquid-glass.css` and `tailwind-v4.css`.
+
+---
+
+## Bottom Sheet — `LiquidGlass.createBottomSheet()`
+
+Draggable detent-based glass overlay (`fixed` viewport modal or `contained` preview frame). Tracks pointer flick velocity (`px/ms`) via `computeSheetSnapTarget`, animates between detents with `SPRING_PRESETS.sheet` / `crisp`, dims the backdrop scrim, closes on Escape or scrim click, and restores focus cleanly.
+
+```ts
+const sheet = LiquidGlass.createBottomSheet('#sheet-host', {
+  title: 'Preset Inspector',
+  placement: 'contained', // or 'fixed'
+  snapPoints: [0.46, 0.84],
+  springPreset: 'sheet',
+  content: '<p>Drag handle up/down or flick to dismiss.</p>',
+});
+sheet.open(0); // peek detent
+```
+
+- **React 19 Ref / Hook**: `liquidGlassBottomSheetRef`, `useLiquidGlassBottomSheet`
+- **Web Component**: `<liquid-glass-bottom-sheet placement="contained" snap-points="[0.46,0.84]">`
+- **Zero-JS CSS Shell**: `.lg-sheet-shell`
+
+---
+
+## Tooltip — `LiquidGlass.createTooltip()`
+
+Accessible hover/focus glass tooltip with automatic edge-flipping and viewport clamping (`computeTooltipPosition`), directional caret arrow tracking, optional `shortcut` kbd badge, hover delay / hide delay, optional `interactive` hover bridge, and `aria-describedby` wiring.
+
+```ts
+const tip = LiquidGlass.createTooltip('#toolbar', {
+  target: myButton, // or pass triggerLabel to auto-create a trigger button
+  placement: 'top',
+  title: 'Apply Refraction',
+  content: 'Rebuilds displacement map with current IOR.',
+  shortcut: '⌘R',
+  springPreset: 'snappy',
+});
+```
+
+- **React 19 Ref / Hook**: `liquidGlassTooltipRef`, `useLiquidGlassTooltip`
+- **Web Component**: `<liquid-glass-tooltip trigger-label="Info" content="Snell optics" shortcut="⌘I">`
+- **Zero-JS CSS Shell**: `.lg-tooltip-shell`
+
+---
+
+## Tabs — `LiquidGlass.createTabs()`
+
+Accessible tabbed container (`role="tablist"` / `tab` / `tabpanel`) with `"pill"` and `"underline"` variants, spring-gliding indicator driven by `SPRING_PRESETS`, directional panel reveal transitions, horizontal scroll safety on narrow screens, and Arrow/Home/End keyboard navigation skipping disabled tabs (`stepTabIndex`, `boundaryTabIndex`).
+
+```ts
+const tabs = LiquidGlass.createTabs('#tabs-host', {
+  variant: 'pill', // or 'underline'
+  springPreset: 'snappy',
+  items: [
+    { id: 'optics', label: 'Optics', badge: 'n=1.52', content: 'Snell bezel settings.' },
+    { id: 'motion', label: 'Motion', content: 'Unified damped spring presets.' },
+  ],
+  onChange: (id) => console.log('Active tab:', id),
+});
+```
+
+- **React 19 Ref / Hook**: `liquidGlassTabsRef`, `useLiquidGlassTabs`
+- **Web Component**: `<liquid-glass-tabs variant="pill" spring-preset="snappy">`
+- **Zero-JS CSS Shell**: `.lg-tabs-shell`
+
+---
+
 ## Optical Effects
 
 ### Glow Pulse — `LiquidGlass.addGlowPulse()`
@@ -889,13 +985,11 @@ export function ControlDeck() {
 
 ### Filter cache
 
-`buildGlassFilterAsync` delegates to `sharedFilterBuilder` (an instance of `GlassFilterBuilder`). Heavy 1D/2D Snell displacement maps and specular highlights are baked once per unique geometry + optics signature and cached in `mapCache` as PNG `blob:` URLs:
+`buildGlassFilterAsync` delegates to `sharedFilterBuilder` (an instance of `GlassFilterBuilder`), backed by the **48-entry ref-counted `OpticalMapCache`** (`src/core/LruCache.ts`). Heavy 1D/2D Snell displacement maps and specular highlights are baked once per canonical quantized signature (excluding CSS-only props like blur/saturation/tilt so sliders don't thrash cache entries):
 
-```text
-key = `${W}_${H}_${R}_${shape}_${curvature}_${smoothKey}_${refractiveIndex}_${glassThickness}_${bezelWidth}_${maskUrl || "sdf"}`
-```
-
-Each element still receives its own lightweight `<svg>` filter node referencing those cached PNG URLs, so per-instance springs can animate `scale` and R/B dispersion offsets independently without interfering with other elements of the same size.
+- **Canonical key serialization** (`serializeOpticalMapKey`): explicit defaults, delimiter-safe field encoding, and dimension/ratio quantization scoped by shape and rendering tier (`ultra` / `eco`).
+- **True LRU hit promotion & in-flight deduplication**: cache hits promote entries to most-recently-used, and concurrent identical requests share one bake promise.
+- **Ref-counted blob URL safety**: active mounted surfaces hold leases; `URL.revokeObjectURL` only fires via `safeRevokeObjectUrl` once an evicted entry's ref-count reaches zero (non-`blob:` URLs are ignored). Every component's `destroy()` releases its lease via `releaseFilterResult`.
 
 Because baking is async on first creation, components remain interactive immediately and upgrade visually once the filter promise resolves. A sequence/destruction guard prevents stale async callbacks from mutating destroyed or rebuilt elements.
 
