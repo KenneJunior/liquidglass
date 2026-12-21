@@ -14,8 +14,8 @@ import {
   removeComparePresetAt,
   setComparePresetAt,
   setCompareShape,
-} from "../src/playground/presetCompare.ts";
-import { OPTICAL_PRESETS } from "../src/playground/presetCatalog.ts";
+} from "../src/playground/presetCompare";
+import { OPTICAL_PRESETS } from "../src/playground/presetCatalog";
 
 const BUILT_IN_KEYS = Object.keys(OPTICAL_PRESETS);
 
