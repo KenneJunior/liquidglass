@@ -10,12 +10,17 @@
   --lg-glass-thickness: 120;
   --lg-bezel-width: 28;
   --lg-refraction-scale: 1.4;
-  --lg-aberration: 0.45;
+  --lg-aberration: 0;
   --lg-specular-alpha: 0.72;
   --lg-corner-smoothing: 2.6;
-  --lg-blur: 8;
-  --lg-saturation: 1.45;
-  --lg-brightness: 0.96;
+  --lg-max-tilt: 0;
+  --lg-magnetic-pull: 0;
+  --lg-elasticity: 0;
+  --lg-hover-glow: 0;
+  --lg-caustics: 0;
+  --lg-blur: 0;
+  --lg-saturation: 1;
+  --lg-brightness: 1;
   --lg-grain: 0;
   --lg-surface-bg: rgba(255, 255, 255, 0.06);
   --lg-surface-border: rgba(255, 255, 255, 0.18);
@@ -42,12 +47,12 @@
   background: var(--lg-surface-bg, rgba(255, 255, 255, 0.06));
   border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.18));
   color: var(--lg-surface-fg, #f8fafc);
-  backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
+  backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
+  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
   box-shadow:
     0 18px 46px rgba(0, 0, 0, 0.28),
     inset 0 1px 0 rgba(255, 255, 255, calc(0.28 * var(--lg-specular-alpha, 0.72))),
@@ -62,12 +67,12 @@
   background: var(--lg-surface-bg, rgba(255, 255, 255, 0.06));
   border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.18));
   color: var(--lg-surface-fg, #f8fafc);
-  backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
+  backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
+  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
   box-shadow:
     0 22px 54px rgba(0, 0, 0, 0.34),
     inset 0 1px 0 rgba(255, 255, 255, calc(0.32 * var(--lg-specular-alpha, 0.72))),
@@ -86,12 +91,12 @@
   background: var(--lg-surface-bg, rgba(255, 255, 255, 0.08));
   border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.2));
   color: var(--lg-surface-fg, #f8fafc);
-  backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
+  backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
+  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
   box-shadow:
     0 10px 28px rgba(0, 0, 0, 0.22),
     inset 0 1px 0 rgba(255, 255, 255, calc(0.34 * var(--lg-specular-alpha, 0.72)));
@@ -108,12 +113,12 @@
   background: var(--lg-surface-bg, rgba(255, 255, 255, 0.08));
   border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.2));
   color: var(--lg-surface-fg, #f8fafc);
-  backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
+  backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
+  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
   box-shadow:
     0 12px 32px rgba(0, 0, 0, 0.26),
     inset 0 1px 1px rgba(255, 255, 255, calc(0.38 * var(--lg-specular-alpha, 0.72)));
@@ -133,10 +138,10 @@
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: var(--lg-surface-fg, #f8fafc);
-  backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45));
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45));
+  backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1));
+  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1));
   box-shadow:
     0 8px 22px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.32);
@@ -163,10 +168,10 @@
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: var(--lg-surface-fg, #f8fafc);
-  backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45));
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45));
+  backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1));
+  -webkit-backdrop-filter: blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
   outline: none;
   transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
