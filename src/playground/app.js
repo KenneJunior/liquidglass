@@ -1,6 +1,8 @@
         import {
             LiquidGlass,
             DEFAULT_PRESET_CATEGORY,
+            DEFAULT_STAGE_BACKDROP_MODE,
+            STAGE_BACKDROP_ORDER,
             STAGE_BACKDROP_PRESETS,
             normalizePresetCategory,
             normalizeStageBackdropMode,
@@ -13,64 +15,52 @@
             createTypographyMaskUrl,
             normalizeSvgMaskMarkup,
             svgToMaskDataUrl,
-            cloneStockAssets,
-            computeStockStats7D,
-            computeSmoothSplinePath,
-            computeStockChartScene,
-            findNearestChartIndex,
-            stepSimulatedMarketTick,
             normalizePerformanceMode,
+            describeSimulatedEngine,
         } from '../index.ts';
-        import classicDarkWallpaperUrl from '../wallpaper.jpg';
-        import studioDefaultBgUrl from '../assets/images/optical_default_bg_1797818533668.jpg';
-        const opticalLightBgUrl = studioDefaultBgUrl;
+        import studioWallpaperUrl from '../wallpaper.jpg';
+        import opticalDarkBgUrl from '../assets/images/optical_default_bg_1797818533668.jpg';
+        import opticalLightBgUrl from '../assets/images/optical_light_studio_bg_1797819641597.jpg';
         import opticalImageBgUrl from '../assets/images/optical_image_bg_1797818534054.jpg';
-        const studioNeonBgUrl = studioDefaultBgUrl;
-        const studioAuroraBgUrl = opticalImageBgUrl;
-        const studioChromeBgUrl = studioDefaultBgUrl;
-        const studioBotanicalBgUrl = opticalImageBgUrl;
-        const studioDuneBgUrl = studioDefaultBgUrl;
-        import {
-            DEFAULT_BACKDROP_ID,
-            getBackdropMeta,
-            getNextBackdropId,
-            isLightBackdrop,
-            normalizePlaygroundBackdropId,
-            toCoreBackdropMode,
-        } from './backdropCatalog.ts';
-        import {
-            HOLD_MOVE_CANCEL_PX,
-            HOLD_RING_DELAY_MS,
-            HOLD_TRIGGER_MS,
-            SHAPE_STUDIO_STORAGE_KEY,
-            buildTransformCssClasses,
-            clampScale,
-            clampStudioPopoverPos,
-            computeAngleDeltaDeg,
-            computeHoldProgress,
-            computePointerAngleDeg,
-            computeStaticTransformCss,
-            createDefaultCardTransform,
-            isDefaultCardTransform,
-            normalizeAngleDeg,
-            sanitizeCardTransform,
-            sanitizeSavedTransforms,
-        } from './shapeStudio.ts';
+        import studioAuroraBgUrl from '../assets/images/studio_aurora_bg_1797819642187.jpg';
+        import studioNeonBgUrl from '../assets/images/studio_neon_reflections_bg_1797819643087.jpg';
+        import studioMarbleBgUrl from '../assets/images/studio_marble_gold_bg_1797819642940.jpg';
+        import studioBotanicalBgUrl from '../assets/images/studio_botanical_glass_bg_1797819644662.jpg';
+        import studioHorizonBgUrl from '../assets/images/studio_horizon_dunes_bg_1797819643870.jpg';
         import { createA11yAuditController } from './a11yAudit.ts';
         import { createPresetShareController } from './presetShare.ts';
         import {
-            initCompareShowcase,
-            initChromeShowcase,
-            initTailwindRecipeBar,
-            getTailwindRecipeCode,
-            setTailwindRecipeBarVisible,
-        } from './milestoneExtras.ts';
-        import { initPrimitivesShowcase } from './primitivesShowcase.ts';
+            getVar,
+            setVar,
+            hexToRgba,
+            hexToRgbArr,
+            bindPanelRange,
+            debounce,
+            showToast,
+            log,
+        } from './modules/domUtils.js';
+        import { startFpsMonitor } from './modules/fpsMonitor.js';
+        import { initHelpTooltips } from './modules/helpTooltips.js';
+        import { initBackgroundMotionTools } from './modules/backgroundMotion.js';
+        import { createSplitCompareController } from './modules/splitCompare.js';
+        import { initUxShell } from './modules/uxShell.js';
         import {
-            DEFAULT_BG_MOTION,
-            computeBgMotionCssVars,
-            normalizeBgMotion,
-        } from './bgMotion.ts';
+            LONG_PRESS_DURATION_MS,
+            SHAPE_MORPH_LABELS,
+            SHAPE_PRISM_LABELS,
+            clampShapeScale,
+            computePointerAngleDeg,
+            computeRotatedAngleDeg,
+            computeScaledRatio,
+            createDefaultShapeTransform,
+            cycleShapeMorph,
+            cycleShapePrism,
+            formatAngleReadout,
+            formatScaleReadout,
+            isShapeTransformModified,
+            normalizeAngleDeg,
+            shouldCancelLongPress,
+        } from './shapeTransform.ts';
         import {
             OPTICAL_PRESETS,
             PRESET_DWELL_MS_DESKTOP,
@@ -81,17 +71,42 @@
             commitPresetPreview,
             closePresetPreview,
         } from './presetCatalog.ts';
-        const _rootStyle = document.documentElement.style;
-        _rootStyle.setProperty('--lg-wallpaper', `url("${classicDarkWallpaperUrl}")`);
-        _rootStyle.setProperty('--lg-studio-wallpaper', `url("${studioDefaultBgUrl}")`);
-        _rootStyle.setProperty('--lg-light-wallpaper', `url("${opticalLightBgUrl}")`);
-        _rootStyle.setProperty('--lg-default-image-wallpaper', `url("${opticalImageBgUrl}")`);
-        _rootStyle.setProperty('--lg-neon-wallpaper', `url("${studioNeonBgUrl}")`);
-        _rootStyle.setProperty('--lg-aurora-wallpaper', `url("${studioAuroraBgUrl}")`);
-        _rootStyle.setProperty('--lg-chrome-wallpaper', `url("${studioChromeBgUrl}")`);
-        _rootStyle.setProperty('--lg-botanical-wallpaper', `url("${studioBotanicalBgUrl}")`);
-        _rootStyle.setProperty('--lg-dune-wallpaper', `url("${studioDuneBgUrl}")`);
-        document.body.setAttribute('data-stage-backdrop', DEFAULT_BACKDROP_ID);
+        import {
+            MIN_COMPARE_PRESETS,
+            MAX_COMPARE_PRESETS,
+            addComparePreset,
+            buildDefaultCompareKeys,
+            buildPresetCssVarsMap,
+            buildPresetSurfaceOptions,
+            computeCompareGridColumns,
+            createPresetCompareState,
+            formatOpticalSpecSummary,
+            removeComparePresetAt,
+            setComparePresetAt,
+            setCompareShape,
+        } from './presetCompare.ts';
+        import {
+            createTuningHistory,
+            pushHistorySnapshot,
+            undoHistory,
+            redoHistory,
+            getHistoryStats,
+            opticalSnapshotsEqual,
+            cloneOpticalSnapshot,
+        } from './tuningHistory.ts';
+        import {
+            validateCustomBackdropFile,
+        } from './exportHelpers.ts';
+        document.documentElement.style.setProperty('--lg-studio-wallpaper', `url("${studioWallpaperUrl}")`);
+        document.documentElement.style.setProperty('--lg-dark-wallpaper', `url("${opticalDarkBgUrl}")`);
+        document.documentElement.style.setProperty('--lg-light-wallpaper', `url("${opticalLightBgUrl}")`);
+        document.documentElement.style.setProperty('--lg-default-image-wallpaper', `url("${opticalImageBgUrl}")`);
+        document.documentElement.style.setProperty('--lg-aurora-wallpaper', `url("${studioAuroraBgUrl}")`);
+        document.documentElement.style.setProperty('--lg-neon-wallpaper', `url("${studioNeonBgUrl}")`);
+        document.documentElement.style.setProperty('--lg-marble-wallpaper', `url("${studioMarbleBgUrl}")`);
+        document.documentElement.style.setProperty('--lg-botanical-wallpaper', `url("${studioBotanicalBgUrl}")`);
+        document.documentElement.style.setProperty('--lg-horizon-wallpaper', `url("${studioHorizonBgUrl}")`);
+        document.documentElement.style.setProperty('--lg-hold-ms', `${LONG_PRESS_DURATION_MS}ms`);
 
 
         // ═══════════════════════════════════════════════════════════════
@@ -109,8 +124,6 @@
         let toastInstance = null;
         let modalTriggerBtn = null;
         let modalInstance = null;
-        let expandablePrimaryInstance = null;
-        let expandableSecondaryInstance = null;
         let a11yAuditController = null;
         const expandableOpts = {
             expanded: false,
@@ -129,9 +142,15 @@
             hoverGlow: 0.24,
             caustics: 0.18,
         };
-        let stageBackdropMode = DEFAULT_BACKDROP_ID;
+        let stageBackdropMode = DEFAULT_STAGE_BACKDROP_MODE;
         let customBackdropObjectUrl = null;
+        let customBackdropFilename = null;
         let activeTab = 'surface';
+        let tuningHistory = createTuningHistory(null);
+        let isApplyingHistory = false;
+        let historyDebounceTimer = null;
+        let historyReady = false;
+        const lazyTabInitialized = new Set(['surface']);
         let refractionEnabled = true;
         let aberrationEnabled = true;
         let specularEnabled = true;
@@ -541,29 +560,28 @@
                 });
         }
 
-        // Draggable stage surface cards + Long-Press Shape Studio
+        // Draggable & long-press transformable stage surface cards
         const CARD_POSITIONS_STORAGE_KEY = 'lg_card_positions_v1';
-        const HOLD_RING_CIRCUMFERENCE = 2 * Math.PI * 22;
         const cardDragOffsets = new Map();
         const cardTransforms = new Map();
+        let activeTransformCard = null;
+        let activeTransformTool = 'rotate';
         let topDraggedCardZ = 3;
-        let activeStudioCard = null;
-        let holdState = null;
         const resetPositionsBtn = document.getElementById('btn-reset-positions');
         const holdRingEl = document.getElementById('shape-hold-ring');
-        const holdFillEl = document.getElementById('shape-hold-fill');
-        const rotateRingEl = document.getElementById('shape-rotate-ring');
-        const rotateHandleEl = document.getElementById('shape-rotate-handle');
-        const studioPopoverEl = document.getElementById('shape-studio-popover');
-        const studioTitleEl = document.getElementById('ss-title');
-        const studioAngleEl = document.getElementById('ss-angle-readout');
-        const studioScaleEl = document.getElementById('ss-scale-readout');
-        const studioRotateSlider = document.getElementById('ss-rotate-slider');
-        const studioScaleSlider = document.getElementById('ss-scale-slider');
+        const transformHudEl = document.getElementById('shape-transform-hud');
+        const sthReadoutEl = document.getElementById('sth-readout');
+        const sthSpinBtn = document.getElementById('sth-spin');
+        const sthMorphBtn = document.getElementById('sth-morph');
+        const sthPrismBtn = document.getElementById('sth-prism');
+        const sthRotCcwBtn = document.getElementById('sth-rot-ccw');
+        const sthRotCwBtn = document.getElementById('sth-rot-cw');
+        const sthResetBtn = document.getElementById('sth-reset');
+        const sthCloseBtn = document.getElementById('sth-close');
 
         function getCardTransform(id) {
             if (!cardTransforms.has(id)) {
-                cardTransforms.set(id, createDefaultCardTransform());
+                cardTransforms.set(id, createDefaultShapeTransform());
             }
             return cardTransforms.get(id);
         }
@@ -589,23 +607,6 @@
             }
         }
 
-        function persistCardTransforms() {
-            const payload = {};
-            cardTransforms.forEach((state, id) => {
-                if (!id || isDefaultCardTransform(state)) return;
-                payload[id] = state;
-            });
-            try {
-                if (Object.keys(payload).length === 0) {
-                    localStorage.removeItem(SHAPE_STUDIO_STORAGE_KEY);
-                } else {
-                    localStorage.setItem(SHAPE_STUDIO_STORAGE_KEY, JSON.stringify(payload));
-                }
-            } catch {
-                // ignore storage failures in private mode
-            }
-        }
-
         function loadSavedCardPositions() {
             try {
                 const raw = localStorage.getItem(CARD_POSITIONS_STORAGE_KEY);
@@ -617,292 +618,153 @@
             }
         }
 
-        function loadSavedCardTransforms() {
-            try {
-                const raw = localStorage.getItem(SHAPE_STUDIO_STORAGE_KEY);
-                if (!raw) return {};
-                return sanitizeSavedTransforms(JSON.parse(raw));
-            } catch {
-                return {};
-            }
-        }
-
-        function applyCardTransform(card, { persist = false } = {}) {
-            if (!card) return;
-            const state = getCardTransform(card.id);
-            const staticCss = computeStaticTransformCss(state);
-            const fxClasses = buildTransformCssClasses(state);
-            card.classList.remove('lg-fx-flip', 'lg-fx-spin', 'lg-fx-breathe', 'lg-fx-jelly', 'lg-fx-orbit', 'lg-fx-prism');
-            fxClasses.forEach((cls) => card.classList.add(cls));
-
-            if (state.flipY) {
-                card.style.rotate = '';
-            } else {
-                card.style.rotate = staticCss.rotate;
-            }
-            card.style.scale = staticCss.scale;
-
-            const anims = [];
-            if (state.spin) anims.push('lg-card-spin 7.5s linear infinite');
-            if (state.jelly) anims.push('lg-card-jelly 1.5s ease-in-out infinite');
-            else if (state.breathe) anims.push('lg-card-breathe 3.2s ease-in-out infinite');
-            if (state.orbit) anims.push('lg-card-orbit 6.4s ease-in-out infinite');
-            if (state.prism) anims.push('lg-card-prism 3.6s linear infinite');
-            card.style.animation = anims.length ? anims.join(', ') : '';
-
-            if (activeStudioCard === card) {
-                positionShapeStudioUI();
-            }
-            syncResetPositionsButton();
-            if (persist) persistCardTransforms();
-        }
-
         function syncResetPositionsButton() {
             if (!resetPositionsBtn) return;
-            let dirty = false;
+            let modified = false;
             cardDragOffsets.forEach((pos) => {
-                if (Math.abs(pos.x) > 0.5 || Math.abs(pos.y) > 0.5) dirty = true;
+                if (Math.abs(pos.x) > 0.5 || Math.abs(pos.y) > 0.5) modified = true;
             });
-            if (!dirty) {
-                cardTransforms.forEach((t) => {
-                    if (!isDefaultCardTransform(t)) dirty = true;
-                });
-            }
-            resetPositionsBtn.disabled = !dirty;
+            cardTransforms.forEach((tx) => {
+                if (isShapeTransformModified(tx)) modified = true;
+            });
+            resetPositionsBtn.disabled = !modified;
         }
 
         function setCardOffset(card, x, y, { persist = false } = {}) {
             cardDragOffsets.set(card.id, { x, y });
             card.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
-            if (activeStudioCard === card) positionShapeStudioUI();
             syncResetPositionsButton();
+            if (activeTransformCard === card) positionTransformHud(card);
             if (persist) persistCardPositions();
         }
 
-        function cancelHoldGesture() {
-            if (!holdState) return;
-            if (holdState.rafId) cancelAnimationFrame(holdState.rafId);
-            holdState = null;
-            if (holdRingEl) holdRingEl.hidden = true;
-            if (holdFillEl) holdFillEl.style.strokeDashoffset = String(HOLD_RING_CIRCUMFERENCE);
+        function applyCardTransform(card) {
+            const tx = getCardTransform(card.id);
+            card.style.setProperty('--lg-card-scale', String(tx.scale));
+            if (tx.spinning) {
+                card.style.rotate = '';
+            } else {
+                card.style.rotate = `${tx.angleDeg}deg`;
+            }
+            card.style.scale = `${tx.scale}`;
+            card.classList.toggle('is-transform-spinning', tx.spinning);
+            card.classList.toggle('is-morph-liquid', tx.morph === 'liquid');
+            card.classList.toggle('is-morph-diamond', tx.morph === 'diamond');
+            card.classList.toggle('is-morph-jelly', tx.morph === 'jelly');
+            card.classList.toggle('is-morph-orbit', tx.morph === 'orbit');
+            card.classList.toggle('is-prism-chromatic', tx.prism === 'chromatic');
+            card.classList.toggle('is-prism-hyper', tx.prism === 'hyper');
+            syncResetPositionsButton();
+            if (activeTransformCard === card) {
+                syncTransformHudUI(card);
+                positionTransformHud(card);
+            }
         }
 
-        function positionShapeStudioUI() {
-            if (!activeStudioCard || !studioPopoverEl || studioPopoverEl.hidden) return;
-            const rect = activeStudioCard.getBoundingClientRect();
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            if (rotateRingEl) {
-                const diam = Math.round(Math.max(rect.width, rect.height) + 34);
-                const cx = rect.left + rect.width / 2;
-                const cy = rect.top + rect.height / 2;
-                rotateRingEl.style.width = `${diam}px`;
-                rotateRingEl.style.height = `${diam}px`;
-                rotateRingEl.style.left = `${Math.round(cx - diam / 2)}px`;
-                rotateRingEl.style.top = `${Math.round(cy - diam / 2)}px`;
-                const state = getCardTransform(activeStudioCard.id);
-                rotateRingEl.style.transform = `rotate(${state.rotateDeg}deg)`;
-                rotateRingEl.hidden = state.spin || state.flipY || state.orbit;
+        function positionTransformHud(card) {
+            if (!transformHudEl || !card) return;
+            const rect = card.getBoundingClientRect();
+            const hudW = transformHudEl.offsetWidth || 440;
+            const hudH = transformHudEl.offsetHeight || 42;
+            const minCenter = hudW / 2 + 12;
+            const maxCenter = window.innerWidth - hudW / 2 - 12;
+            const centerX = Math.max(minCenter, Math.min(maxCenter, rect.left + rect.width / 2));
+            let top = rect.top - hudH - 18;
+            if (top < 72) {
+                top = Math.min(window.innerHeight - hudH - 16, rect.bottom + 14);
             }
-            const popW = studioPopoverEl.offsetWidth || 278;
-            const popH = studioPopoverEl.offsetHeight || 290;
-            const pos = clampStudioPopoverPos(rect, popW, popH, vw, vh, 24);
-            studioPopoverEl.style.left = `${pos.left}px`;
-            studioPopoverEl.style.top = `${pos.top}px`;
+            transformHudEl.style.left = `${centerX.toFixed(1)}px`;
+            transformHudEl.style.top = `${top.toFixed(1)}px`;
         }
 
-        function syncShapeStudioControls() {
-            if (!activeStudioCard) return;
-            const state = getCardTransform(activeStudioCard.id);
-            const labelMap = {
-                'card-rect': 'Pill Rect',
-                'card-circle': 'Circle',
-                'card-square': 'Square',
-            };
-            if (studioTitleEl) {
-                studioTitleEl.textContent = labelMap[activeStudioCard.id] || 'Shape Studio';
+        function syncTransformHudUI(card) {
+            if (!transformHudEl || !card) return;
+            const tx = getCardTransform(card.id);
+            if (sthReadoutEl) {
+                sthReadoutEl.textContent = `${tx.spinning ? 'SPIN' : formatAngleReadout(tx.angleDeg)} · ${formatScaleReadout(tx.scale)}`;
             }
-            const roundedDeg = Math.round(state.rotateDeg);
-            if (studioAngleEl) studioAngleEl.textContent = `${roundedDeg}°`;
-            if (studioRotateSlider) studioRotateSlider.value = String(roundedDeg);
-            if (studioScaleEl) studioScaleEl.textContent = `${state.scale.toFixed(2)}×`;
-            if (studioScaleSlider) studioScaleSlider.value = String(state.scale);
-            studioPopoverEl?.querySelectorAll('[data-ss-fx]').forEach((chip) => {
-                const key = chip.getAttribute('data-ss-fx');
-                chip.setAttribute('aria-pressed', String(Boolean(state[key])));
+            transformHudEl.querySelectorAll('[data-sth-tool]').forEach((btn) => {
+                const isAct = btn.dataset.sthTool === activeTransformTool;
+                btn.classList.toggle('active', isAct);
+                btn.setAttribute('aria-pressed', String(isAct));
             });
-        }
-
-        function openShapeStudio(card) {
-            if (!card || !studioPopoverEl) return;
-            activeStudioCard = card;
-            card.style.zIndex = String(++topDraggedCardZ);
-            card.classList.add('is-hold-pop');
-            setTimeout(() => card.classList.remove('is-hold-pop'), 280);
-            try {
-                navigator.vibrate?.(12);
-            } catch {}
-            studioPopoverEl.hidden = false;
-            syncShapeStudioControls();
-            positionShapeStudioUI();
-            log(`shape studio opened → ${card.id}`, 'commit');
-        }
-
-        function closeShapeStudio() {
-            activeStudioCard = null;
-            if (studioPopoverEl) studioPopoverEl.hidden = true;
-            if (rotateRingEl) rotateRingEl.hidden = true;
-        }
-
-        function resetSingleShape(card) {
-            if (!card) return;
-            cardTransforms.set(card.id, createDefaultCardTransform());
-            applyCardTransform(card, { persist: true });
-            setCardOffset(card, 0, 0, { persist: true });
-            if (activeStudioCard === card) {
-                syncShapeStudioControls();
-                positionShapeStudioUI();
+            if (sthSpinBtn) {
+                sthSpinBtn.classList.toggle('active', tx.spinning);
+                sthSpinBtn.setAttribute('aria-pressed', String(tx.spinning));
             }
-            log(`shape reset → ${card.id}`, 'commit');
+            if (sthMorphBtn) {
+                sthMorphBtn.textContent = SHAPE_MORPH_LABELS[tx.morph] || 'Normal';
+                sthMorphBtn.classList.toggle('active', tx.morph !== 'none');
+            }
+            if (sthPrismBtn) {
+                sthPrismBtn.textContent = tx.prism === 'off' ? 'Prism' : SHAPE_PRISM_LABELS[tx.prism];
+                sthPrismBtn.classList.toggle('active', tx.prism !== 'off');
+            }
+        }
+
+        function openTransformHud(card) {
+            if (activeTransformCard && activeTransformCard !== card) {
+                activeTransformCard.classList.remove('is-transform-active', 'is-transform-rotating');
+            }
+            activeTransformCard = card;
+            card.classList.add('is-transform-active');
+            card.style.zIndex = String(++topDraggedCardZ);
+            if (transformHudEl) {
+                transformHudEl.hidden = false;
+                syncTransformHudUI(card);
+                requestAnimationFrame(() => positionTransformHud(card));
+            }
+        }
+
+        function closeTransformHud() {
+            if (activeTransformCard) {
+                activeTransformCard.classList.remove('is-transform-active', 'is-transform-rotating');
+                activeTransformCard = null;
+            }
+            if (transformHudEl) transformHudEl.hidden = true;
+        }
+
+        function showHoldRing(x, y) {
+            if (!holdRingEl) return;
+            holdRingEl.style.left = `${x}px`;
+            holdRingEl.style.top = `${y}px`;
+            holdRingEl.hidden = false;
+            holdRingEl.classList.remove('is-charging');
+            void holdRingEl.offsetWidth;
+            holdRingEl.classList.add('is-charging');
+        }
+
+        function hideHoldRing() {
+            if (!holdRingEl) return;
+            holdRingEl.classList.remove('is-charging');
+            holdRingEl.hidden = true;
+        }
+
+        function resetSingleCardTransform(card) {
+            if (!card) return;
+            cardTransforms.set(card.id, createDefaultShapeTransform());
+            applyCardTransform(card);
+            log(`transform reset → ${card.id}`, 'commit');
         }
 
         function resetSurfaceCardPositions() {
-            closeShapeStudio();
+            closeTransformHud();
             document.querySelectorAll('#card-rect, #card-circle, #card-square').forEach((card) => {
-                card.classList.remove('is-dragging');
-                cardTransforms.set(card.id, createDefaultCardTransform());
+                card.classList.remove('is-dragging', 'is-transform-active', 'is-transform-rotating');
+                cardTransforms.set(card.id, createDefaultShapeTransform());
                 applyCardTransform(card);
                 setCardOffset(card, 0, 0);
             });
             persistCardPositions();
-            persistCardTransforms();
             log('surface card layout → reset', 'commit');
-        }
-
-        function initShapeStudioBindings() {
-            document.getElementById('ss-close')?.addEventListener('click', closeShapeStudio);
-            document.getElementById('ss-done')?.addEventListener('click', closeShapeStudio);
-            document.getElementById('ss-reset-shape')?.addEventListener('click', () => {
-                if (activeStudioCard) resetSingleShape(activeStudioCard);
-            });
-            document.getElementById('ss-rot-zero')?.addEventListener('click', () => {
-                if (!activeStudioCard) return;
-                const state = getCardTransform(activeStudioCard.id);
-                state.rotateDeg = 0;
-                state.spin = false;
-                applyCardTransform(activeStudioCard, { persist: true });
-                syncShapeStudioControls();
-            });
-            studioPopoverEl?.querySelectorAll('[data-ss-rot-delta]').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    if (!activeStudioCard) return;
-                    const delta = parseFloat(btn.getAttribute('data-ss-rot-delta') || '0');
-                    const state = getCardTransform(activeStudioCard.id);
-                    state.spin = false;
-                    state.flipY = false;
-                    state.rotateDeg = normalizeAngleDeg(state.rotateDeg + delta);
-                    applyCardTransform(activeStudioCard, { persist: true });
-                    syncShapeStudioControls();
-                });
-            });
-            studioRotateSlider?.addEventListener('input', () => {
-                if (!activeStudioCard) return;
-                const state = getCardTransform(activeStudioCard.id);
-                state.spin = false;
-                state.flipY = false;
-                state.rotateDeg = normalizeAngleDeg(parseFloat(studioRotateSlider.value));
-                applyCardTransform(activeStudioCard);
-                syncShapeStudioControls();
-            });
-            studioRotateSlider?.addEventListener('change', () => {
-                if (activeStudioCard) persistCardTransforms();
-            });
-            studioScaleSlider?.addEventListener('input', () => {
-                if (!activeStudioCard) return;
-                const state = getCardTransform(activeStudioCard.id);
-                state.breathe = false;
-                state.jelly = false;
-                state.scale = clampScale(parseFloat(studioScaleSlider.value));
-                applyCardTransform(activeStudioCard);
-                syncShapeStudioControls();
-            });
-            studioScaleSlider?.addEventListener('change', () => {
-                if (activeStudioCard) persistCardTransforms();
-            });
-            studioPopoverEl?.querySelectorAll('[data-ss-fx]').forEach((chip) => {
-                chip.addEventListener('click', () => {
-                    if (!activeStudioCard) return;
-                    const key = chip.getAttribute('data-ss-fx');
-                    const state = getCardTransform(activeStudioCard.id);
-                    state[key] = !state[key];
-                    if (key === 'jelly' && state.jelly) state.breathe = false;
-                    if (key === 'breathe' && state.breathe) state.jelly = false;
-                    if (key === 'flipY' && state.flipY) state.spin = false;
-                    if (key === 'spin' && state.spin) state.flipY = false;
-                    applyCardTransform(activeStudioCard, { persist: true });
-                    syncShapeStudioControls();
-                    log(`${activeStudioCard.id} fx ${key} → ${state[key] ? 'on' : 'off'}`, 'live');
-                });
-            });
-
-            // Direct turntable drag-to-rotate handle around active shape
-            rotateHandleEl?.addEventListener('pointerdown', (e) => {
-                if (!activeStudioCard) return;
-                e.preventDefault();
-                e.stopPropagation();
-                const card = activeStudioCard;
-                const state = getCardTransform(card.id);
-                state.spin = false;
-                state.flipY = false;
-                const rect = card.getBoundingClientRect();
-                const cx = rect.left + rect.width / 2;
-                const cy = rect.top + rect.height / 2;
-                let lastAngle = computePointerAngleDeg(cx, cy, e.clientX, e.clientY);
-                const onMove = (me) => {
-                    const curAngle = computePointerAngleDeg(cx, cy, me.clientX, me.clientY);
-                    const delta = computeAngleDeltaDeg(lastAngle, curAngle);
-                    lastAngle = curAngle;
-                    state.rotateDeg = normalizeAngleDeg(state.rotateDeg + delta);
-                    applyCardTransform(card);
-                    syncShapeStudioControls();
-                };
-                const onUp = () => {
-                    window.removeEventListener('pointermove', onMove);
-                    window.removeEventListener('pointerup', onUp);
-                    window.removeEventListener('pointercancel', onUp);
-                    persistCardTransforms();
-                };
-                window.addEventListener('pointermove', onMove);
-                window.addEventListener('pointerup', onUp);
-                window.addEventListener('pointercancel', onUp);
-            });
-
-            document.addEventListener('pointerdown', (e) => {
-                if (!studioPopoverEl || studioPopoverEl.hidden) return;
-                if (e.target.closest?.('#shape-studio-popover') || e.target.closest?.('#shape-rotate-ring')) return;
-                if (activeStudioCard && e.target.closest?.(`#${activeStudioCard.id}`)) return;
-                closeShapeStudio();
-            });
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && studioPopoverEl && !studioPopoverEl.hidden) {
-                    closeShapeStudio();
-                }
-            });
-            window.addEventListener('resize', () => {
-                if (activeStudioCard) positionShapeStudioUI();
-            });
         }
 
         function initDraggableSurfaceCards() {
             const stageEl = document.getElementById('canvas');
             const savedPositions = loadSavedCardPositions();
-            const savedTransforms = loadSavedCardTransforms();
             const cards = document.querySelectorAll('#card-rect, #card-circle, #card-square');
             cards.forEach((card) => {
-                const savedT = savedTransforms[card.id];
-                cardTransforms.set(card.id, savedT ? sanitizeCardTransform(savedT) : createDefaultCardTransform());
-                applyCardTransform(card);
-
+                getCardTransform(card.id);
                 const saved = savedPositions[card.id];
                 if (
                     saved &&
@@ -919,9 +781,9 @@
                 }
 
                 card.addEventListener('contextmenu', (e) => {
-                    e.preventDefault();
-                    cancelHoldGesture();
-                    openShapeStudio(card);
+                    if (card.classList.contains('is-transform-active')) {
+                        e.preventDefault();
+                    }
                 });
 
                 card.addEventListener('pointerdown', (e) => {
@@ -931,36 +793,45 @@
                     const startClientY = e.clientY;
                     const cardRect = card.getBoundingClientRect();
                     const stageRect = stageEl?.getBoundingClientRect();
-                    let moved = false;
-                    let heldTriggered = false;
+                    const centerX = cardRect.left + cardRect.width / 2;
+                    const centerY = cardRect.top + cardRect.height / 2;
+                    const tx = getCardTransform(card.id);
+                    const startAngleDeg = tx.angleDeg;
+                    const startPointerAngle = computePointerAngleDeg(centerX, centerY, startClientX, startClientY);
+                    const startDistPx = Math.max(24, Math.hypot(startClientX - centerX, startClientY - centerY));
+                    const startScale = tx.scale;
 
-                    cancelHoldGesture();
-                    const startMs = performance.now();
-                    if (holdRingEl && holdFillEl) {
-                        holdRingEl.style.left = `${startClientX}px`;
-                        holdRingEl.style.top = `${startClientY}px`;
-                        holdFillEl.style.strokeDashoffset = String(HOLD_RING_CIRCUMFERENCE);
-                    }
-                    const currentHold = { rafId: 0 };
-                    holdState = currentHold;
-                    const tickHold = () => {
-                        if (holdState !== currentHold || moved || heldTriggered) return;
-                        const elapsed = performance.now() - startMs;
-                        const progress = computeHoldProgress(elapsed, HOLD_RING_DELAY_MS, HOLD_TRIGGER_MS);
-                        if (holdRingEl && holdFillEl) {
-                            holdRingEl.hidden = elapsed < HOLD_RING_DELAY_MS;
-                            holdFillEl.style.strokeDashoffset = String(HOLD_RING_CIRCUMFERENCE * (1 - progress));
+                    let moved = false;
+                    let holdingMode = false;
+                    let holdTimer = null;
+
+                    const cancelHoldTimer = () => {
+                        if (holdTimer !== null) {
+                            clearTimeout(holdTimer);
+                            holdTimer = null;
                         }
-                        if (elapsed >= HOLD_TRIGGER_MS) {
-                            heldTriggered = true;
-                            cancelHoldGesture();
-                            card.dataset.lgSuppressClickUntil = String(performance.now() + 280);
-                            openShapeStudio(card);
-                            return;
-                        }
-                        currentHold.rafId = requestAnimationFrame(tickHold);
+                        hideHoldRing();
                     };
-                    currentHold.rafId = requestAnimationFrame(tickHold);
+
+                    // Start long-press hold charge ring
+                    showHoldRing(startClientX, startClientY);
+                    holdTimer = window.setTimeout(() => {
+                        holdTimer = null;
+                        if (moved) return;
+                        holdingMode = true;
+                        hideHoldRing();
+                        if (navigator.vibrate) {
+                            try { navigator.vibrate(18); } catch {}
+                        }
+                        card.classList.add('is-transform-rotating');
+                        tx.spinning = false;
+                        openTransformHud(card);
+                        applyCardTransform(card);
+                        try {
+                            card.setPointerCapture(e.pointerId);
+                        } catch {}
+                        log(`transform mode → ${card.id} (drag to ${activeTransformTool})`, 'commit');
+                    }, LONG_PRESS_DURATION_MS);
 
                     const minDx = stageRect ? (stageRect.left + 16) - cardRect.left : -480;
                     const maxDx = stageRect ? (stageRect.right - 16) - cardRect.right : 480;
@@ -968,15 +839,28 @@
                     const maxDy = stageRect ? (stageRect.bottom - 56) - cardRect.bottom : 320;
 
                     const onMove = (moveEv) => {
-                        if (heldTriggered) return;
                         const rawDx = moveEv.clientX - startClientX;
                         const rawDy = moveEv.clientY - startClientY;
-                        const dist = Math.hypot(rawDx, rawDy);
-                        if (dist > HOLD_MOVE_CANCEL_PX) {
-                            cancelHoldGesture();
+
+                        if (holdingMode) {
+                            if (activeTransformTool === 'scale') {
+                                const curDist = Math.hypot(moveEv.clientX - centerX, moveEv.clientY - centerY);
+                                tx.scale = computeScaledRatio(startScale, startDistPx, curDist);
+                            } else {
+                                const curAngle = computePointerAngleDeg(centerX, centerY, moveEv.clientX, moveEv.clientY);
+                                tx.angleDeg = computeRotatedAngleDeg(
+                                    startAngleDeg,
+                                    startPointerAngle,
+                                    curAngle,
+                                    moveEv.shiftKey ? 15 : 0
+                                );
+                            }
+                            applyCardTransform(card);
+                            return;
                         }
-                        if (!moved && dist > 4) {
-                            if (activeStudioCard === card) closeShapeStudio();
+
+                        if (!moved && shouldCancelLongPress(rawDx, rawDy)) {
+                            cancelHoldTimer();
                             moved = true;
                             card.classList.add('is-dragging');
                             card.style.zIndex = String(++topDraggedCardZ);
@@ -991,13 +875,15 @@
                     };
 
                     const onEnd = () => {
-                        cancelHoldGesture();
+                        cancelHoldTimer();
                         window.removeEventListener('pointermove', onMove);
                         window.removeEventListener('pointerup', onEnd);
                         window.removeEventListener('pointercancel', onEnd);
-                        card.classList.remove('is-dragging');
-                        if (moved && !heldTriggered) {
-                            card.dataset.lgSuppressClickUntil = String(performance.now() + 140);
+                        card.classList.remove('is-dragging', 'is-transform-rotating');
+                        if (holdingMode || moved) {
+                            card.dataset.lgSuppressClickUntil = String(performance.now() + 180);
+                        }
+                        if (moved && !holdingMode) {
                             const finalPos = cardDragOffsets.get(card.id) || startPos;
                             persistCardPositions();
                             log(`moved ${card.id} → (${Math.round(finalPos.x)}, ${Math.round(finalPos.y)})`, 'live');
@@ -1009,7 +895,25 @@
                     window.addEventListener('pointercancel', onEnd);
                 });
 
+                // Mouse wheel rotates or scales the card while in transform mode
+                card.addEventListener('wheel', (e) => {
+                    if (activeTransformCard !== card) return;
+                    e.preventDefault();
+                    const tx = getCardTransform(card.id);
+                    if (activeTransformTool === 'scale') {
+                        tx.scale = clampShapeScale(tx.scale + (e.deltaY < 0 ? 0.08 : -0.08));
+                    } else {
+                        tx.spinning = false;
+                        tx.angleDeg = normalizeAngleDeg(tx.angleDeg + (e.deltaY < 0 ? 8 : -8));
+                    }
+                    applyCardTransform(card);
+                }, { passive: false });
+
                 card.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && activeTransformCard) {
+                        closeTransformHud();
+                        return;
+                    }
                     const step = e.shiftKey ? 32 : 12;
                     const pos = cardDragOffsets.get(card.id) || { x: 0, y: 0 };
                     let nx = pos.x;
@@ -1030,8 +934,68 @@
                 });
             });
 
+            // Floating Transform HUD controls
+            transformHudEl?.querySelectorAll('[data-sth-tool]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    activeTransformTool = btn.dataset.sthTool === 'scale' ? 'scale' : 'rotate';
+                    if (activeTransformCard) syncTransformHudUI(activeTransformCard);
+                });
+            });
+            sthRotCcwBtn?.addEventListener('click', () => {
+                if (!activeTransformCard) return;
+                const tx = getCardTransform(activeTransformCard.id);
+                tx.spinning = false;
+                tx.angleDeg = normalizeAngleDeg(tx.angleDeg - 45);
+                applyCardTransform(activeTransformCard);
+            });
+            sthRotCwBtn?.addEventListener('click', () => {
+                if (!activeTransformCard) return;
+                const tx = getCardTransform(activeTransformCard.id);
+                tx.spinning = false;
+                tx.angleDeg = normalizeAngleDeg(tx.angleDeg + 45);
+                applyCardTransform(activeTransformCard);
+            });
+            sthSpinBtn?.addEventListener('click', () => {
+                if (!activeTransformCard) return;
+                const tx = getCardTransform(activeTransformCard.id);
+                tx.spinning = !tx.spinning;
+                applyCardTransform(activeTransformCard);
+                log(`${activeTransformCard.id} spin → ${tx.spinning ? 'on' : 'off'}`, 'live');
+            });
+            sthMorphBtn?.addEventListener('click', () => {
+                if (!activeTransformCard) return;
+                const tx = getCardTransform(activeTransformCard.id);
+                tx.morph = cycleShapeMorph(tx.morph);
+                applyCardTransform(activeTransformCard);
+                log(`${activeTransformCard.id} morph → ${SHAPE_MORPH_LABELS[tx.morph]}`, 'live');
+            });
+            sthPrismBtn?.addEventListener('click', () => {
+                if (!activeTransformCard) return;
+                const tx = getCardTransform(activeTransformCard.id);
+                tx.prism = cycleShapePrism(tx.prism);
+                applyCardTransform(activeTransformCard);
+                log(`${activeTransformCard.id} prism → ${SHAPE_PRISM_LABELS[tx.prism]}`, 'live');
+            });
+            sthResetBtn?.addEventListener('click', () => {
+                if (activeTransformCard) resetSingleCardTransform(activeTransformCard);
+            });
+            sthCloseBtn?.addEventListener('click', () => closeTransformHud());
+
+            document.addEventListener('pointerdown', (e) => {
+                if (!activeTransformCard) return;
+                if (e.target.closest?.('#shape-transform-hud') || e.target.closest?.('#card-rect, #card-circle, #card-square')) {
+                    return;
+                }
+                closeTransformHud();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && activeTransformCard) closeTransformHud();
+            });
+            window.addEventListener('resize', () => {
+                if (activeTransformCard) positionTransformHud(activeTransformCard);
+            });
+
             resetPositionsBtn?.addEventListener('click', resetSurfaceCardPositions);
-            initShapeStudioBindings();
             syncResetPositionsButton();
         }
         initDraggableSurfaceCards();
@@ -1409,20 +1373,18 @@
         }
 
         function setStageBackdrop(mode, { silent = false } = {}) {
-            const next = normalizePlaygroundBackdropId(mode);
-            const meta = getBackdropMeta(next);
+            const next = normalizeStageBackdropMode(mode);
             stageBackdropMode = next;
             document.body.classList.add('is-switching-backdrop');
-            if (next === 'dark') {
-                document.body.removeAttribute('data-stage-backdrop');
-            } else {
-                document.body.setAttribute('data-stage-backdrop', next);
-            }
+            document.body.setAttribute('data-stage-backdrop', next);
             void document.body.offsetHeight;
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => {
                     document.body.classList.remove('is-switching-backdrop');
                 });
+            });
+            document.querySelectorAll('#stage-backdrop-bar .backdrop-btn[data-backdrop]').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.backdrop === next);
             });
             document.querySelectorAll('#backdrop-dropdown-menu .backdrop-dropdown-item[data-backdrop]').forEach((item) => {
                 const isActive = item.dataset.backdrop === next;
@@ -1430,11 +1392,17 @@
                 item.setAttribute('aria-checked', String(isActive));
             });
             const bdLabelEl = document.getElementById('backdrop-dropdown-label');
-            if (bdLabelEl) bdLabelEl.textContent = meta.label;
+            if (bdLabelEl) {
+                const meta = STAGE_BACKDROP_PRESETS[next];
+                bdLabelEl.textContent = meta?.label || (next.charAt(0).toUpperCase() + next.slice(1));
+            }
             const bdSwatchEl = document.getElementById('backdrop-dropdown-swatch');
-            if (bdSwatchEl) bdSwatchEl.style.background = meta.swatch;
-            if (typeof stocksState !== 'undefined' && stocksState.initialized) {
-                renderStocksChart();
+            if (bdSwatchEl) {
+                bdSwatchEl.setAttribute('data-swatch', next);
+            }
+            if (typeof playgroundModulesReady !== 'undefined' && playgroundModulesReady) {
+                stocksMod?.refreshStocksTheme?.();
+                ccMod?.refreshControlCenterTheme?.();
             }
             if (typeof segmentedInstance !== 'undefined' && segmentedInstance) {
                 segmentedInstance.updateOptions({});
@@ -1442,99 +1410,16 @@
             if (typeof knobInstance !== 'undefined' && knobInstance) {
                 knobInstance.updateOptions({});
             }
-            if (typeof ccState !== 'undefined' && ccState.initialized) {
-                ccState.instances.output?.updateOptions({});
-                ccState.instances.bass?.updateOptions({});
-            }
             if (typeof updateA11yContrastReadout === 'function') {
                 updateA11yContrastReadout();
             }
             if (!silent) {
+                const meta = STAGE_BACKDROP_PRESETS[next];
                 log(`backdrop → ${meta.label}`, 'commit');
             }
         }
 
-        // ═══════════════════════════════════════════════════════════════
-        // UTILS
-        // ═══════════════════════════════════════════════════════════════
-
-        function getVar(name) {
-            return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '0';
-        }
-        function setVar(name, val) {
-            document.documentElement.style.setProperty(name, val);
-        }
-        function hexToRgba(hex, a = 1) {
-            const r = parseInt(hex.slice(1, 3), 16);
-            const g = parseInt(hex.slice(3, 5), 16);
-            const b = parseInt(hex.slice(5, 7), 16);
-            return `rgba(${r},${g},${b},${a})`;
-        }
-        function hexToRgbArr(hex) {
-            return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-        }
-
-        // ── Logging ──────────────────────────────────────────────────
-        const logOutput = document.getElementById('log-output');
-        let logLines = [];
-        function log(msg, type = 'live') {
-            const now = new Date().toLocaleTimeString('en-US', { hour12: false });
-            const line = document.createElement('div');
-            line.className = `log-line${type === 'commit' ? ' commit' : type === 'warn' ? ' warn' : ''}`;
-            line.textContent = `${now}  ${msg}`;
-            logOutput.prepend(line);
-            logLines.unshift(line);
-            if (logLines.length > 80) { logLines.pop().remove(); }
-        }
-
-        // ── Toast ────────────────────────────────────────────────────
-        const TOAST_ICONS = {
-            success: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>',
-            info: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><line x1="8" y1="7" x2="8" y2="11"/><circle cx="8" cy="4.7" r="0.6" fill="currentColor" stroke="none"/></svg>',
-            warn: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.2L14.2 13H1.8L8 2.2Z"/><line x1="8" y1="6.4" x2="8" y2="9.4"/><circle cx="8" cy="11.4" r="0.55" fill="currentColor" stroke="none"/></svg>',
-            error: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><line x1="5.6" y1="5.6" x2="10.4" y2="10.4"/><line x1="10.4" y1="5.6" x2="5.6" y2="10.4"/></svg>',
-        };
-        let toastTimer = null;
-
-        function showToast(msg = 'Copied!') {
-            const t = document.getElementById('toast');
-            const iconEl = document.getElementById('toast-icon');
-            const titleEl = document.getElementById('toast-title');
-            const badgeEl = document.getElementById('toast-badge');
-            const detailEl = document.getElementById('toast-detail');
-            if (!t || !titleEl) return;
-
-            const opts = typeof msg === 'string'
-                ? { title: msg, tone: 'success', badge: '', detail: '', duration: 2200 }
-                : {
-                    title: msg.title || 'Done',
-                    tone: msg.tone || 'success',
-                    badge: msg.badge || '',
-                    detail: msg.detail || '',
-                    duration: msg.duration ?? 3600,
-                };
-
-            t.dataset.tone = opts.tone;
-            if (iconEl) iconEl.innerHTML = TOAST_ICONS[opts.tone] || TOAST_ICONS.success;
-            titleEl.textContent = opts.title;
-            if (badgeEl) badgeEl.textContent = opts.badge;
-            if (detailEl) detailEl.textContent = opts.detail;
-
-            t.classList.add('show');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => t.classList.remove('show'), opts.duration);
-        }
-
-        // ═══════════════════════════════════════════════════════════════
-        // PANEL CONTROLS — wire every range/toggle/select generically
-        // ═══════════════════════════════════════════════════════════════
-
-        // Debounce timer for rebuilds that are expensive
-        const rebuildTimers = {};
-        function debounce(key, fn, delay = 320) {
-            clearTimeout(rebuildTimers[key]);
-            rebuildTimers[key] = setTimeout(fn, delay);
-        }
+        // DOM, color, debounce, log & toast helpers imported from ./modules/domUtils.js
 
         // Optical style presets are loaded from ./presetCatalog.ts (24 curated styles)
         const presetSelect = document.getElementById('surface-preset');
@@ -2046,29 +1931,88 @@
             };
         }
 
-        function restorePresetRevertSnapshot(snapshot) {
-            if (!snapshot) return;
-            Object.entries(snapshot.vars || {}).forEach(([cssVar, val]) => {
-                if (val === '' || val === undefined || val === null) {
-                    document.documentElement.style.removeProperty(cssVar);
-                } else {
-                    setVar(cssVar, String(val));
-                }
-                const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
-                if (ctrl) {
-                    const num = parseFloat(val);
-                    if (Number.isFinite(num)) {
-                        syncCtrlUI(ctrl, num, false);
-                    }
-                }
-            });
-            activeCustomPresetKey = snapshot.activeCustomPresetKey || null;
-            if (presetSelect) presetSelect.value = snapshot.presetKey || 'default';
-            if (snapshot.featureFlags) {
-                syncFeatureTogglesFromVars(snapshot.featureFlags);
+        let presetTransitionSeq = 0;
+        let presetTransitionOutTimer = null;
+        let presetTransitionInTimer = null;
+
+        function shouldAnimatePresetTransition() {
+            if (LiquidGlass.isReducedMotionActive()) return false;
+            const tabSurface = document.getElementById('tab-surface');
+            if (!tabSurface || !tabSurface.classList.contains('active')) return false;
+            if (tabSurface.classList.contains('is-preset-compare-mode')) return false;
+            const glassRow = tabSurface.querySelector('.glass-row');
+            return Boolean(glassRow);
+        }
+
+        function runPresetStageTransition(swapFn) {
+            const seq = ++presetTransitionSeq;
+            if (presetTransitionOutTimer !== null) {
+                window.clearTimeout(presetTransitionOutTimer);
+                presetTransitionOutTimer = null;
             }
-            updateActiveChipHighlight();
-            LiquidGlass.refreshLive();
+            if (presetTransitionInTimer !== null) {
+                window.clearTimeout(presetTransitionInTimer);
+                presetTransitionInTimer = null;
+            }
+
+            const glassRow = document.querySelector('#tab-surface .glass-row');
+            if (!shouldAnimatePresetTransition() || !glassRow) {
+                if (glassRow) glassRow.classList.remove('is-preset-out', 'is-preset-in');
+                swapFn();
+                return;
+            }
+
+            glassRow.classList.remove('is-preset-in', 'is-preset-out');
+            void glassRow.offsetWidth;
+            glassRow.classList.add('is-preset-out');
+
+            presetTransitionOutTimer = window.setTimeout(() => {
+                presetTransitionOutTimer = null;
+                if (seq !== presetTransitionSeq) return;
+                swapFn();
+                glassRow.classList.remove('is-preset-out');
+                void glassRow.offsetWidth;
+                glassRow.classList.add('is-preset-in');
+                presetTransitionInTimer = window.setTimeout(() => {
+                    presetTransitionInTimer = null;
+                    if (seq !== presetTransitionSeq) return;
+                    glassRow.classList.remove('is-preset-in');
+                }, 360);
+            }, 165);
+        }
+
+        function restorePresetRevertSnapshot(snapshot, { animate = true } = {}) {
+            if (!snapshot) return;
+            const applySnapshot = () => {
+                Object.entries(snapshot.vars || {}).forEach(([cssVar, val]) => {
+                    if (val === '' || val === undefined || val === null) {
+                        document.documentElement.style.removeProperty(cssVar);
+                    } else {
+                        setVar(cssVar, String(val));
+                    }
+                    const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
+                    if (ctrl) {
+                        const num = parseFloat(val);
+                        if (Number.isFinite(num)) {
+                            syncCtrlUI(ctrl, num, false);
+                        }
+                    }
+                });
+                activeCustomPresetKey = snapshot.activeCustomPresetKey || null;
+                if (presetSelect) presetSelect.value = snapshot.presetKey || 'default';
+                if (snapshot.featureFlags) {
+                    syncFeatureTogglesFromVars(snapshot.featureFlags);
+                }
+                updateActiveChipHighlight();
+                LiquidGlass.refreshLive();
+                syncPresetCompareActiveHighlights();
+            };
+
+            if (animate) {
+                runPresetStageTransition(applySnapshot);
+            } else {
+                applySnapshot();
+            }
         }
 
         function clearActiveDwell() {
@@ -2463,6 +2407,9 @@
 
         function renderCustomPresetsUI() {
             renderPresetPickerList();
+            if (typeof presetCompareState !== 'undefined' && presetCompareState.isOpen) {
+                renderPresetCompareGrid();
+            }
             if (!savedPresetsListEl) return;
             const entries = Object.entries(customPresets);
             const query = (presetSearchInput?.value || '').trim().toLowerCase();
@@ -3184,50 +3131,440 @@
             LiquidGlass.refreshLive();
         }
 
-        function applyOpticalPreset(key, { isPreview = false } = {}) {
+        function applyOpticalPreset(key, { isPreview = false, skipTransition = false } = {}) {
             const isCustom = typeof key === 'string' && key.startsWith('user:');
             const customKey = isCustom ? key.slice(5) : null;
             const preset = isCustom ? customPresets[customKey] : OPTICAL_PRESETS[key];
             if (!preset) return;
 
-            if (!isCustom || preset.vars?.['--lg-dome-curvature'] === undefined) {
-                document.documentElement.style.removeProperty('--lg-dome-curvature');
-                const domeCtrl = document.querySelector('#panel-surface .ctrl[data-css="--lg-dome-curvature"]');
-                if (domeCtrl) syncCtrlUI(domeCtrl, 2.5, false);
-            }
-            if (preset.vars?.['--lg-grain'] === undefined) {
-                setCtrlSliderAndVar('--lg-grain', 0, false);
-            }
-            if (preset.vars?.['--lg-elasticity'] === undefined) {
-                setCtrlSliderAndVar('--lg-elasticity', 1, false);
-            }
-            if (preset.vars?.['--lg-hover-glow'] === undefined) {
-                setCtrlSliderAndVar('--lg-hover-glow', 1, false);
-            }
+            const commitOpticalValues = () => {
+                if (!isCustom || preset.vars?.['--lg-dome-curvature'] === undefined) {
+                    document.documentElement.style.removeProperty('--lg-dome-curvature');
+                    const domeCtrl = document.querySelector('#panel-surface .ctrl[data-css="--lg-dome-curvature"]');
+                    if (domeCtrl) syncCtrlUI(domeCtrl, 2.5, false);
+                }
+                if (preset.vars?.['--lg-grain'] === undefined) {
+                    setCtrlSliderAndVar('--lg-grain', 0, false);
+                }
+                if (preset.vars?.['--lg-elasticity'] === undefined) {
+                    setCtrlSliderAndVar('--lg-elasticity', 1, false);
+                }
+                if (preset.vars?.['--lg-hover-glow'] === undefined) {
+                    setCtrlSliderAndVar('--lg-hover-glow', 1, false);
+                }
 
-            Object.entries(preset.vars || {}).forEach(([cssVar, val]) => {
-                setVar(cssVar, String(val));
-                const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
-                if (ctrl) {
-                    syncCtrlUI(ctrl, parseFloat(val), true);
+                Object.entries(preset.vars || {}).forEach(([cssVar, val]) => {
+                    setVar(cssVar, String(val));
+                    const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
+                    if (ctrl) {
+                        syncCtrlUI(ctrl, parseFloat(val), true);
+                    }
+                });
+
+                if (preset.surfaceBg) setVar('--lg-surface-bg', preset.surfaceBg);
+                if (preset.surfaceBorder) setVar('--lg-surface-border', preset.surfaceBorder);
+                if (!isPreview) {
+                    activeCustomPresetKey = isCustom ? customKey : null;
+                    presetSelect.value = key;
+                }
+                syncFeatureTogglesFromVars(isCustom ? preset.featureFlags : undefined);
+                updateActiveChipHighlight();
+                if (isCustom && preset.featureFlags) {
+                    initSurfaces();
+                } else {
+                    LiquidGlass.refreshLive();
+                }
+                syncPresetCompareActiveHighlights();
+                log(`${isPreview ? 'preview' : 'preset'} → ${preset.label}`, isPreview ? 'info' : 'commit');
+                if (!isPreview && !isApplyingHistory && typeof commitHistoryPush === 'function') {
+                    commitHistoryPush();
+                }
+            };
+
+            if (skipTransition) {
+                commitOpticalValues();
+            } else {
+                runPresetStageTransition(commitOpticalValues);
+            }
+        }
+
+        // ── Multi-Preset Live Comparison Controller ──────────────
+        const presetComparePanelEl = document.getElementById('preset-compare-panel');
+        const presetCompareGridEl = document.getElementById('preset-compare-grid');
+        const presetCompareCountEl = document.getElementById('preset-compare-count');
+        const presetCompareToggleBtn = document.getElementById('btn-compare-presets');
+        const inspectorCompareToggleBtn = document.getElementById('btn-inspector-compare-presets');
+        const presetCompareAddBtn = document.getElementById('btn-pc-add');
+        const presetCompareDoneBtn = document.getElementById('btn-pc-done');
+        const presetCompareShapeBtns = Array.from(document.querySelectorAll('.pc-shape-btn'));
+        const surfaceTabEl = document.getElementById('tab-surface');
+
+        let presetCompareState = createPresetCompareState(
+            buildDefaultCompareKeys('default', Object.keys(OPTICAL_PRESETS)),
+            Object.keys(OPTICAL_PRESETS),
+            'card'
+        );
+        let mountedCompareLensEls = [];
+        let compareLensTimers = new WeakMap();
+
+        function getAvailablePresetKeys() {
+            const builtInKeys = Object.keys(OPTICAL_PRESETS);
+            const savedKeys = Object.keys(customPresets).map((k) => `user:${k}`);
+            return [...builtInKeys, ...savedKeys];
+        }
+
+        function resolvePresetDefinition(key) {
+            if (typeof key === 'string' && key.startsWith('user:')) {
+                const customKey = key.slice(5);
+                return customPresets[customKey] || null;
+            }
+            return OPTICAL_PRESETS[key] || OPTICAL_PRESETS.default;
+        }
+
+        function destroyMountedCompareLenses() {
+            mountedCompareLensEls.forEach((el) => {
+                try {
+                    LiquidGlass.destroy(el);
+                } catch (_) {
+                    // ignore if already removed
                 }
             });
-
-            if (preset.surfaceBg) setVar('--lg-surface-bg', preset.surfaceBg);
-            if (preset.surfaceBorder) setVar('--lg-surface-border', preset.surfaceBorder);
-            if (!isPreview) {
-                activeCustomPresetKey = isCustom ? customKey : null;
-                presetSelect.value = key;
-            }
-            syncFeatureTogglesFromVars(isCustom ? preset.featureFlags : undefined);
-            updateActiveChipHighlight();
-            if (isCustom && preset.featureFlags) {
-                initSurfaces();
-            } else {
-                LiquidGlass.refreshLive();
-            }
-            log(`${isPreview ? 'preview' : 'preset'} → ${preset.label}`, isPreview ? 'info' : 'commit');
+            mountedCompareLensEls = [];
         }
+
+        function applyPresetToCompareLensEl(lensEl, presetKey, shape) {
+            const preset = resolvePresetDefinition(presetKey) || OPTICAL_PRESETS.default;
+            const cssVars = buildPresetCssVarsMap(preset);
+            Object.entries(cssVars).forEach(([cssVar, val]) => {
+                lensEl.style.setProperty(cssVar, String(val));
+            });
+
+            lensEl.classList.remove('is-shape-card', 'is-shape-pill', 'is-shape-circle');
+            lensEl.classList.add(`is-shape-${shape}`);
+
+            const labelEl = lensEl.querySelector('.pc-lens-label');
+            if (labelEl) labelEl.textContent = preset.label;
+            lensEl.setAttribute('aria-label', `Apply ${preset.label} preset to stage`);
+
+            const opts = buildPresetSurfaceOptions(preset);
+            try {
+                LiquidGlass.destroy(lensEl);
+            } catch (_) {
+                // ignore if first mount
+            }
+            if (shape === 'pill') {
+                lensEl.style.borderRadius = '9999px';
+                LiquidGlass.initPill(lensEl, opts);
+            } else if (shape === 'circle') {
+                lensEl.style.borderRadius = '50%';
+                LiquidGlass.initCircle(lensEl, opts);
+            } else {
+                lensEl.style.borderRadius = '24px';
+                LiquidGlass.initCard(lensEl, opts);
+            }
+        }
+
+        function populatePresetSelectOptions(selectEl, selectedKey) {
+            selectEl.innerHTML = '';
+            const grouped = new Map();
+            Object.entries(OPTICAL_PRESETS).forEach(([key, preset]) => {
+                const groupName = preset.group || 'Built-in';
+                if (!grouped.has(groupName)) grouped.set(groupName, []);
+                grouped.get(groupName).push([key, preset]);
+            });
+            grouped.forEach((entries, groupName) => {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = groupName;
+                entries.forEach(([key, preset]) => {
+                    const opt = document.createElement('option');
+                    opt.value = key;
+                    opt.textContent = preset.label;
+                    optgroup.appendChild(opt);
+                });
+                selectEl.appendChild(optgroup);
+            });
+
+            const savedEntries = Object.entries(customPresets);
+            if (savedEntries.length > 0) {
+                const savedGroup = document.createElement('optgroup');
+                savedGroup.label = 'Saved Presets';
+                savedEntries.forEach(([key, preset]) => {
+                    const opt = document.createElement('option');
+                    opt.value = `user:${key}`;
+                    opt.textContent = preset.label;
+                    savedGroup.appendChild(opt);
+                });
+                selectEl.appendChild(savedGroup);
+            }
+
+            if (resolvePresetDefinition(selectedKey)) {
+                selectEl.value = selectedKey;
+            } else {
+                selectEl.value = 'default';
+            }
+        }
+
+        function syncPresetCompareActiveHighlights() {
+            if (!presetCompareGridEl) return;
+            const currentKey = presetSelect?.value || 'default';
+            presetCompareGridEl.querySelectorAll('.preset-compare-slot').forEach((slot) => {
+                const slotKey = slot.dataset.presetKey;
+                const isActive = slotKey === currentKey;
+                slot.classList.toggle('is-stage-active', isActive);
+                const applyBtn = slot.querySelector('.pc-apply-btn');
+                if (applyBtn) {
+                    applyBtn.classList.toggle('is-active', isActive);
+                    applyBtn.disabled = isActive;
+                    applyBtn.textContent = isActive ? 'Active' : 'Apply';
+                }
+            });
+        }
+
+        function animateCompareLensSwap(wrapEl, swapFn) {
+            const reduced = LiquidGlass.isReducedMotionActive();
+            const prev = compareLensTimers.get(wrapEl);
+            if (prev) {
+                window.clearTimeout(prev.outTimer);
+                window.clearTimeout(prev.inTimer);
+            }
+            if (reduced || !wrapEl) {
+                wrapEl?.classList.remove('is-preset-out', 'is-preset-in');
+                swapFn();
+                return;
+            }
+            wrapEl.classList.remove('is-preset-in', 'is-preset-out');
+            void wrapEl.offsetWidth;
+            wrapEl.classList.add('is-preset-out');
+            const outTimer = window.setTimeout(() => {
+                swapFn();
+                wrapEl.classList.remove('is-preset-out');
+                void wrapEl.offsetWidth;
+                wrapEl.classList.add('is-preset-in');
+                const inTimer = window.setTimeout(() => {
+                    wrapEl.classList.remove('is-preset-in');
+                }, 360);
+                compareLensTimers.set(wrapEl, { outTimer: null, inTimer });
+            }, 165);
+            compareLensTimers.set(wrapEl, { outTimer, inTimer: null });
+        }
+
+        function renderPresetCompareGrid({ animateNewIndex = -1 } = {}) {
+            if (!presetCompareGridEl) return;
+            destroyMountedCompareLenses();
+            presetCompareGridEl.innerHTML = '';
+
+            const available = getAvailablePresetKeys();
+            const validKeys = presetCompareState.keys.map((k) =>
+                available.includes(k) ? k : 'default'
+            );
+            presetCompareState = { ...presetCompareState, keys: validKeys };
+
+            const cols = computeCompareGridColumns(validKeys.length);
+            presetCompareGridEl.dataset.cols = String(cols);
+            if (presetCompareCountEl) {
+                presetCompareCountEl.textContent = `${validKeys.length} of ${MAX_COMPARE_PRESETS}`;
+            }
+            if (presetCompareAddBtn) {
+                presetCompareAddBtn.disabled = validKeys.length >= MAX_COMPARE_PRESETS;
+            }
+            presetCompareShapeBtns.forEach((btn) => {
+                const isActive = btn.dataset.pcShape === presetCompareState.shape;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', String(isActive));
+            });
+
+            validKeys.forEach((presetKey, idx) => {
+                const meta = resolvePresetMeta(presetKey);
+                const preset = resolvePresetDefinition(presetKey) || OPTICAL_PRESETS.default;
+
+                const slot = document.createElement('div');
+                slot.className = 'preset-compare-slot';
+                slot.dataset.presetKey = presetKey;
+                slot.dataset.slotIndex = String(idx);
+                if (idx === animateNewIndex) {
+                    slot.classList.add('is-slot-entering');
+                }
+
+                const header = document.createElement('div');
+                header.className = 'pc-slot-header';
+
+                const swatch = document.createElement('span');
+                swatch.className = 'pc-slot-swatch';
+                swatch.setAttribute('aria-hidden', 'true');
+                swatch.style.setProperty('--pc-swatch', meta.swatch);
+
+                const select = document.createElement('select');
+                select.className = 'pc-select';
+                select.setAttribute('aria-label', `Preset for comparison slot ${idx + 1}`);
+                populatePresetSelectOptions(select, presetKey);
+
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'pc-remove-btn';
+                removeBtn.innerHTML = '&times;';
+                removeBtn.title = validKeys.length <= MIN_COMPARE_PRESETS
+                    ? 'At least 2 presets are required to compare'
+                    : `Remove ${meta.label} from comparison`;
+                removeBtn.setAttribute('aria-label', `Remove slot ${idx + 1} (${meta.label})`);
+                removeBtn.disabled = validKeys.length <= MIN_COMPARE_PRESETS;
+                removeBtn.addEventListener('click', () => {
+                    const res = removeComparePresetAt(presetCompareState, idx);
+                    if (!res.changed) return;
+                    presetCompareState = res.state;
+                    renderPresetCompareGrid();
+                    log(`compare → ${presetCompareState.keys.length} presets`, 'info');
+                });
+
+                header.append(swatch, select, removeBtn);
+
+                const lensWrap = document.createElement('div');
+                lensWrap.className = 'preset-compare-lens-wrap';
+
+                const lensEl = document.createElement('button');
+                lensEl.type = 'button';
+                lensEl.className = 'pc-glass-lens';
+                const lensLabel = document.createElement('span');
+                lensLabel.className = 'pc-lens-label';
+                lensLabel.textContent = meta.label;
+                lensEl.appendChild(lensLabel);
+                lensWrap.appendChild(lensEl);
+
+                const footer = document.createElement('div');
+                footer.className = 'pc-slot-footer';
+
+                const specs = document.createElement('span');
+                specs.className = 'pc-specs';
+                specs.textContent = formatOpticalSpecSummary(preset);
+
+                const applyBtn = document.createElement('button');
+                applyBtn.type = 'button';
+                applyBtn.className = 'pc-apply-btn';
+                applyBtn.textContent = 'Apply';
+                applyBtn.title = `Apply ${meta.label} to the main stage`;
+                const triggerApply = () => {
+                    const activeKey = slot.dataset.presetKey;
+                    if (!activeKey) return;
+                    applyOpticalPreset(activeKey, { skipTransition: true });
+                    syncPresetCompareActiveHighlights();
+                    log(`compare applied → ${resolvePresetMeta(activeKey).label}`, 'commit');
+                };
+                applyBtn.addEventListener('click', triggerApply);
+                lensEl.addEventListener('click', triggerApply);
+
+                footer.append(specs, applyBtn);
+                slot.append(header, lensWrap, footer);
+                presetCompareGridEl.appendChild(slot);
+
+                select.addEventListener('change', () => {
+                    const nextKey = select.value;
+                    const res = setComparePresetAt(presetCompareState, idx, nextKey);
+                    if (!res.changed) return;
+                    presetCompareState = res.state;
+                    const nextMeta = resolvePresetMeta(nextKey);
+                    const nextPreset = resolvePresetDefinition(nextKey) || OPTICAL_PRESETS.default;
+                    slot.dataset.presetKey = nextKey;
+                    swatch.style.setProperty('--pc-swatch', nextMeta.swatch);
+                    specs.textContent = formatOpticalSpecSummary(nextPreset);
+                    removeBtn.setAttribute('aria-label', `Remove slot ${idx + 1} (${nextMeta.label})`);
+                    animateCompareLensSwap(lensWrap, () => {
+                        applyPresetToCompareLensEl(lensEl, nextKey, presetCompareState.shape);
+                    });
+                    syncPresetCompareActiveHighlights();
+                    log(`compare slot ${idx + 1} → ${nextMeta.label}`, 'info');
+                });
+
+                mountedCompareLensEls.push(lensEl);
+                applyPresetToCompareLensEl(lensEl, presetKey, presetCompareState.shape);
+            });
+
+            syncPresetCompareActiveHighlights();
+        }
+
+        function setPresetCompareOpen(open) {
+            const shouldOpen = Boolean(open);
+            if (shouldOpen) {
+                // Switch to Surface tab if triggered from inspector while viewing another tab
+                const surfaceTabBtn = document.querySelector('#main-tabs .tab-btn[data-tab="surface"]');
+                if (surfaceTabEl && !surfaceTabEl.classList.contains('active') && surfaceTabBtn) {
+                    surfaceTabBtn.click();
+                }
+                if (presetPreviewState.isOpen) closePresetPicker();
+                if (splitCompareEnabled) setSplitCompareEnabled(false);
+                if (typeof closeTransformHud === 'function') closeTransformHud();
+
+                // Anchor first slot on the user's current active preset when opening
+                const currentKey = presetSelect?.value || 'default';
+                const available = getAvailablePresetKeys();
+                if (
+                    currentKey !== 'custom' &&
+                    available.includes(currentKey) &&
+                    !presetCompareState.keys.includes(currentKey)
+                ) {
+                    presetCompareState = createPresetCompareState(
+                        buildDefaultCompareKeys(currentKey, available),
+                        available,
+                        presetCompareState.shape
+                    );
+                }
+            }
+
+            presetCompareState = { ...presetCompareState, isOpen: shouldOpen };
+            surfaceTabEl?.classList.toggle('is-preset-compare-mode', shouldOpen);
+            if (presetComparePanelEl) presetComparePanelEl.hidden = !shouldOpen;
+            presetCompareToggleBtn?.classList.toggle('active', shouldOpen);
+            presetCompareToggleBtn?.setAttribute('aria-pressed', String(shouldOpen));
+            inspectorCompareToggleBtn?.classList.toggle('active', shouldOpen);
+            inspectorCompareToggleBtn?.setAttribute('aria-pressed', String(shouldOpen));
+
+            if (shouldOpen) {
+                renderPresetCompareGrid();
+                log(`preset compare → ON (${presetCompareState.keys.length} presets)`, 'commit');
+            } else {
+                destroyMountedCompareLenses();
+                LiquidGlass.refreshLive();
+                log('preset compare → OFF', 'info');
+            }
+        }
+
+        presetCompareToggleBtn?.addEventListener('click', () => {
+            setPresetCompareOpen(!presetCompareState.isOpen);
+        });
+        inspectorCompareToggleBtn?.addEventListener('click', () => {
+            setPresetCompareOpen(!presetCompareState.isOpen);
+        });
+        presetCompareDoneBtn?.addEventListener('click', () => {
+            setPresetCompareOpen(false);
+        });
+        presetCompareAddBtn?.addEventListener('click', () => {
+            const res = addComparePreset(presetCompareState, getAvailablePresetKeys());
+            if (!res.changed) return;
+            presetCompareState = res.state;
+            renderPresetCompareGrid({ animateNewIndex: presetCompareState.keys.length - 1 });
+            log(`compare added → ${resolvePresetMeta(res.addedKey).label}`, 'info');
+        });
+        presetCompareShapeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const res = setCompareShape(presetCompareState, btn.dataset.pcShape);
+                if (!res.changed) return;
+                presetCompareState = res.state;
+                presetCompareShapeBtns.forEach((b) => {
+                    const active = b.dataset.pcShape === presetCompareState.shape;
+                    b.classList.toggle('active', active);
+                    b.setAttribute('aria-pressed', String(active));
+                });
+                const wraps = Array.from(presetCompareGridEl?.querySelectorAll('.preset-compare-lens-wrap') || []);
+                wraps.forEach((wrap, i) => {
+                    const lens = wrap.querySelector('.pc-glass-lens');
+                    const key = presetCompareState.keys[i];
+                    if (lens && key) {
+                        animateCompareLensSwap(wrap, () => {
+                            applyPresetToCompareLensEl(lens, key, presetCompareState.shape);
+                        });
+                    }
+                });
+                log(`compare shape → ${presetCompareState.shape}`, 'info');
+            });
+        });
 
         renderCustomPresetsUI();
 
@@ -4435,1844 +4772,158 @@
             }
         });
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && backdropDropdownMenu && !backdropDropdownMenu.hidden) {
+            if (!backdropDropdownMenu || backdropDropdownMenu.hidden) return;
+            if (e.key === 'Escape') {
                 setBackdropDropdownOpen(false);
                 backdropDropdownTrigger?.focus();
+            } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                const items = Array.from(backdropDropdownMenu.querySelectorAll('.backdrop-dropdown-item'));
+                if (!items.length) return;
+                e.preventDefault();
+                const cur = items.indexOf(document.activeElement);
+                const next = e.key === 'ArrowDown'
+                    ? (cur + 1) % items.length
+                    : (cur - 1 + items.length) % items.length;
+                items[next].focus();
             }
         });
-        setStageBackdrop(DEFAULT_BACKDROP_ID, { silent: true });
-        const backdropFileInput = document.getElementById('backdrop-image-file');
-        document.getElementById('btn-backdrop-upload-menu')?.addEventListener('click', () => {
-            setBackdropDropdownOpen(false);
-            backdropFileInput?.click();
+        document.querySelectorAll('#stage-backdrop-bar .backdrop-btn[data-backdrop]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setStageBackdrop(btn.dataset.backdrop);
+            });
         });
-        backdropFileInput?.addEventListener('change', (e) => {
-            const file = e.target.files?.[0];
+        const backdropFileInput = document.getElementById('backdrop-image-file');
+        const backdropClearCustomBtn = document.getElementById('btn-backdrop-clear-custom');
+        const backdropDropOverlay = document.getElementById('backdrop-drop-overlay');
+        let backdropDragDepth = 0;
+
+        function applyCustomBackdropFile(file) {
             if (!file) return;
+            const validation = validateCustomBackdropFile(file);
+            if (!validation.ok) {
+                showToast({
+                    tone: 'warning',
+                    title: 'Unsupported backdrop file',
+                    detail: validation.reason,
+                    duration: 3600,
+                });
+                log(`backdrop upload rejected → ${file.name || 'file'}`, 'warn');
+                return;
+            }
             if (customBackdropObjectUrl) {
                 URL.revokeObjectURL(customBackdropObjectUrl);
             }
             customBackdropObjectUrl = URL.createObjectURL(file);
+            customBackdropFilename = file.name || 'Custom image';
             document.documentElement.style.setProperty('--lg-custom-wallpaper', `url("${customBackdropObjectUrl}")`);
+            if (backdropClearCustomBtn) {
+                backdropClearCustomBtn.hidden = false;
+                backdropClearCustomBtn.textContent = `Clear custom (${customBackdropFilename.slice(0, 18)}${customBackdropFilename.length > 18 ? '…' : ''})`;
+            }
             setStageBackdrop('image', { silent: true });
-            log(`backdrop image → ${file.name}`, 'commit');
+            LiquidGlass.refreshLive();
+            updateA11yContrastReadout();
+            showToast({
+                tone: 'success',
+                title: 'Custom backdrop applied',
+                badge: 'Image',
+                detail: customBackdropFilename,
+                duration: 2600,
+            });
+            log(`backdrop image → ${customBackdropFilename}`, 'commit');
+        }
+
+        function clearCustomBackdrop() {
+            if (customBackdropObjectUrl) {
+                URL.revokeObjectURL(customBackdropObjectUrl);
+                customBackdropObjectUrl = null;
+            }
+            customBackdropFilename = null;
+            document.documentElement.style.removeProperty('--lg-custom-wallpaper');
+            if (backdropClearCustomBtn) {
+                backdropClearCustomBtn.hidden = true;
+                backdropClearCustomBtn.textContent = 'Clear custom image';
+            }
+            setStageBackdrop(DEFAULT_STAGE_BACKDROP_MODE, { silent: true });
+            LiquidGlass.refreshLive();
+            updateA11yContrastReadout();
+            showToast({
+                tone: 'info',
+                title: 'Custom backdrop cleared',
+                detail: `Restored ${STAGE_BACKDROP_PRESETS[DEFAULT_STAGE_BACKDROP_MODE]?.label || 'Default Studio'}.`,
+                duration: 2400,
+            });
+            log('backdrop image → cleared', 'commit');
+        }
+
+        function setBackdropDropOverlayVisible(visible) {
+            if (!backdropDropOverlay) return;
+            backdropDropOverlay.hidden = !visible;
+            backdropDropOverlay.setAttribute('aria-hidden', String(!visible));
+        }
+
+        function isFileDragEvent(e) {
+            const types = e.dataTransfer?.types;
+            if (!types) return false;
+            return Array.from(types).includes('Files');
+        }
+
+        document.getElementById('btn-backdrop-upload')?.addEventListener('click', () => {
+            backdropFileInput?.click();
+        });
+        document.getElementById('btn-backdrop-upload-menu')?.addEventListener('click', () => {
+            setBackdropDropdownOpen(false);
+            backdropFileInput?.click();
+        });
+        backdropClearCustomBtn?.addEventListener('click', () => {
+            setBackdropDropdownOpen(false);
+            clearCustomBackdrop();
+        });
+        backdropFileInput?.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (file) applyCustomBackdropFile(file);
             e.target.value = '';
         });
+
+        window.addEventListener('dragenter', (e) => {
+            if (!isFileDragEvent(e)) return;
+            e.preventDefault();
+            backdropDragDepth += 1;
+            setBackdropDropOverlayVisible(true);
+        });
+        window.addEventListener('dragover', (e) => {
+            if (!isFileDragEvent(e)) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        });
+        window.addEventListener('dragleave', (e) => {
+            if (!isFileDragEvent(e)) return;
+            backdropDragDepth = Math.max(0, backdropDragDepth - 1);
+            if (backdropDragDepth === 0 || e.relatedTarget === null) {
+                backdropDragDepth = 0;
+                setBackdropDropOverlayVisible(false);
+            }
+        });
+        window.addEventListener('drop', (e) => {
+            if (!isFileDragEvent(e)) return;
+            e.preventDefault();
+            backdropDragDepth = 0;
+            setBackdropDropOverlayVisible(false);
+            const file = e.dataTransfer?.files?.[0];
+            if (file) applyCustomBackdropFile(file);
+        });
+        let playgroundModulesReady = false;
 
         window.addEventListener('keydown', (e) => {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && activeTab === 'input') {
                 e.preventDefault();
                 inputInstance?.focus();
-            } else if ((e.metaKey || e.ctrlKey) && e.key === '/' && activeTab === 'os') {
-                e.preventDefault();
-                osInputInstance?.focus();
             }
         });
 
-        // ═══════════════════════════════════════════════════════════════
-        // GLASS OS LIVE COMPOSITION + METABALL CLUSTER
-        // ═══════════════════════════════════════════════════════════════
+        // bindPanelRange imported from ./modules/domUtils.js
 
-        let osInitialized = false;
-        let osRimEnabled = false;
-        let osRimHandles = [];
-        let osClockTimer = null;
-        let osMenuInstance = null;
-        let osSegmentedInstance = null;
-        let osInputInstance = null;
-        let osKnobInstance = null;
-        let osSliderInstance = null;
-        let osSwitchOrbInstance = null;
-        let osSwitchRimInstance = null;
-        let osToastBtnInstance = null;
-        let osModalBtnInstance = null;
-        let osDockInstance = null;
-        let osToastInstance = null;
-        let osModalInstance = null;
-        let osMetaballInstance = null;
-
-        const osMetaOpts = {
-            width: 440,
-            height: 224,
-            smoothK: 34,
-            motionMode: 'free',
-            cohesion: 0.4,
-            refractiveIndex: 1.85,
-            glassThickness: 110,
-            bezelWidth: 26,
-            refractionScale: 1.65,
-            specularAlpha: 0.8,
-            aberration: 0.75,
-        };
-
-        function syncOsFullscreenButtons() {
-            const hidden = document.body.classList.contains('panel-hidden');
-            const label = hidden ? 'Show Inspector' : 'Full-Screen OS';
-            const b1 = document.getElementById('btn-os-fullscreen');
-            const b2 = document.getElementById('btn-os-stage-fullscreen');
-            if (b1) b1.textContent = label;
-            if (b2) {
-                b2.textContent = label;
-                b2.classList.toggle('active', hidden);
-            }
-        }
-
-        function syncOsRimGlow(enabled) {
-            osRimEnabled = Boolean(enabled);
-            osRimHandles.forEach(h => h?.destroy?.());
-            osRimHandles = [];
-            document.getElementById('os-panel-rim-toggle')?.classList.toggle('on', osRimEnabled);
-            document.getElementById('os-panel-rim-toggle')?.setAttribute('aria-checked', String(osRimEnabled));
-            if (osSwitchRimInstance && osSwitchRimInstance.checked !== osRimEnabled) {
-                osSwitchRimInstance.setChecked(osRimEnabled, true);
-            }
-            if (!osRimEnabled) return;
-            document.querySelectorAll('#os-control-card, #os-metaball-card, #os-topbar-surface').forEach((el, idx) => {
-                osRimHandles.push(LiquidGlass.addGlowPulse(el, {
-                    period: 4.2 + idx * 0.5,
-                    radius: 180,
-                    intensity: 1.0,
-                }));
-            });
-        }
-
-        function syncOsMetaballModeUI(mode) {
-            osMetaOpts.motionMode = mode;
-            document.querySelectorAll('#os-metaball-mode-group .stage-chip-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.metaMode === mode);
-            });
-            document.querySelectorAll('#os-panel-meta-mode .seg-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.val === mode);
-            });
-            osMetaballInstance?.setMotionMode(mode);
-        }
-
-        function updateOsMetaballMetaLabel() {
-            const metaEl = document.getElementById('os-metaball-meta');
-            if (!metaEl || !osMetaballInstance) return;
-            const total = osMetaballInstance.getDroplets().length;
-            const groups = osMetaballInstance.getGroupCount();
-            metaEl.textContent = `${total} droplets · ${groups} ${groups === 1 ? 'merged group' : 'groups'}`;
-        }
-
-        function updateOsClock() {
-            const el = document.getElementById('os-clock');
-            if (!el) return;
-            const now = new Date();
-            el.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        }
-
-        function initOsMetaballs() {
-            osMetaballInstance?.destroy?.();
-            const mount = document.getElementById('os-metaball-mount');
-            if (!mount) return;
-            mount.innerHTML = '';
-            const availW = Math.max(260, Math.min(440, (mount.parentElement?.clientWidth || 440) - 8));
-            osMetaOpts.width = availW;
-            osMetaballInstance = LiquidGlass.createMetaballCluster(mount, {
-                ...osMetaOpts,
-                droplets: [
-                    { id: 'd1', x: availW * 0.31, y: 112, r: 44 },
-                    { id: 'd2', x: availW * 0.49, y: 106, r: 38 },
-                    { id: 'd3', x: availW * 0.67, y: 120, r: 34 },
-                ],
-                onMergeChange: () => updateOsMetaballMetaLabel(),
-            });
-            updateOsMetaballMetaLabel();
-        }
-
-        function initGlassOS() {
-            if (osInitialized) return;
-            osInitialized = true;
-
-            LiquidGlass.initPill('#os-topbar-surface', {
-                refractiveIndex: 1.68,
-                glassThickness: 86,
-                bezelWidth: 22,
-                refractionScale: 1.35,
-                specularAlpha: 0.62,
-                maxTilt: 2,
-                magneticPull: 0,
-                enableOrb: orbEnabled,
-            });
-            LiquidGlass.initCard('#os-control-card, #os-metaball-card', {
-                refractiveIndex: 1.78,
-                glassThickness: 105,
-                bezelWidth: 26,
-                refractionScale: 1.4,
-                specularAlpha: 0.68,
-                cornerSmoothing: 2.8,
-                maxTilt: 3,
-                magneticPull: 0,
-                enableOrb: orbEnabled,
-            });
-
-            updateOsClock();
-            if (!osClockTimer) osClockTimer = setInterval(updateOsClock, 15000);
-
-            const menuMount = document.getElementById('os-menu-mount');
-            if (menuMount) {
-                menuMount.innerHTML = '';
-                osMenuInstance = LiquidGlass.createMenu(menuMount, {
-                    triggerLabel: 'Glass OS',
-                    triggerIcon: '<i class="fa-solid fa-sparkles"></i>',
-                    items: [
-                        { id: 'about', label: 'About Glass OS', icon: '<i class="fa-solid fa-circle-info"></i>', shortcut: '⌘I' },
-                        { id: 'orbit', label: 'Orbit Droplets', icon: '<i class="fa-solid fa-atom"></i>', shortcut: '⌘O' },
-                        { id: 'toast', label: 'Send Notification', icon: '<i class="fa-solid fa-bell"></i>', shortcut: '⌘N' },
-                        { id: 'fullscreen', label: 'Toggle Full-Screen', icon: '<i class="fa-solid fa-expand"></i>', shortcut: '⌘F' },
-                    ],
-                    onSelect: (item) => {
-                        const id = typeof item === 'string' ? item : item?.id;
-                        if (id === 'about') osModalInstance?.open();
-                        if (id === 'orbit') syncOsMetaballModeUI('orbit');
-                        if (id === 'toast') {
-                            osToastInstance?.show({
-                                tone: 'info',
-                                title: 'Glass OS Active',
-                                badge: '60 FPS',
-                                detail: 'All surfaces, controls, and metaballs compositing live.',
-                            });
-                        }
-                        if (id === 'fullscreen') document.getElementById('btn-hide')?.click();
-                        log(`os menu → ${item?.label ?? id}`, 'commit');
-                    },
-                });
-            }
-
-            const segMount = document.getElementById('os-segmented-mount');
-            if (segMount) {
-                segMount.innerHTML = '';
-                osSegmentedInstance = LiquidGlass.createSegmented(segMount, {
-                    items: [
-                        { id: 'studio', label: 'Studio' },
-                        { id: 'focus', label: 'Focus' },
-                        { id: 'zen', label: 'Zen' },
-                    ],
-                    value: 'studio',
-                    height: 38,
-                    onChange: (val) => {
-                        document.querySelectorAll('#os-panel-focus-mode .seg-btn').forEach(b => {
-                            b.classList.toggle('active', b.dataset.val === val);
-                        });
-                        if (val === 'zen') syncOsMetaballModeUI('orbit');
-                        else if (val === 'focus') syncOsMetaballModeUI('coalesce');
-                        else syncOsMetaballModeUI('free');
-                        log(`os mode → ${val}`, 'commit');
-                    },
-                });
-            }
-
-            const inputMount = document.getElementById('os-input-mount');
-            if (inputMount) {
-                inputMount.innerHTML = '';
-                osInputInstance = LiquidGlass.createInput(inputMount, {
-                    width: 440,
-                    height: 46,
-                    placeholder: 'Search Glass OS actions (droplets, orbit, toast, modal)...',
-                    shortcutHint: '⌘/',
-                    onChange: (q) => {
-                        const statusEl = document.getElementById('os-spotlight-status');
-                        if (!statusEl) return;
-                        const clean = q.trim().toLowerCase();
-                        if (!clean) {
-                            statusEl.textContent = 'Spotlight ready — try typing "droplets", "toast", "modal", or "orbit"';
-                            return;
-                        }
-                        if ('orbit'.includes(clean) || 'droplets'.includes(clean)) {
-                            statusEl.textContent = 'Action match: Press Enter to start Liquid Orbit physics';
-                        } else if ('toast'.includes(clean) || 'notify'.includes(clean)) {
-                            statusEl.textContent = 'Action match: Press Enter to spawn refractive notification';
-                        } else if ('modal'.includes(clean) || 'about'.includes(clean)) {
-                            statusEl.textContent = 'Action match: Press Enter to open Glass OS System Modal';
-                        } else {
-                            statusEl.textContent = `Filtering Glass OS workspace for "${q.trim()}"`;
-                        }
-                    },
-                    onSubmit: (q) => {
-                        const clean = q.trim().toLowerCase();
-                        if (clean.includes('orbit') || clean.includes('drop')) {
-                            syncOsMetaballModeUI('orbit');
-                        } else if (clean.includes('toast') || clean.includes('not')) {
-                            osToastInstance?.show({ tone: 'success', title: 'Spotlight Triggered', badge: 'OS', detail: `Executed "${q}"` });
-                        } else if (clean.includes('modal') || clean.includes('about')) {
-                            osModalInstance?.open();
-                        } else {
-                            osToastInstance?.show({ tone: 'info', title: 'Spotlight Search', badge: 'Query', detail: `Ran OS command "${q || 'Status Check'}"` });
-                        }
-                    },
-                });
-            }
-
-            const knobMount = document.getElementById('os-knob-mount');
-            if (knobMount) {
-                knobMount.innerHTML = '';
-                osKnobInstance = LiquidGlass.createKnob(knobMount, {
-                    size: 96,
-                    value: 68,
-                    label: 'Index η',
-                    unit: '%',
-                    onChange: (val) => {
-                        const ri = 1.2 + (val / 100) * 1.3;
-                        osMetaballInstance?.updateOptions({ refractiveIndex: ri });
-                    },
-                });
-            }
-
-            const swOrbMount = document.getElementById('os-switch-orb-mount');
-            if (swOrbMount) {
-                swOrbMount.innerHTML = '';
-                osSwitchOrbInstance = LiquidGlass.createSwitch(swOrbMount, {
-                    trackWidth: 92,
-                    trackHeight: 40,
-                    thumbWidth: 74,
-                    thumbHeight: 50,
-                    checked: orbEnabled,
-                    onChange: (checked) => {
-                        setFeatureEnabled('orb', checked, { refresh: true });
-                        log(`os orb → ${checked ? 'ON' : 'OFF'}`, 'commit');
-                    },
-                });
-            }
-
-            const swRimMount = document.getElementById('os-switch-rim-mount');
-            if (swRimMount) {
-                swRimMount.innerHTML = '';
-                osSwitchRimInstance = LiquidGlass.createSwitch(swRimMount, {
-                    trackWidth: 92,
-                    trackHeight: 40,
-                    thumbWidth: 74,
-                    thumbHeight: 50,
-                    checked: osRimEnabled,
-                    colorOn: [129, 140, 248, 0.55],
-                    onChange: (checked) => {
-                        syncOsRimGlow(checked);
-                        log(`os rim → ${checked ? 'ON' : 'OFF'}`, 'commit');
-                    },
-                });
-            }
-
-            const slMount = document.getElementById('os-slider-mount');
-            if (slMount) {
-                slMount.innerHTML = '';
-                osSliderInstance = LiquidGlass.createSlider(slMount, {
-                    trackWidth: 280,
-                    trackHeight: 14,
-                    thumbWidth: 68,
-                    thumbHeight: 44,
-                    value: 56,
-                    labelPosition: 'top',
-                    onChange: (val) => {
-                        const blendK = 12 + (val / 100) * 48;
-                        osMetaballInstance?.setSmoothK(blendK);
-                    },
-                });
-            }
-
-            const toastMount = document.getElementById('os-toast-mount');
-            if (toastMount) {
-                toastMount.innerHTML = '';
-                osToastInstance = LiquidGlass.createToast(toastMount, {
-                    placement: 'contained',
-                    position: 'bottom-right',
-                    maxVisible: 3,
-                    duration: 4000,
-                });
-            }
-
-            const modalMount = document.getElementById('os-modal-mount');
-            if (modalMount) {
-                modalMount.innerHTML = '';
-                osModalInstance = LiquidGlass.createModal(modalMount, {
-                    placement: 'contained',
-                    badge: 'Glass OS 1.0',
-                    title: 'Spatial Refraction Engine',
-                    content: 'Every widget on this desktop runs real-time Snell displacement, spring physics, and smooth-min liquid metaball fusion.',
-                    confirmLabel: 'Coalesce Droplets',
-                    cancelLabel: 'Dismiss',
-                    onConfirm: () => {
-                        syncOsMetaballModeUI('coalesce');
-                        osToastInstance?.show({
-                            tone: 'success',
-                            title: 'Droplets Coalescing',
-                            badge: 'Metaballs',
-                            detail: 'Surface tension pulled liquid droplets into a single lens.',
-                        });
-                    },
-                });
-            }
-
-            const btnToastMount = document.getElementById('os-btn-toast-mount');
-            if (btnToastMount) {
-                btnToastMount.innerHTML = '';
-                osToastBtnInstance = LiquidGlass.createButton(btnToastMount, {
-                    label: 'Notify',
-                    variant: 'primary',
-                    size: 'sm',
-                    icon: '<i class="fa-solid fa-bell"></i>',
-                    onClick: () => {
-                        osToastInstance?.show({
-                            tone: 'info',
-                            title: 'Desktop Notification',
-                            badge: 'Live',
-                            detail: 'Snell glass card stacked cleanly in Glass OS.',
-                        });
-                    },
-                });
-            }
-
-            const btnModalMount = document.getElementById('os-btn-modal-mount');
-            if (btnModalMount) {
-                btnModalMount.innerHTML = '';
-                osModalBtnInstance = LiquidGlass.createButton(btnModalMount, {
-                    label: 'System Sheet',
-                    variant: 'glass',
-                    size: 'sm',
-                    icon: '<i class="fa-solid fa-sliders"></i>',
-                    onClick: () => osModalInstance?.open(),
-                });
-            }
-
-            const dockMount = document.getElementById('os-dock-mount');
-            if (dockMount) {
-                dockMount.innerHTML = '';
-                osDockInstance = LiquidGlass.createDock(dockMount, {
-                    activeId: 'droplets',
-                    itemSize: 48,
-                    gap: 10,
-                    items: [
-                        { id: 'surfaces', label: 'Surface Lab', icon: '<i class="fa-solid fa-cubes"></i>' },
-                        { id: 'droplets', label: 'Orbit Merge', icon: '<i class="fa-solid fa-droplet"></i>' },
-                        { id: 'notify', label: 'Toast Alert', icon: '<i class="fa-solid fa-bell"></i>' },
-                        { id: 'sheet', label: 'System Sheet', icon: '<i class="fa-solid fa-window-restore"></i>' },
-                        { id: 'backdrop', label: 'Cycle Backdrop', icon: '<i class="fa-solid fa-palette"></i>' },
-                    ],
-                    onSelect: (id) => {
-                        if (id === 'surfaces') {
-                            document.querySelector('#main-tabs .tab-btn[data-tab="surface"]')?.click();
-                        } else if (id === 'droplets') {
-                            const nextMode = osMetaOpts.motionMode === 'orbit' ? 'free' : 'orbit';
-                            syncOsMetaballModeUI(nextMode);
-                        } else if (id === 'notify') {
-                            osToastInstance?.show({
-                                tone: 'success',
-                                title: 'Dock Action',
-                                badge: 'OS Dock',
-                                detail: 'Launched refractive alert from Glass OS dock.',
-                            });
-                        } else if (id === 'sheet') {
-                            osModalInstance?.open();
-                        } else if (id === 'backdrop') {
-                            setStageBackdrop(getNextBackdropId(stageBackdropMode));
-                        }
-                        log(`os dock → ${id}`, 'commit');
-                    },
-                });
-            }
-
-            initOsMetaballs();
-            syncOsFullscreenButtons();
-        }
-
-        // Glass OS Stage + Panel Event Bindings
-        document.getElementById('btn-os-stage-fullscreen')?.addEventListener('click', () => {
-            document.getElementById('btn-hide')?.click();
-            syncOsFullscreenButtons();
-        });
-        document.getElementById('btn-os-fullscreen')?.addEventListener('click', () => {
-            document.getElementById('btn-hide')?.click();
-            syncOsFullscreenButtons();
-        });
-        document.getElementById('btn-os-spawn-toast')?.addEventListener('click', () => {
-            osToastInstance?.show({
-                tone: 'info',
-                title: 'System Alert',
-                badge: 'Glass OS',
-                detail: 'Optical notification rendered over live backdrop.',
-            });
-        });
-        document.getElementById('btn-os-open-modal')?.addEventListener('click', () => {
-            osModalInstance?.open();
-        });
-        document.getElementById('btn-os-reset-scene')?.addEventListener('click', () => {
-            osInitialized = false;
-            syncOsRimGlow(false);
-            initGlassOS();
-            log('glass os workspace reset', 'commit');
-        });
-        document.getElementById('os-panel-rim-toggle')?.addEventListener('click', () => {
-            syncOsRimGlow(!osRimEnabled);
-        });
-        document.getElementById('os-panel-focus-mode')?.querySelectorAll('.seg-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                osSegmentedInstance?.setValue(btn.dataset.val);
-            });
-        });
-
-        document.getElementById('os-metaball-mode-group')?.addEventListener('click', (e) => {
-            const btn = e.target.closest('.stage-chip-btn[data-meta-mode]');
-            if (!btn) return;
-            syncOsMetaballModeUI(btn.dataset.metaMode);
-            log(`metaballs → ${btn.dataset.metaMode}`, 'commit');
-        });
-        document.getElementById('os-panel-meta-mode')?.addEventListener('click', (e) => {
-            const btn = e.target.closest('.seg-btn[data-val]');
-            if (!btn) return;
-            syncOsMetaballModeUI(btn.dataset.val);
-            log(`metaballs → ${btn.dataset.val}`, 'commit');
-        });
-        document.getElementById('btn-os-add-droplet')?.addEventListener('click', () => {
-            osMetaballInstance?.addDroplet();
-            updateOsMetaballMetaLabel();
-            log('added liquid droplet', 'commit');
-        });
-        document.getElementById('btn-os-remove-droplet')?.addEventListener('click', () => {
-            if (osMetaballInstance?.removeDroplet()) {
-                updateOsMetaballMetaLabel();
-                log('removed liquid droplet', 'commit');
-            }
-        });
-        document.getElementById('btn-os-reset-droplets')?.addEventListener('click', () => {
-            syncOsMetaballModeUI('free');
-            osMetaballInstance?.resetDroplets();
-            updateOsMetaballMetaLabel();
-            log('reset metaball cluster', 'commit');
-        });
-
-        function bindPanelRange(id, onValue) {
-            const ctrl = document.getElementById(id);
-            const input = ctrl?.querySelector('input[type="range"]');
-            if (!input || typeof onValue !== 'function') return;
-            input.addEventListener('input', () => {
-                const v = parseFloat(input.value);
-                if (Number.isFinite(v)) onValue(v);
-            });
-        }
-
-        bindPanelRange('os-meta-smoothK', v => {
-            osMetaOpts.smoothK = v;
-            osMetaballInstance?.setSmoothK(v);
-            updateOsMetaballMetaLabel();
-        });
-        bindPanelRange('os-meta-cohesion', v => {
-            osMetaOpts.cohesion = v;
-            osMetaballInstance?.setCohesion(v);
-        });
-        bindPanelRange('os-meta-refractiveIndex', v => {
-            osMetaOpts.refractiveIndex = v;
-            osMetaballInstance?.updateOptions({ refractiveIndex: v });
-        });
-        bindPanelRange('os-meta-refractionScale', v => {
-            osMetaOpts.refractionScale = v;
-            osMetaballInstance?.updateOptions({ refractionScale: v });
-        });
-        bindPanelRange('os-meta-specularAlpha', v => {
-            osMetaOpts.specularAlpha = v;
-            osMetaballInstance?.updateOptions({ specularAlpha: v });
-        });
-        bindPanelRange('os-meta-aberration', v => {
-            osMetaOpts.aberration = v;
-            osMetaballInstance?.updateOptions({ aberration: v });
-        });
-
-        // ═══════════════════════════════════════════════════════════════
-        // STOCK CARDS & DYNAMIC 7-DAY PRICE CHART WORKSPACE
-        // ═══════════════════════════════════════════════════════════════
-
-        const BASE_STOCK_ASSETS = [
-            {
-                symbol: 'NVDA',
-                name: 'NVIDIA Corp',
-                sector: 'Semis',
-                exchange: 'NASDAQ',
-                accent: '#34D399',
-                series7d: [
-                    { dayLabel: 'Dec 12', isoDate: '2026-12-12', open: 136.14, high: 138.40, low: 134.90, close: 137.85, volume: 42800000 },
-                    { dayLabel: 'Dec 13', isoDate: '2026-12-13', open: 137.90, high: 139.65, low: 136.20, close: 136.80, volume: 39100000 },
-                    { dayLabel: 'Dec 14', isoDate: '2026-12-14', open: 136.95, high: 140.10, low: 136.40, close: 139.42, volume: 44600000 },
-                    { dayLabel: 'Dec 15', isoDate: '2026-12-15', open: 139.50, high: 141.90, low: 138.70, close: 141.15, volume: 48200000 },
-                    { dayLabel: 'Dec 16', isoDate: '2026-12-16', open: 140.80, high: 142.30, low: 139.20, close: 140.05, volume: 41700000 },
-                    { dayLabel: 'Dec 17', isoDate: '2026-12-17', open: 140.25, high: 143.60, low: 139.85, close: 142.40, volume: 46500000 },
-                    { dayLabel: 'Dec 18', isoDate: '2026-12-18', open: 142.10, high: 144.20, low: 141.15, close: 143.58, volume: 49300000 },
-                ],
-            },
-            {
-                symbol: 'AAPL',
-                name: 'Apple Inc.',
-                sector: 'Tech',
-                exchange: 'NASDAQ',
-                accent: '#60A5FA',
-                series7d: [
-                    { dayLabel: 'Dec 12', isoDate: '2026-12-12', open: 229.40, high: 231.20, low: 228.50, close: 230.65, volume: 36400000 },
-                    { dayLabel: 'Dec 13', isoDate: '2026-12-13', open: 230.70, high: 232.90, low: 229.85, close: 232.40, volume: 34200000 },
-                    { dayLabel: 'Dec 14', isoDate: '2026-12-14', open: 232.10, high: 233.60, low: 230.90, close: 231.20, volume: 31800000 },
-                    { dayLabel: 'Dec 15', isoDate: '2026-12-15', open: 231.35, high: 234.45, low: 231.05, close: 233.85, volume: 38900000 },
-                    { dayLabel: 'Dec 16', isoDate: '2026-12-16', open: 233.90, high: 235.10, low: 232.60, close: 234.40, volume: 35600000 },
-                    { dayLabel: 'Dec 17', isoDate: '2026-12-17', open: 234.15, high: 236.05, low: 233.40, close: 235.72, volume: 37100000 },
-                    { dayLabel: 'Dec 18', isoDate: '2026-12-18', open: 235.60, high: 237.20, low: 234.80, close: 236.48, volume: 40500000 },
-                ],
-            },
-            {
-                symbol: 'MSFT',
-                name: 'Microsoft Corp',
-                sector: 'Tech',
-                exchange: 'NASDAQ',
-                accent: '#A78BFA',
-                series7d: [
-                    { dayLabel: 'Dec 12', isoDate: '2026-12-12', open: 446.20, high: 448.80, low: 444.10, close: 447.60, volume: 21500000 },
-                    { dayLabel: 'Dec 13', isoDate: '2026-12-13', open: 447.90, high: 451.40, low: 447.00, close: 450.25, volume: 23100000 },
-                    { dayLabel: 'Dec 14', isoDate: '2026-12-14', open: 450.10, high: 452.00, low: 446.80, close: 448.10, volume: 19800000 },
-                    { dayLabel: 'Dec 15', isoDate: '2026-12-15', open: 448.25, high: 449.90, low: 444.60, close: 445.40, volume: 22400000 },
-                    { dayLabel: 'Dec 16', isoDate: '2026-12-16', open: 445.80, high: 448.20, low: 443.90, close: 447.85, volume: 20700000 },
-                    { dayLabel: 'Dec 17', isoDate: '2026-12-17', open: 448.00, high: 451.80, low: 447.20, close: 451.15, volume: 24300000 },
-                    { dayLabel: 'Dec 18', isoDate: '2026-12-18', open: 451.30, high: 454.10, low: 450.40, close: 453.40, volume: 25600000 },
-                ],
-            },
-            {
-                symbol: 'TSLA',
-                name: 'Tesla, Inc.',
-                sector: 'Mobility',
-                exchange: 'NASDAQ',
-                accent: '#FBBF24',
-                series7d: [
-                    { dayLabel: 'Dec 12', isoDate: '2026-12-12', open: 356.80, high: 361.40, low: 352.10, close: 359.20, volume: 68400000 },
-                    { dayLabel: 'Dec 13', isoDate: '2026-12-13', open: 358.90, high: 362.00, low: 350.40, close: 352.15, volume: 72100000 },
-                    { dayLabel: 'Dec 14', isoDate: '2026-12-14', open: 352.40, high: 355.80, low: 346.90, close: 348.60, volume: 69500000 },
-                    { dayLabel: 'Dec 15', isoDate: '2026-12-15', open: 349.10, high: 354.50, low: 347.20, close: 353.40, volume: 64200000 },
-                    { dayLabel: 'Dec 16', isoDate: '2026-12-16', open: 353.00, high: 356.20, low: 345.60, close: 347.80, volume: 71800000 },
-                    { dayLabel: 'Dec 17', isoDate: '2026-12-17', open: 348.10, high: 352.40, low: 344.20, close: 349.90, volume: 66300000 },
-                    { dayLabel: 'Dec 18', isoDate: '2026-12-18', open: 349.60, high: 353.10, low: 343.80, close: 346.45, volume: 74900000 },
-                ],
-            },
-            {
-                symbol: 'AMD',
-                name: 'Advanced Micro Devices',
-                sector: 'Semis',
-                exchange: 'NASDAQ',
-                accent: '#FB7185',
-                series7d: [
-                    { dayLabel: 'Dec 12', isoDate: '2026-12-12', open: 148.20, high: 150.60, low: 146.90, close: 149.40, volume: 39200000 },
-                    { dayLabel: 'Dec 13', isoDate: '2026-12-13', open: 149.60, high: 152.10, low: 148.40, close: 151.35, volume: 41800000 },
-                    { dayLabel: 'Dec 14', isoDate: '2026-12-14', open: 151.10, high: 152.90, low: 147.80, close: 148.60, volume: 38400000 },
-                    { dayLabel: 'Dec 15', isoDate: '2026-12-15', open: 148.50, high: 149.80, low: 144.30, close: 145.20, volume: 43600000 },
-                    { dayLabel: 'Dec 16', isoDate: '2026-12-16', open: 145.40, high: 147.60, low: 143.50, close: 146.95, volume: 37900000 },
-                    { dayLabel: 'Dec 17', isoDate: '2026-12-17', open: 147.00, high: 148.90, low: 144.10, close: 145.40, volume: 35700000 },
-                    { dayLabel: 'Dec 18', isoDate: '2026-12-18', open: 145.60, high: 147.10, low: 143.20, close: 144.35, volume: 40100000 },
-                ],
-            },
-            {
-                symbol: 'RKLB',
-                name: 'Rocket Lab USA',
-                sector: 'Aero',
-                exchange: 'NASDAQ',
-                accent: '#2DD4BF',
-                series7d: [
-                    { dayLabel: 'Dec 12', isoDate: '2026-12-12', open: 24.80, high: 25.90, low: 24.30, close: 25.45, volume: 18400000 },
-                    { dayLabel: 'Dec 13', isoDate: '2026-12-13', open: 25.50, high: 26.85, low: 25.15, close: 26.60, volume: 22600000 },
-                    { dayLabel: 'Dec 14', isoDate: '2026-12-14', open: 26.70, high: 27.90, low: 26.10, close: 27.45, volume: 25100000 },
-                    { dayLabel: 'Dec 15', isoDate: '2026-12-15', open: 27.40, high: 28.40, low: 26.65, close: 26.95, volume: 21300000 },
-                    { dayLabel: 'Dec 16', isoDate: '2026-12-16', open: 27.05, high: 28.95, low: 26.90, close: 28.60, volume: 26700000 },
-                    { dayLabel: 'Dec 17', isoDate: '2026-12-17', open: 28.55, high: 29.70, low: 28.10, close: 29.25, volume: 29400000 },
-                    { dayLabel: 'Dec 18', isoDate: '2026-12-18', open: 29.30, high: 30.85, low: 28.95, close: 30.42, volume: 33200000 },
-                ],
-            },
-        ];
-
-        const stocksState = {
-            initialized: false,
-            assets: cloneStockAssets(BASE_STOCK_ASSETS),
-            selectedSymbols: ['NVDA'],
-            sectorFilter: 'all',
-            searchQuery: '',
-            mode: 'area', // 'area' | 'candle' | 'compare'
-            multiCompare: false,
-            smoothCurve: true,
-            showVolume: true,
-            showBaseline: true,
-            liveStream: false,
-            detailExpanded: false,
-            volatility: 0.005,
-            blur: 4.5,
-            saturation: 1.45,
-            brightness: 1.0,
-            tintOpacity: 0.28,
-            borderRadius: 24,
-            bezelWidth: 20,
-            glassThickness: 84,
-            specularAlpha: 0.62,
-            grain: 0,
-            refractiveIndex: 1.72,
-            refractionScale: 1.15,
-            hoverDayIndex: null,
-            liveTimer: null,
-            renderedSignature: '',
-        };
-
-        function formatCompactVol(v) {
-            if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(2)}B`;
-            if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
-            if (v >= 1_000) return `${(v / 1_000).toFixed(0)}K`;
-            return String(Math.round(v));
-        }
-
-        function formatUsdPrice(n) {
-            return `$${Number(n).toFixed(2)}`;
-        }
-
-        function getFilteredStockAssets() {
-            const q = stocksState.searchQuery.trim().toLowerCase();
-            return stocksState.assets.filter(asset => {
-                if (stocksState.sectorFilter !== 'all' && asset.sector !== stocksState.sectorFilter) {
-                    return false;
-                }
-                if (q) {
-                    const hay = `${asset.symbol} ${asset.name} ${asset.sector}`.toLowerCase();
-                    if (!hay.includes(q)) return false;
-                }
-                return true;
-            });
-        }
-
-        function getSelectedStockAssets() {
-            const picked = stocksState.selectedSymbols
-                .map(sym => stocksState.assets.find(a => a.symbol === sym))
-                .filter(Boolean);
-            return picked.length ? picked : [stocksState.assets[0]];
-        }
-
-        function buildCardSparklineSvg(asset) {
-            const stats = computeStockStats7D(asset.series7d);
-            const vals = asset.series7d.map(pt => pt.close);
-            const min = Math.min(...vals);
-            const max = Math.max(...vals);
-            const span = Math.max(0.01, max - min);
-            const W = 180;
-            const H = 42;
-            const coords = vals.map((val, i) => ({
-                x: (i / Math.max(1, vals.length - 1)) * (W - 6) + 3,
-                y: 4 + (1 - (val - min) / span) * (H - 8),
-            }));
-            const lineD = computeSmoothSplinePath(coords, stocksState.smoothCurve, 0.22);
-            const last = coords[coords.length - 1];
-            const first = coords[0];
-            const areaD = `${lineD} L ${last.x.toFixed(2)} ${H} L ${first.x.toFixed(2)} ${H} Z`;
-            const strokeColor = stats.isGain ? '#34D399' : '#F87171';
-            const gradId = `spark-grad-${asset.symbol}`;
-
-            return `
-                <defs>
-                    <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.32" />
-                        <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.0" />
-                    </linearGradient>
-                </defs>
-                <path d="${areaD}" fill="url(#${gradId})" />
-                <path d="${lineD}" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                <circle cx="${last.x.toFixed(2)}" cy="${last.y.toFixed(2)}" r="3.2" fill="${strokeColor}" />
-            `;
-        }
-
-        function applyStocksChartCardVars() {
-            const chartCard = document.getElementById('stocks-chart-card');
-            if (!chartCard) return;
-            chartCard.style.setProperty('--stocks-card-radius', `${stocksState.borderRadius}px`);
-            chartCard.style.setProperty('--stocks-card-tint-alpha', stocksState.tintOpacity.toFixed(2));
-            chartCard.style.setProperty('--stocks-card-tint-alpha-light', Math.min(0.90, stocksState.tintOpacity + 0.28).toFixed(2));
-            // Override inherited :root --lg-* vars so LiquidGlassSurface reads this card's custom optics
-            chartCard.style.setProperty('--lg-blur', String(stocksState.blur));
-            chartCard.style.setProperty('--lg-saturation', String(stocksState.saturation));
-            chartCard.style.setProperty('--lg-brightness', String(stocksState.brightness));
-            chartCard.style.setProperty('--lg-grain', String(stocksState.grain));
-            chartCard.style.setProperty('--lg-refractive-index', String(stocksState.refractiveIndex));
-            chartCard.style.setProperty('--lg-glass-thickness', String(stocksState.glassThickness));
-            chartCard.style.setProperty('--lg-bezel-width', String(stocksState.bezelWidth));
-            chartCard.style.setProperty('--lg-refraction-scale', String(stocksState.refractionScale));
-            chartCard.style.setProperty('--lg-specular-alpha', String(stocksState.specularAlpha));
-            chartCard.style.setProperty('--lg-corner-smoothing', '2.0');
-            chartCard.style.setProperty('--lg-max-tilt', '0');
-            // Subtle optical polish on watchlist cards so numbers remain crisp over vivid backdrops
-            document.querySelectorAll('#stocks-cards-grid .stock-card').forEach(card => {
-                card.style.setProperty('--lg-blur', String(Math.max(2.5, stocksState.blur * 0.6)));
-                card.style.setProperty('--lg-saturation', String(stocksState.saturation));
-                card.style.setProperty('--lg-brightness', String(stocksState.brightness));
-                card.style.setProperty('--lg-corner-smoothing', '2.0');
-            });
-        }
-
-        function getStocksCardGlassOptions() {
-            return {
-                refractiveIndex: stocksState.refractiveIndex,
-                glassThickness: stocksState.glassThickness,
-                bezelWidth: stocksState.bezelWidth,
-                refractionScale: stocksState.refractionScale,
-                specularAlpha: stocksState.specularAlpha,
-                cornerSmoothing: 2.0,
-                maxTilt: 2,
-                magneticPull: 0,
-                enableOrb: orbEnabled,
-                backdrop: {
-                    blur: stocksState.blur,
-                    saturation: stocksState.saturation,
-                    brightness: stocksState.brightness,
-                    grain: stocksState.grain,
-                },
-            };
-        }
-
-        function hydrateStocksGlassCards() {
-            applyStocksChartCardVars();
-            const opts = getStocksCardGlassOptions();
-            LiquidGlass.initCard('#stocks-cards-grid .stock-card', opts);
-            LiquidGlass.initCard('#stocks-chart-card', {
-                ...opts,
-                maxTilt: 0,
-                hoverGlow: 0.65,
-            });
-        }
-
-        let stocksHydrateTimer = null;
-        function scheduleHydrateStocksChartCard(delay = 60) {
-            clearTimeout(stocksHydrateTimer);
-            stocksHydrateTimer = setTimeout(() => {
-                if (activeTab === 'stocks') {
-                    hydrateStocksGlassCards();
-                }
-            }, delay);
-        }
-
-        function computeDeepStockAnalytics(asset) {
-            const pts = asset.series7d;
-            const stats = computeStockStats7D(pts);
-            let typicalVolSum = 0;
-            let volSum = 0;
-            let rangePctSum = 0;
-            let upDays = 0;
-            let downDays = 0;
-            let peakDay = pts[0];
-            let bestDay = { label: pts[0]?.dayLabel ?? '', pct: -Infinity };
-            let worstDay = { label: pts[0]?.dayLabel ?? '', pct: Infinity };
-
-            pts.forEach(p => {
-                const typical = (p.high + p.low + p.close) / 3;
-                typicalVolSum += typical * p.volume;
-                volSum += p.volume;
-                const dRange = p.open > 0 ? ((p.high - p.low) / p.open) * 100 : 0;
-                rangePctSum += dRange;
-                const dPct = p.open > 0 ? ((p.close - p.open) / p.open) * 100 : 0;
-                if (p.close >= p.open) upDays++;
-                else downDays++;
-                if (p.volume > (peakDay?.volume ?? -1)) peakDay = p;
-                if (dPct > bestDay.pct) bestDay = { label: p.dayLabel, pct: dPct };
-                if (dPct < worstDay.pct) worstDay = { label: p.dayLabel, pct: dPct };
-            });
-
-            const vwap = volSum > 0 ? typicalVolSum / volSum : stats.avgPrice;
-            const adrPct = pts.length > 0 ? rangePctSum / pts.length : 0;
-            const avgVol = pts.length > 0 ? volSum / pts.length : 0;
-            const span = Math.max(0.01, stats.high7d - stats.low7d);
-            const rangePosPct = Math.max(0, Math.min(100, ((stats.currentPrice - stats.low7d) / span) * 100));
-
-            // 6-bucket Volume-by-Price Profile distributed across each day's [low, high] range
-            const binCount = 6;
-            const binStep = span / binCount;
-            const bins = Array.from({ length: binCount }, (_, i) => ({
-                low: stats.low7d + i * binStep,
-                high: stats.low7d + (i + 1) * binStep,
-                volume: 0,
-            }));
-            pts.forEach(p => {
-                const pSpan = Math.max(0.001, p.high - p.low);
-                bins.forEach(bin => {
-                    const ovLow = Math.max(p.low, bin.low);
-                    const ovHigh = Math.min(p.high, bin.high);
-                    if (ovHigh > ovLow) {
-                        bin.volume += p.volume * ((ovHigh - ovLow) / pSpan);
-                    }
-                });
-            });
-            const maxBinVol = Math.max(1, ...bins.map(b => b.volume));
-            let pocIdx = 0;
-            bins.forEach((b, i) => { if (b.volume > bins[pocIdx].volume) pocIdx = i; });
-
-            return {
-                stats,
-                vwap,
-                adrPct,
-                avgVol,
-                upDays,
-                downDays,
-                peakDay,
-                peakSharePct: volSum > 0 && peakDay ? (peakDay.volume / volSum) * 100 : 0,
-                rangePosPct,
-                bestDay,
-                worstDay,
-                volSum,
-                bins: bins.slice().reverse(),
-                pocBinLow: bins[pocIdx].low,
-                pocBinHigh: bins[pocIdx].high,
-                maxBinVol,
-                openPrice: pts[0]?.open ?? stats.currentPrice,
-            };
-        }
-
-        function renderStocksDetailPane(selectedAssets) {
-            const inner = document.getElementById('stocks-detail-inner');
-            const card = document.getElementById('stocks-chart-card');
-            const pane = document.getElementById('stocks-detail-pane');
-            const toggleBtn = document.getElementById('btn-stocks-detail-toggle');
-            const toggleLbl = document.getElementById('stocks-detail-toggle-label');
-            const panelToggle = document.getElementById('st-detail-open');
-            if (!inner || !card || !pane) return;
-
-            card.classList.toggle('is-expanded', stocksState.detailExpanded);
-            pane.setAttribute('aria-hidden', String(!stocksState.detailExpanded));
-            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(stocksState.detailExpanded));
-            if (toggleLbl) toggleLbl.textContent = stocksState.detailExpanded ? 'Hide Details' : 'Details';
-            if (panelToggle) {
-                panelToggle.classList.toggle('on', stocksState.detailExpanded);
-                panelToggle.setAttribute('aria-checked', String(stocksState.detailExpanded));
-            }
-
-            if (!selectedAssets.length) {
-                inner.innerHTML = '';
-                return;
-            }
-
-            if (stocksState.mode === 'compare' && selectedAssets.length > 1) {
-                const rows = selectedAssets.map(asset => {
-                    const a = computeDeepStockAnalytics(asset);
-                    return { asset, a };
-                });
-                const maxTotVol = Math.max(1, ...rows.map(r => r.a.volSum));
-                inner.innerHTML = `
-                    <div class="stocks-detail-head">
-                        <span class="stocks-detail-title">Comparative Breakdown · ${selectedAssets.map(s => s.symbol).join(' vs ')}</span>
-                        <span class="stocks-detail-meta">7-Day normalized metrics · Click card header to collapse</span>
-                    </div>
-                    <div class="stocks-compare-table-wrap">
-                    <table class="stocks-compare-table">
-                        <thead>
-                            <tr>
-                                <th>Ticker</th>
-                                <th>7D Return</th>
-                                <th>VWAP</th>
-                                <th>Avg Range</th>
-                                <th>Daily σ</th>
-                                <th>7D Volume</th>
-                                <th>Up / Down</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${rows.map(({ asset, a }) => {
-                                const sgn = a.stats.deltaPct >= 0 ? '+' : '';
-                                const arrow = a.stats.isGain ? '▲' : '▼';
-                                return `
-                                    <tr>
-                                        <td><span style="display:inline-flex;align-items:center;gap:7px;"><span class="stocks-legend-swatch" style="background:${asset.accent}"></span>${asset.symbol}</span></td>
-                                        <td class="${a.stats.isGain ? 'is-gain' : 'is-loss'}">${arrow} ${sgn}${a.stats.deltaPct.toFixed(2)}%</td>
-                                        <td>${formatUsdPrice(a.vwap)}</td>
-                                        <td>${a.adrPct.toFixed(2)}%</td>
-                                        <td>${a.stats.volatilityPct.toFixed(2)}%</td>
-                                        <td>${formatCompactVol(a.volSum)}</td>
-                                        <td>${a.upDays} / ${a.downDays}</td>
-                                    </tr>
-                                `;
-                            }).join('')}
-                        </tbody>
-                    </table>
-                    </div>
-                    <div class="stocks-vol-panel">
-                        <div class="stocks-vol-panel-head">
-                            <span class="stocks-vol-panel-title">Relative 7-Day Volume Distribution</span>
-                            <span class="stocks-vol-panel-note">Total shares traded across selected tickers</span>
-                        </div>
-                        <div class="stocks-vol-list">
-                            ${rows.map(({ asset, a }) => {
-                                const pct = (a.volSum / maxTotVol) * 100;
-                                return `
-                                    <div class="stocks-vol-row-static">
-                                        <span class="stocks-vol-label">${asset.symbol}</span>
-                                        <div class="stocks-vol-bar-track"><div class="stocks-vol-bar-fill" style="width:${pct.toFixed(1)}%;background:${asset.accent}"></div></div>
-                                        <span class="stocks-vol-val">${formatCompactVol(a.volSum)}</span>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-                `;
-                return;
-            }
-
-            const primary = selectedAssets[0];
-            const a = computeDeepStockAnalytics(primary);
-            const sgn = a.stats.deltaPct >= 0 ? '+' : '';
-            const upPct = (a.upDays / Math.max(1, primary.series7d.length)) * 100;
-            const maxDayVol = Math.max(1, ...primary.series7d.map(p => p.volume));
-
-            inner.innerHTML = `
-                <div class="stocks-detail-head">
-                    <span class="stocks-detail-title">${primary.symbol} · Deep 7-Day Breakdown</span>
-                    <span class="stocks-detail-meta">Select any volume row to focus that day on the chart · Click card to collapse</span>
-                </div>
-                <div class="stocks-deep-grid">
-                    <div class="stocks-deep-cell">
-                        <span class="stocks-deep-label">7D Open → Close</span>
-                        <span class="stocks-deep-val">${formatUsdPrice(a.openPrice)} → ${formatUsdPrice(a.stats.currentPrice)}</span>
-                        <span class="stocks-deep-sub ${a.stats.isGain ? 'is-gain' : 'is-loss'}">${a.stats.isGain ? '▲' : '▼'} ${sgn}${a.stats.deltaPct.toFixed(2)}% net</span>
-                    </div>
-                    <div class="stocks-deep-cell">
-                        <span class="stocks-deep-label">VWAP (Typical)</span>
-                        <span class="stocks-deep-val">${formatUsdPrice(a.vwap)}</span>
-                        <span class="stocks-deep-sub">${a.stats.currentPrice >= a.vwap ? 'Trading above' : 'Trading below'} VWAP</span>
-                    </div>
-                    <div class="stocks-deep-cell">
-                        <span class="stocks-deep-label">Avg Daily Range</span>
-                        <span class="stocks-deep-val">${a.adrPct.toFixed(2)}%</span>
-                        <span class="stocks-deep-sub">Daily σ ${a.stats.volatilityPct.toFixed(2)}%</span>
-                    </div>
-                    <div class="stocks-deep-cell">
-                        <span class="stocks-deep-label">Session Breadth</span>
-                        <span class="stocks-deep-val">${a.upDays} Up / ${a.downDays} Down</span>
-                        <div class="stocks-ratio-bar" aria-label="${a.upDays} up days and ${a.downDays} down days">
-                            <div class="stocks-ratio-up" style="width:${upPct.toFixed(1)}%"></div>
-                            <div class="stocks-ratio-down" style="width:${(100 - upPct).toFixed(1)}%"></div>
-                        </div>
-                    </div>
-                    <div class="stocks-deep-cell">
-                        <span class="stocks-deep-label">Peak Volume Day</span>
-                        <span class="stocks-deep-val">${a.peakDay?.dayLabel ?? '—'} · ${formatCompactVol(a.peakDay?.volume ?? 0)}</span>
-                        <span class="stocks-deep-sub">${a.peakSharePct.toFixed(1)}% of 7D total</span>
-                    </div>
-                    <div class="stocks-deep-cell">
-                        <span class="stocks-deep-label">7D Range Position</span>
-                        <span class="stocks-deep-val">${a.rangePosPct.toFixed(0)}% of span</span>
-                        <div class="stocks-range-track" aria-label="Close at ${a.rangePosPct.toFixed(0)} percent of 7-day range">
-                            <div class="stocks-range-fill" style="width:${a.rangePosPct.toFixed(1)}%"></div>
-                            <span class="stocks-range-thumb" style="left:${a.rangePosPct.toFixed(1)}%"></span>
-                        </div>
-                    </div>
-                    <div class="stocks-deep-cell">
-                        <span class="stocks-deep-label">Best / Worst Day</span>
-                        <span class="stocks-deep-val is-gain">▲ ${a.bestDay.label} ${a.bestDay.pct >= 0 ? '+' : ''}${a.bestDay.pct.toFixed(2)}%</span>
-                        <span class="stocks-deep-sub is-loss">▼ ${a.worstDay.label} ${a.worstDay.pct >= 0 ? '+' : ''}${a.worstDay.pct.toFixed(2)}%</span>
-                    </div>
-                    <div class="stocks-deep-cell">
-                        <span class="stocks-deep-label">Avg Daily Volume</span>
-                        <span class="stocks-deep-val">${formatCompactVol(a.avgVol)}</span>
-                        <span class="stocks-deep-sub">Total ${formatCompactVol(a.volSum)}</span>
-                    </div>
-                </div>
-                <div class="stocks-vol-split">
-                    <div class="stocks-vol-panel">
-                        <div class="stocks-vol-panel-head">
-                            <span class="stocks-vol-panel-title">Daily Volume Distribution</span>
-                            <span class="stocks-vol-panel-note">Share of 7D volume</span>
-                        </div>
-                        <div class="stocks-vol-list" role="list">
-                            ${primary.series7d.map((p, idx) => {
-                                const isUp = p.close >= p.open;
-                                const pctOfMax = (p.volume / maxDayVol) * 100;
-                                const sharePct = a.volSum > 0 ? (p.volume / a.volSum) * 100 : 0;
-                                const activeCls = stocksState.hoverDayIndex === idx ? ' is-active' : '';
-                                return `
-                                    <button type="button" class="stocks-vol-row${activeCls}" data-day-index="${idx}" role="listitem" title="Focus ${p.dayLabel} on chart">
-                                        <span class="stocks-vol-label">${p.dayLabel}</span>
-                                        <div class="stocks-vol-bar-track"><div class="stocks-vol-bar-fill" style="width:${pctOfMax.toFixed(1)}%;background:${isUp ? '#34D399' : '#F87171'};opacity:0.84"></div></div>
-                                        <span class="stocks-vol-val ${isUp ? 'is-gain' : 'is-loss'}">${isUp ? '▲' : '▼'} ${formatCompactVol(p.volume)} (${sharePct.toFixed(0)}%)</span>
-                                    </button>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-                    <div class="stocks-vol-panel">
-                        <div class="stocks-vol-panel-head">
-                            <span class="stocks-vol-panel-title">Volume by Price Profile</span>
-                            <span class="stocks-vol-panel-note"><span class="stocks-poc-note">POC</span> ${formatUsdPrice(a.pocBinLow)}–${formatUsdPrice(a.pocBinHigh)}</span>
-                        </div>
-                        <div class="stocks-vol-list">
-                            ${a.bins.map(bin => {
-                                const pct = (bin.volume / a.maxBinVol) * 100;
-                                const isPoc = Math.abs(bin.low - a.pocBinLow) < 0.001;
-                                return `
-                                    <div class="stocks-vol-row-static">
-                                        <span class="stocks-vol-label">${formatUsdPrice(bin.low)}–${formatUsdPrice(bin.high)}</span>
-                                        <div class="stocks-vol-bar-track"><div class="stocks-vol-bar-fill" style="width:${pct.toFixed(1)}%;background:${isPoc ? '#818CF8' : 'rgba(148,163,184,0.48)'}"></div></div>
-                                        <span class="stocks-vol-val">${formatCompactVol(bin.volume)}${isPoc ? ' · POC' : ''}</span>
-                                    </div>
-                                `;
-                            }).join('')}
-                        </div>
-                    </div>
-                </div>
-            `;
-
-            inner.querySelectorAll('.stocks-vol-row[data-day-index]').forEach(btn => {
-                btn.addEventListener('click', e => {
-                    e.stopPropagation();
-                    const idx = Number(btn.dataset.dayIndex);
-                    stocksState.hoverDayIndex = Number.isFinite(idx) ? idx : null;
-                    renderStocksChart();
-                });
-            });
-        }
-
-        let stocksDetailAnimRaf = null;
-        let stocksDetailAnimTimer = null;
-        function animateStocksDetailPane(expanded, startH = null) {
-            const pane = document.getElementById('stocks-detail-pane');
-            const inner = document.getElementById('stocks-detail-inner');
-            if (!pane || !inner) return;
-            if (stocksDetailAnimRaf) {
-                cancelAnimationFrame(stocksDetailAnimRaf);
-                stocksDetailAnimRaf = null;
-            }
-            if (stocksDetailAnimTimer) {
-                clearTimeout(stocksDetailAnimTimer);
-                stocksDetailAnimTimer = null;
-            }
-            const clearInline = () => {
-                pane.style.height = '';
-                pane.style.overflow = '';
-                pane.style.visibility = '';
-                inner.style.opacity = '';
-                inner.style.transform = '';
-            };
-            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            if (reduced) {
-                clearInline();
-                return;
-            }
-            const fromH = startH !== null ? startH : pane.getBoundingClientRect().height;
-            const targetH = expanded ? inner.scrollHeight : 0;
-            if (Math.abs(targetH - fromH) < 1) {
-                clearInline();
-                return;
-            }
-            const startOp = expanded ? 0 : 1;
-            const endOp = expanded ? 1 : 0;
-            const startY = expanded ? -8 : 0;
-            const endY = expanded ? 0 : -8;
-            const duration = 320;
-            const startTime = performance.now();
-            pane.style.overflow = 'hidden';
-            pane.style.visibility = 'visible';
-            pane.style.height = `${fromH.toFixed(1)}px`;
-            inner.style.opacity = String(startOp);
-            inner.style.transform = `translateY(${startY}px)`;
-
-            const finish = () => {
-                if (stocksDetailAnimRaf) {
-                    cancelAnimationFrame(stocksDetailAnimRaf);
-                    stocksDetailAnimRaf = null;
-                }
-                if (stocksDetailAnimTimer) {
-                    clearTimeout(stocksDetailAnimTimer);
-                    stocksDetailAnimTimer = null;
-                }
-                clearInline();
-                if (activeTab === 'stocks') {
-                    applyStocksChartCardVars();
-                    LiquidGlass.refreshLive('#stocks-chart-card');
-                }
-            };
-
-            const tick = (now) => {
-                const raw = Math.min(1, Math.max(0, (now - startTime) / duration));
-                const ease = raw === 1 ? 1 : 1 - Math.pow(2, -10 * raw);
-                const h = fromH + (targetH - fromH) * ease;
-                const op = startOp + (endOp - startOp) * ease;
-                const y = startY + (endY - startY) * ease;
-                pane.style.height = `${h.toFixed(1)}px`;
-                inner.style.opacity = op.toFixed(3);
-                inner.style.transform = `translateY(${y.toFixed(2)}px)`;
-                if (raw < 1) {
-                    stocksDetailAnimRaf = requestAnimationFrame(tick);
-                } else {
-                    finish();
-                }
-            };
-            stocksDetailAnimRaf = requestAnimationFrame(tick);
-            // Guarantee final resting state even if compositor throttles rAF
-            stocksDetailAnimTimer = setTimeout(finish, duration + 60);
-        }
-
-        function setStocksDetailExpanded(expanded) {
-            const pane = document.getElementById('stocks-detail-pane');
-            const startH = pane ? pane.getBoundingClientRect().height : 0;
-            const next = Boolean(expanded);
-            stocksState.detailExpanded = next;
-            const selected = getSelectedStockAssets();
-            renderStocksDetailPane(selected);
-            animateStocksDetailPane(next, startH);
-            if (next) {
-                const chartCard = document.getElementById('stocks-chart-card');
-                setTimeout(() => {
-                    if (activeTab === 'stocks' && chartCard) {
-                        chartCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                    }
-                }, 100);
-            }
-            log(`stocks detail pane → ${next ? 'EXPANDED' : 'COLLAPSED'}`, 'commit');
-        }
-
-        function toggleStockCardSelection(symbol) {
-            const idx = stocksState.selectedSymbols.indexOf(symbol);
-            if (stocksState.multiCompare || stocksState.mode === 'compare') {
-                if (idx >= 0) {
-                    if (stocksState.selectedSymbols.length > 1) {
-                        stocksState.selectedSymbols.splice(idx, 1);
-                    }
-                } else {
-                    if (stocksState.selectedSymbols.length >= 3) {
-                        stocksState.selectedSymbols.shift();
-                    }
-                    stocksState.selectedSymbols.push(symbol);
-                }
-            } else {
-                stocksState.selectedSymbols = [symbol];
-            }
-            stocksState.hoverDayIndex = null;
-            syncStocksUI();
-            log(`stock card → ${stocksState.selectedSymbols.join(', ')}`, 'commit');
-        }
-
-        function renderStockCardsGrid() {
-            const grid = document.getElementById('stocks-cards-grid');
-            const emptyEl = document.getElementById('stocks-empty-state');
-            if (!grid || !emptyEl) return;
-
-            const filtered = getFilteredStockAssets();
-            emptyEl.hidden = filtered.length > 0;
-            grid.style.display = filtered.length > 0 ? 'grid' : 'none';
-
-            const sig = filtered.map(a => a.symbol).join(',');
-            if (sig !== stocksState.renderedSignature) {
-                stocksState.renderedSignature = sig;
-                grid.innerHTML = '';
-
-                filtered.forEach(asset => {
-                    const card = document.createElement('button');
-                    card.type = 'button';
-                    card.className = 'stock-card';
-                    card.dataset.symbol = asset.symbol;
-                    card.style.setProperty('--stock-accent', asset.accent);
-                    card.setAttribute('role', 'listitem');
-                    card.innerHTML = `
-                        <div class="stock-card-head">
-                            <span class="stock-card-symbol">${asset.symbol}</span>
-                            <span class="stock-card-meta">${asset.sector} · ${asset.exchange}</span>
-                        </div>
-                        <div class="stock-card-name">${asset.name}</div>
-                        <div class="stock-card-price-row">
-                            <span class="stock-card-price"></span>
-                            <span class="stock-card-delta"></span>
-                        </div>
-                        <div class="stock-card-spark-wrap">
-                            <svg class="stock-card-spark" viewBox="0 0 180 42" preserveAspectRatio="none" aria-hidden="true"></svg>
-                        </div>
-                        <div class="stock-card-foot">
-                            <span class="stock-card-vol"></span>
-                            <span class="stock-card-selected-tag"></span>
-                        </div>
-                    `;
-                    card.addEventListener('click', () => toggleStockCardSelection(asset.symbol));
-                    grid.appendChild(card);
-                });
-
-                if (activeTab === 'stocks') {
-                    requestAnimationFrame(() => hydrateStocksGlassCards());
-                }
-            }
-
-            grid.querySelectorAll('.stock-card').forEach(card => {
-                const sym = card.dataset.symbol;
-                const asset = stocksState.assets.find(a => a.symbol === sym);
-                if (!asset) return;
-                const stats = computeStockStats7D(asset.series7d);
-                const selPos = stocksState.selectedSymbols.indexOf(sym);
-                const isSelected = selPos >= 0;
-                const arrow = stats.isGain ? '▲' : '▼';
-                const sign = stats.deltaPct >= 0 ? '+' : '';
-
-                card.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-                card.querySelector('.stock-card-price').textContent = formatUsdPrice(stats.currentPrice);
-                const deltaEl = card.querySelector('.stock-card-delta');
-                deltaEl.textContent = `${arrow} ${sign}${stats.deltaPct.toFixed(2)}%`;
-                deltaEl.className = `stock-card-delta ${stats.isGain ? 'is-gain' : 'is-loss'}`;
-                card.querySelector('.stock-card-vol').textContent = `7D Vol ${formatCompactVol(stats.totalVolume)}`;
-                const selTag = card.querySelector('.stock-card-selected-tag');
-                if (isSelected) {
-                    selTag.textContent = stocksState.selectedSymbols.length > 1
-                        ? `Selected #${selPos + 1}`
-                        : 'Selected';
-                } else {
-                    selTag.textContent = '';
-                }
-                card.querySelector('.stock-card-spark').innerHTML = buildCardSparklineSvg(asset);
-            });
-
-            const note = document.getElementById('stocks-selection-note');
-            if (note) {
-                note.textContent = stocksState.multiCompare || stocksState.mode === 'compare'
-                    ? `${stocksState.selectedSymbols.length} of 3 compared`
-                    : `${stocksState.selectedSymbols[0]} active`;
-            }
-        }
-
-        function renderStocksReadout(scene) {
-            const readoutEl = document.getElementById('stocks-hover-readout');
-            const legendEl = document.getElementById('stocks-compare-legend');
-            if (!readoutEl || !legendEl || !scene.series.length) return;
-
-            const primary = scene.series[0];
-            const dayCount = primary.points.length;
-            const activeDay = stocksState.hoverDayIndex !== null && stocksState.hoverDayIndex < dayCount
-                ? stocksState.hoverDayIndex
-                : dayCount - 1;
-
-            if (scene.mode === 'compare' && scene.series.length > 1) {
-                const dayLabel = primary.points[activeDay]?.point.dayLabel ?? 'Day 7';
-                readoutEl.textContent = `${dayLabel} · Indexed 7D Return from Day-1 Open`;
-                legendEl.innerHTML = scene.series.map(s => {
-                    const pt = s.points[activeDay];
-                    const ret = pt ? pt.pctReturn : s.stats.deltaPct;
-                    const sign = ret >= 0 ? '+' : '';
-                    return `
-                        <span class="stocks-legend-item">
-                            <span class="stocks-legend-swatch" style="background:${s.accent}"></span>
-                            <span>${s.symbol} ${sign}${ret.toFixed(2)}% (${formatUsdPrice(pt?.point.close ?? s.stats.currentPrice)})</span>
-                        </span>
-                    `;
-                }).join('');
-            } else {
-                const pt = primary.points[activeDay]?.point;
-                if (pt) {
-                    const dayChg = pt.close - pt.open;
-                    const dayPct = pt.open > 0 ? (dayChg / pt.open) * 100 : 0;
-                    const arrow = dayChg >= 0 ? '▲' : '▼';
-                    const sign = dayChg >= 0 ? '+' : '';
-                    readoutEl.innerHTML = `${stocksState.liveStream ? '<span class="stocks-stream-tag"><span class="stocks-stream-dot"></span>LIVE</span> · ' : ''}${pt.dayLabel} · O ${formatUsdPrice(pt.open)} · H ${formatUsdPrice(pt.high)} · L ${formatUsdPrice(pt.low)} · C <strong>${formatUsdPrice(pt.close)}</strong> (${arrow} ${sign}${dayPct.toFixed(2)}%) · Vol ${formatCompactVol(pt.volume)}`;
-                }
-                legendEl.innerHTML = '';
-            }
-        }
-
-        function renderStocksMetricsStrip(selectedAssets) {
-            const strip = document.getElementById('stocks-metrics-strip');
-            if (!strip || !selectedAssets.length) return;
-            const primary = selectedAssets[0];
-            const stats = computeStockStats7D(primary.series7d);
-            const sign = stats.deltaAbs >= 0 ? '+' : '-';
-            const pctSign = stats.deltaPct >= 0 ? '+' : '';
-            const arrow = stats.isGain ? '▲' : '▼';
-            const rangeSpread = stats.low7d > 0
-                ? (((stats.high7d - stats.low7d) / stats.low7d) * 100).toFixed(2)
-                : '0.00';
-
-            strip.innerHTML = `
-                <div class="stocks-metric-cell">
-                    <span class="stocks-metric-label">${primary.symbol} 7D Net Return</span>
-                    <span class="stocks-metric-val ${stats.isGain ? 'is-gain' : 'is-loss'}">${arrow} ${sign}$${Math.abs(stats.deltaAbs).toFixed(2)} (${pctSign}${stats.deltaPct.toFixed(2)}%)</span>
-                </div>
-                <div class="stocks-metric-cell">
-                    <span class="stocks-metric-label">7D High / Low</span>
-                    <span class="stocks-metric-val">${formatUsdPrice(stats.high7d)} / ${formatUsdPrice(stats.low7d)}</span>
-                </div>
-                <div class="stocks-metric-cell">
-                    <span class="stocks-metric-label">7D Avg Close · Spread</span>
-                    <span class="stocks-metric-val">${formatUsdPrice(stats.avgPrice)} · ${rangeSpread}%</span>
-                </div>
-                <div class="stocks-metric-cell">
-                    <span class="stocks-metric-label">7D Volume · Daily σ</span>
-                    <span class="stocks-metric-val">${formatCompactVol(stats.totalVolume)} · ${stats.volatilityPct.toFixed(2)}%</span>
-                </div>
-            `;
-        }
-
-        function renderStocksChart() {
-            const svg = document.getElementById('stocks-main-svg');
-            const titleEl = document.getElementById('stocks-chart-title');
-            const subEl = document.getElementById('stocks-chart-subtitle');
-            if (!svg || !titleEl || !subEl) return;
-
-            const selected = getSelectedStockAssets();
-            const bounds = {
-                width: 840,
-                height: 280,
-                padTop: 20,
-                padRight: 64,
-                padBottom: 34,
-                padLeft: 18,
-            };
-
-            const scene = computeStockChartScene(selected, bounds, {
-                mode: stocksState.mode,
-                smooth: stocksState.smoothCurve,
-                gridCount: 5,
-            });
-            stocksState.lastScene = scene;
-
-            const primary = selected[0];
-            if (scene.mode === 'compare' && selected.length > 1) {
-                titleEl.textContent = `7D Relative Performance · ${selected.map(a => a.symbol).join(' vs ')}`;
-                subEl.textContent = 'Dec 12 – Dec 18 · Normalized % return from Day-1 opening bell';
-            } else {
-                const stats = computeStockStats7D(primary.series7d);
-                titleEl.textContent = `${primary.symbol} · ${primary.name} — ${formatUsdPrice(stats.currentPrice)}`;
-                subEl.textContent = `${primary.sector} · ${primary.exchange} · Dec 12 – Dec 18 · ${scene.mode === 'candle' ? '7-Day OHLC Candlesticks' : '7-Day Price Trajectory'}`;
-            }
-
-            const isLight = isLightBackdrop(stageBackdropMode);
-            const gridStroke = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.08)';
-            const baselineStroke = isLight ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.25)';
-            const volFill = isLight ? 'rgba(79, 70, 229, 0.18)' : 'rgba(129, 140, 248, 0.22)';
-            const plotBottomY = bounds.height - bounds.padBottom;
-            const plotLeft = bounds.padLeft;
-            const plotRight = bounds.width - bounds.padRight;
-
-            let svgHtml = '<defs>';
-            scene.series.forEach((s, idx) => {
-                const tone = scene.mode === 'compare'
-                    ? s.accent
-                    : (s.isGain ? '#34D399' : '#F87171');
-                svgHtml += `
-                    <linearGradient id="st-area-grad-${idx}" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="${tone}" stop-opacity="0.34" />
-                        <stop offset="85%" stop-color="${tone}" stop-opacity="0.03" />
-                        <stop offset="100%" stop-color="${tone}" stop-opacity="0.0" />
-                    </linearGradient>
-                `;
-            });
-            svgHtml += '</defs>';
-
-            // Horizontal dashed price / % gridlines + right-aligned tabular labels
-            scene.gridTicks.forEach(tick => {
-                const y = tick.y.toFixed(1);
-                svgHtml += `
-                    <line x1="${plotLeft}" y1="${y}" x2="${plotRight}" y2="${y}"
-                          stroke="${gridStroke}" stroke-width="1" stroke-dasharray="3 4" />
-                    <text x="${plotRight + 10}" y="${(tick.y + 4).toFixed(1)}" class="stocks-axis-label">${tick.label}</text>
-                `;
-            });
-
-            // Day-1 open / 0.0% baseline guide
-            if (stocksState.showBaseline) {
-                const by = scene.baselineY.toFixed(1);
-                svgHtml += `
-                    <line x1="${plotLeft}" y1="${by}" x2="${plotRight}" y2="${by}"
-                          stroke="${baselineStroke}" stroke-width="1" stroke-dasharray="6 4" />
-                `;
-            }
-
-            // Optional 7-day volume bars for primary asset
-            if (stocksState.showVolume && scene.series[0] && scene.mode !== 'compare') {
-                const pts = scene.series[0].points;
-                const barW = Math.min(28, Math.max(12, (plotRight - plotLeft) / (pts.length * 3.1)));
-                pts.forEach(pt => {
-                    const bx = (pt.x - barW / 2).toFixed(1);
-                    const by = (plotBottomY - pt.volHeight).toFixed(1);
-                    svgHtml += `
-                        <rect x="${bx}" y="${by}" width="${barW.toFixed(1)}" height="${pt.volHeight.toFixed(1)}"
-                              rx="3" fill="${volFill}" />
-                    `;
-                });
-            }
-
-            // Main data visualization layer
-            if (scene.mode === 'candle' && scene.series[0]) {
-                const pts = scene.series[0].points;
-                const candleW = Math.min(34, Math.max(14, (plotRight - plotLeft) / (pts.length * 2.5)));
-                pts.forEach(pt => {
-                    const up = pt.point.close >= pt.point.open;
-                    const cColor = up ? '#34D399' : '#F87171';
-                    const bodyTop = Math.min(pt.openY, pt.closeY);
-                    const bodyH = Math.max(3, Math.abs(pt.closeY - pt.openY));
-                    svgHtml += `
-                        <line x1="${pt.x.toFixed(1)}" y1="${pt.highY.toFixed(1)}"
-                              x2="${pt.x.toFixed(1)}" y2="${pt.lowY.toFixed(1)}"
-                              stroke="${cColor}" stroke-width="2" stroke-linecap="round" />
-                        <rect x="${(pt.x - candleW / 2).toFixed(1)}" y="${bodyTop.toFixed(1)}"
-                              width="${candleW.toFixed(1)}" height="${bodyH.toFixed(1)}"
-                              rx="3" fill="${cColor}" fill-opacity="${up ? '0.88' : '0.92'}" />
-                    `;
-                });
-            } else {
-                scene.series.forEach((s, idx) => {
-                    const strokeColor = scene.mode === 'compare'
-                        ? s.accent
-                        : (s.isGain ? '#34D399' : '#F87171');
-                    if (scene.mode === 'area' && s.areaPath) {
-                        svgHtml += `<path d="${s.areaPath}" fill="url(#st-area-grad-${idx})" class="stocks-chart-path-anim" />`;
-                    }
-                    if (s.linePath) {
-                        svgHtml += `
-                            <path d="${s.linePath}" fill="none" stroke="${strokeColor}"
-                                  stroke-width="${idx === 0 ? 2.6 : 2.1}" stroke-linecap="round" stroke-linejoin="round"
-                                  class="stocks-chart-path-anim" />
-                        `;
-                    }
-                    const lastPt = s.points[s.points.length - 1];
-                    if (lastPt) {
-                        svgHtml += `
-                            <circle cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="4.2" fill="${strokeColor}" />
-                            <circle cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="8" fill="${strokeColor}" fill-opacity="0.22" />
-                        `;
-                    }
-                });
-            }
-
-            // X-axis 7-day date labels
-            const primaryPts = scene.series[0]?.points ?? [];
-            primaryPts.forEach(pt => {
-                svgHtml += `
-                    <text x="${pt.x.toFixed(1)}" y="${bounds.height - 10}" text-anchor="middle" class="stocks-axis-label">${pt.point.dayLabel}</text>
-                `;
-            });
-
-            // Hover crosshair & day focus dots
-            if (stocksState.hoverDayIndex !== null && primaryPts[stocksState.hoverDayIndex]) {
-                const focusPt = primaryPts[stocksState.hoverDayIndex];
-                const crossStroke = isLight ? 'rgba(15, 23, 42, 0.35)' : 'rgba(255, 255, 255, 0.38)';
-                svgHtml += `
-                    <line x1="${focusPt.x.toFixed(1)}" y1="${bounds.padTop}"
-                          x2="${focusPt.x.toFixed(1)}" y2="${plotBottomY}"
-                          stroke="${crossStroke}" stroke-width="1" stroke-dasharray="3 3" />
-                `;
-                scene.series.forEach(s => {
-                    const pt = s.points[stocksState.hoverDayIndex];
-                    if (!pt) return;
-                    const dotColor = scene.mode === 'compare'
-                        ? s.accent
-                        : (s.isGain ? '#34D399' : '#F87171');
-                    svgHtml += `
-                        <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="5.5"
-                                fill="#0F172A" stroke="${dotColor}" stroke-width="2.5" />
-                    `;
-                });
-            }
-
-            svg.innerHTML = svgHtml;
-            renderStocksReadout(scene);
-            renderStocksMetricsStrip(selected);
-            renderStocksDetailPane(selected);
-        }
-
-        function syncStocksControlsUI() {
-            const setModeActive = (selector, attr) => {
-                document.querySelectorAll(selector).forEach(btn => {
-                    btn.classList.toggle('active', btn.dataset[attr] === stocksState.mode);
-                });
-            };
-            setModeActive('#stocks-stage-mode-group .stocks-mode-btn', 'chartMode');
-            setModeActive('#st-panel-mode .seg-btn', 'val');
-
-            const cmpStage = document.getElementById('btn-stocks-stage-compare');
-            if (cmpStage) {
-                cmpStage.classList.toggle('active', stocksState.multiCompare);
-                cmpStage.setAttribute('aria-pressed', String(stocksState.multiCompare));
-            }
-            const cmpPanel = document.getElementById('st-multi-compare');
-            if (cmpPanel) {
-                cmpPanel.classList.toggle('on', stocksState.multiCompare);
-                cmpPanel.setAttribute('aria-checked', String(stocksState.multiCompare));
-            }
-
-            const liveStage = document.getElementById('btn-stocks-stage-live');
-            if (liveStage) {
-                liveStage.classList.toggle('active', stocksState.liveStream);
-                liveStage.setAttribute('aria-pressed', String(stocksState.liveStream));
-            }
-            const livePanel = document.getElementById('st-live-stream');
-            if (livePanel) {
-                livePanel.classList.toggle('on', stocksState.liveStream);
-                livePanel.setAttribute('aria-checked', String(stocksState.liveStream));
-            }
-
-            document.querySelectorAll('#stocks-sector-filters .stocks-sector-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.sector === stocksState.sectorFilter);
-            });
-        }
-
-        function syncStocksUI() {
-            syncStocksControlsUI();
-            renderStockCardsGrid();
-            renderStocksChart();
-        }
-
-        function setStocksChartMode(nextMode) {
-            stocksState.mode = nextMode;
-            if (nextMode === 'compare' && !stocksState.multiCompare) {
-                stocksState.multiCompare = true;
-                if (stocksState.selectedSymbols.length < 2) {
-                    const fallback = stocksState.assets.find(a => a.symbol !== stocksState.selectedSymbols[0]);
-                    if (fallback) stocksState.selectedSymbols.push(fallback.symbol);
-                }
-            }
-            syncStocksUI();
-            log(`stocks chart mode → ${nextMode}`, 'commit');
-        }
-
-        function setStocksLiveStream(enabled) {
-            stocksState.liveStream = Boolean(enabled);
-            if (stocksState.liveTimer) {
-                clearInterval(stocksState.liveTimer);
-                stocksState.liveTimer = null;
-            }
-            if (stocksState.liveStream) {
-                stocksState.liveTimer = setInterval(() => {
-                    stocksState.assets = stocksState.assets.map(asset =>
-                        stepSimulatedMarketTick(asset, stocksState.volatility)
-                    );
-                    if (activeTab === 'stocks') {
-                        renderStockCardsGrid();
-                        renderStocksChart();
-                    }
-                }, 1400);
-            }
-            syncStocksControlsUI();
-            renderStocksChart();
-            log(`stocks live stream → ${stocksState.liveStream ? 'ON' : 'OFF'}`, 'commit');
-        }
-
-        function bindStocksWorkspaceEvents() {
-            document.querySelectorAll('#stocks-sector-filters .stocks-sector-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    stocksState.sectorFilter = btn.dataset.sector || 'all';
-                    syncStocksUI();
-                });
-            });
-
-            const searchInput = document.getElementById('stocks-search-input');
-            searchInput?.addEventListener('input', () => {
-                stocksState.searchQuery = searchInput.value;
-                renderStockCardsGrid();
-            });
-
-            document.getElementById('btn-stocks-clear-filters')?.addEventListener('click', () => {
-                stocksState.sectorFilter = 'all';
-                stocksState.searchQuery = '';
-                if (searchInput) searchInput.value = '';
-                syncStocksUI();
-            });
-
-            document.querySelectorAll('#stocks-stage-mode-group .stocks-mode-btn').forEach(btn => {
-                btn.addEventListener('click', () => setStocksChartMode(btn.dataset.chartMode));
-            });
-            document.querySelectorAll('#st-panel-mode .seg-btn').forEach(btn => {
-                btn.addEventListener('click', () => setStocksChartMode(btn.dataset.val));
-            });
-
-            const toggleMultiCompare = () => {
-                stocksState.multiCompare = !stocksState.multiCompare;
-                if (!stocksState.multiCompare && stocksState.selectedSymbols.length > 1) {
-                    stocksState.selectedSymbols = [stocksState.selectedSymbols[0]];
-                    if (stocksState.mode === 'compare') stocksState.mode = 'area';
-                }
-                syncStocksUI();
-            };
-            document.getElementById('btn-stocks-stage-compare')?.addEventListener('click', toggleMultiCompare);
-            document.getElementById('st-multi-compare')?.addEventListener('click', toggleMultiCompare);
-
-            const toggleLive = () => setStocksLiveStream(!stocksState.liveStream);
-            document.getElementById('btn-stocks-stage-live')?.addEventListener('click', toggleLive);
-            document.getElementById('st-live-stream')?.addEventListener('click', toggleLive);
-
-            const bindStocksToggle = (id, key) => {
-                const btn = document.getElementById(id);
-                if (!btn) return;
-                btn.addEventListener('click', () => {
-                    stocksState[key] = !stocksState[key];
-                    btn.classList.toggle('on', stocksState[key]);
-                    btn.setAttribute('aria-checked', String(stocksState[key]));
-                    syncStocksUI();
-                });
-            };
-            bindStocksToggle('st-smooth-curve', 'smoothCurve');
-            bindStocksToggle('st-show-volume', 'showVolume');
-            bindStocksToggle('st-show-baseline', 'showBaseline');
-
-            // Chart card click toggles expandable detail pane (ignoring controls & chart scrub area)
-            const chartCard = document.getElementById('stocks-chart-card');
-            chartCard?.addEventListener('click', e => {
-                const target = e.target;
-                if (!(target instanceof Element)) return;
-                if (target.closest('button, input, select, textarea, a, #stocks-svg-wrap, #stocks-detail-pane')) {
-                    return;
-                }
-                setStocksDetailExpanded(!stocksState.detailExpanded);
-            });
-
-            document.getElementById('btn-stocks-detail-toggle')?.addEventListener('click', e => {
-                e.stopPropagation();
-                setStocksDetailExpanded(!stocksState.detailExpanded);
-            });
-
-            document.getElementById('st-detail-open')?.addEventListener('click', () => {
-                setStocksDetailExpanded(!stocksState.detailExpanded);
-            });
-
-            bindPanelRange('st-volatility', v => {
-                stocksState.volatility = v;
-            });
-            const syncLiveStocksOptics = () => {
-                applyStocksChartCardVars();
-                LiquidGlass.refreshLive('#stocks-cards-grid .stock-card, #stocks-chart-card');
-            };
-            bindPanelRange('st-blur', v => {
-                stocksState.blur = v;
-                syncLiveStocksOptics();
-            });
-            bindPanelRange('st-saturation', v => {
-                stocksState.saturation = v;
-                syncLiveStocksOptics();
-            });
-            bindPanelRange('st-brightness', v => {
-                stocksState.brightness = v;
-                syncLiveStocksOptics();
-            });
-            bindPanelRange('st-tintOpacity', v => {
-                stocksState.tintOpacity = v;
-                applyStocksChartCardVars();
-            });
-            bindPanelRange('st-borderRadius', v => {
-                stocksState.borderRadius = v;
-                syncLiveStocksOptics();
-                scheduleHydrateStocksChartCard(90);
-            });
-            bindPanelRange('st-bezelWidth', v => {
-                stocksState.bezelWidth = v;
-                syncLiveStocksOptics();
-                scheduleHydrateStocksChartCard(90);
-            });
-            bindPanelRange('st-glassThickness', v => {
-                stocksState.glassThickness = v;
-                syncLiveStocksOptics();
-                scheduleHydrateStocksChartCard(90);
-            });
-            bindPanelRange('st-specularAlpha', v => {
-                stocksState.specularAlpha = v;
-                syncLiveStocksOptics();
-            });
-            bindPanelRange('st-grain', v => {
-                stocksState.grain = v;
-                syncLiveStocksOptics();
-                scheduleHydrateStocksChartCard(90);
-            });
-            bindPanelRange('st-refractiveIndex', v => {
-                stocksState.refractiveIndex = v;
-                syncLiveStocksOptics();
-                scheduleHydrateStocksChartCard(90);
-            });
-            bindPanelRange('st-refractionScale', v => {
-                stocksState.refractionScale = v;
-                syncLiveStocksOptics();
-            });
-
-            document.getElementById('btn-st-reset-optics')?.addEventListener('click', () => {
-                const defaults = {
-                    blur: 4.5,
-                    saturation: 1.45,
-                    brightness: 1.0,
-                    tintOpacity: 0.28,
-                    borderRadius: 24,
-                    refractiveIndex: 1.72,
-                    refractionScale: 1.15,
-                    bezelWidth: 20,
-                    glassThickness: 84,
-                    specularAlpha: 0.62,
-                    grain: 0,
-                };
-                Object.entries(defaults).forEach(([key, val]) => {
-                    stocksState[key] = val;
-                    const wrap = document.getElementById(`st-${key}`);
-                    const input = wrap?.querySelector('input[type="range"]');
-                    const num = wrap?.querySelector('.ctrl-num');
-                    const valEl = wrap?.querySelector('.ctrl-val');
-                    if (input) input.value = String(val);
-                    if (num) num.value = String(val);
-                    if (valEl) {
-                        valEl.textContent = (key === 'borderRadius' || key === 'bezelWidth' || key === 'glassThickness')
-                            ? String(val)
-                            : Number(val).toFixed(key === 'blur' ? 1 : 2);
-                    }
-                    input?.dispatchEvent(new Event('input', { bubbles: true }));
-                });
-                applyStocksChartCardVars();
-                hydrateStocksGlassCards();
-                log('stocks card optics reset', 'commit');
-            });
-
-            document.getElementById('btn-st-step-tick')?.addEventListener('click', () => {
-                stocksState.assets = stocksState.assets.map(asset =>
-                    stepSimulatedMarketTick(asset, stocksState.volatility)
-                );
-                renderStockCardsGrid();
-                renderStocksChart();
-                log('stocks market tick stepped', 'live');
-            });
-
-            document.getElementById('btn-st-reset-data')?.addEventListener('click', () => {
-                stocksState.assets = cloneStockAssets(BASE_STOCK_ASSETS);
-                stocksState.hoverDayIndex = null;
-                syncStocksUI();
-                log('stocks 7-day history reset', 'commit');
-            });
-
-            // Crosshair hover & scrub + keyboard left/right day stepping
-            const svgWrap = document.getElementById('stocks-svg-wrap');
-            const svgEl = document.getElementById('stocks-main-svg');
-            if (svgWrap && svgEl) {
-                const updateCrosshairFromClient = clientX => {
-                    const scene = stocksState.lastScene;
-                    const pts = scene?.series?.[0]?.points;
-                    if (!pts?.length) return;
-                    const rect = svgEl.getBoundingClientRect();
-                    if (rect.width <= 0) return;
-                    const viewX = ((clientX - rect.left) / rect.width) * 840;
-                    const idx = findNearestChartIndex(viewX, pts);
-                    if (idx !== -1 && idx !== stocksState.hoverDayIndex) {
-                        stocksState.hoverDayIndex = idx;
-                        renderStocksChart();
-                    }
-                };
-
-                svgWrap.addEventListener('pointermove', e => updateCrosshairFromClient(e.clientX));
-                svgWrap.addEventListener('pointerdown', e => updateCrosshairFromClient(e.clientX));
-                svgWrap.addEventListener('pointerleave', () => {
-                    if (stocksState.hoverDayIndex !== null) {
-                        stocksState.hoverDayIndex = null;
-                        renderStocksChart();
-                    }
-                });
-                svgWrap.addEventListener('keydown', e => {
-                    const pts = stocksState.lastScene?.series?.[0]?.points;
-                    if (!pts?.length) return;
-                    const cur = stocksState.hoverDayIndex ?? pts.length - 1;
-                    if (e.key === 'ArrowLeft') {
-                        e.preventDefault();
-                        stocksState.hoverDayIndex = Math.max(0, cur - 1);
-                        renderStocksChart();
-                    } else if (e.key === 'ArrowRight') {
-                        e.preventDefault();
-                        stocksState.hoverDayIndex = Math.min(pts.length - 1, cur + 1);
-                        renderStocksChart();
-                    } else if (e.key === 'Escape') {
-                        stocksState.hoverDayIndex = null;
-                        renderStocksChart();
-                    }
-                });
-            }
-        }
-
-        function initStocksWorkspace() {
-            if (!stocksState.initialized) {
-                stocksState.initialized = true;
-                bindStocksWorkspaceEvents();
-            }
-            syncStocksUI();
-            requestAnimationFrame(() => hydrateStocksGlassCards());
-        }
-
+        // Stocks workspace moved to lazy ./modules/stocksWorkspace.js
         // ═══════════════════════════════════════════════════════════════
         // TAB NAVIGATION
         // ═══════════════════════════════════════════════════════════════
@@ -6381,6 +5032,111 @@
             }
         });
 
+        async function ensureTabInitialized(tabId) {
+            if (lazyTabInitialized.has(tabId)) return false;
+            switch (tabId) {
+                case 'slider':
+                    initSlider();
+                    break;
+                case 'switch':
+                    initSwitch();
+                    break;
+                case 'segmented':
+                    initSegmented();
+                    break;
+                case 'dock':
+                    initDock();
+                    break;
+                case 'input':
+                    initInput();
+                    break;
+                case 'knob':
+                    initKnob();
+                    break;
+                case 'button':
+                    initButton();
+                    initActionsShowcase();
+                    break;
+                case 'menus':
+                    initMenu();
+                    initMenusShowcase();
+                    break;
+                case 'toast':
+                    initToast();
+                    break;
+                case 'modal':
+                    initModal();
+                    break;
+                case 'stocks': {
+                    const mod = stocksMod || (stocksMod = await import('./modules/stocksWorkspace.js'));
+                    mod.initStocksWorkspace({
+                        getActiveTab: () => activeTab,
+                        getOrbEnabled: () => orbEnabled,
+                        getStageBackdropMode: () => stageBackdropMode,
+                        bindPanelRange,
+                        log,
+                    });
+                    break;
+                }
+                case 'controlcenter': {
+                    const mod = ccMod || (ccMod = await import('./modules/controlCenter.js'));
+                    mod.initControlCenter({
+                        getActiveTab: () => activeTab,
+                    });
+                    break;
+                }
+                case 'expandable': {
+                    const mod = expandableMod || (expandableMod = await import('./modules/expandableShowcase.js'));
+                    if (!mod.isExpandableInitialized()) {
+                        mod.initExpandableShowcase({
+                            expandableOpts,
+                            syncCtrlUI,
+                            updateA11yContrastReadout,
+                            log,
+                        });
+                    }
+                    break;
+                }
+                case 'compare': {
+                    const mod = await loadMilestoneExtras();
+                    mod.initCompareShowcase();
+                    break;
+                }
+                case 'chrome': {
+                    const mod = await loadMilestoneExtras();
+                    mod.initChromeShowcase((msg, level) => log(msg, level));
+                    break;
+                }
+                case 'primitives': {
+                    const mod = primitivesMod || (primitivesMod = await import('./primitivesShowcase.ts'));
+                    mod.initPrimitivesShowcase((msg, level) => log(msg, level));
+                    break;
+                }
+                default:
+                    break;
+            }
+            lazyTabInitialized.add(tabId);
+            return true;
+        }
+
+        function syncSimulationsAfterTabMount(tabId, didInit) {
+            const simEngine = LiquidGlass.getSimulatedBackdropEngine();
+            if (didInit && simEngine !== null) {
+                LiquidGlass.setSimulatedBackdropEngine(simEngine);
+                return;
+            }
+            if (tabId === 'stocks') {
+                LiquidGlass.refreshLive('#stocks-cards-grid .stock-card, #stocks-chart-card');
+            } else if (tabId === 'expandable') {
+                expandableMod?.refreshExpandableSurfaces?.();
+            } else {
+                const tabContainer = document.getElementById(`tab-${tabId}`);
+                if (tabContainer) {
+                    LiquidGlass.refreshLive(`#tab-${tabId} [data-lg-surface]`);
+                }
+            }
+        }
+
         document.getElementById('main-tabs').querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 activeTab = btn.dataset.tab;
@@ -6400,388 +5156,36 @@
                 document.querySelectorAll('#panel .tab-content').forEach(t => t.classList.remove('active'));
                 document.getElementById(`panel-${activeTab}`).classList.add('active');
 
-                if (activeTab === 'os') {
-                    requestAnimationFrame(() => {
-                        if (!osInitialized) initGlassOS();
-                        else LiquidGlass.refreshLive('#os-topbar-surface, #os-control-card, #os-metaball-card');
+                requestAnimationFrame(() => {
+                    void ensureTabInitialized(activeTab).then((didInit) => {
+                        syncSimulationsAfterTabMount(activeTab, didInit);
                     });
-                } else if (activeTab === 'stocks') {
-                    requestAnimationFrame(() => {
-                        initStocksWorkspace();
-                        LiquidGlass.refreshLive('#stocks-cards-grid .stock-card, #stocks-chart-card');
-                    });
-                } else if (activeTab === 'controlcenter') {
-                    requestAnimationFrame(() => {
-                        initControlCenter();
-                    });
-                } else if (activeTab === 'expandable') {
-                    requestAnimationFrame(() => {
-                        if (!expandablePrimaryInstance) initExpandableShowcase();
-                        else {
-                            expandablePrimaryInstance.getSurface().refreshLiveVars();
-                            expandableSecondaryInstance?.getSurface().refreshLiveVars();
-                        }
-                    });
-                } else if (activeTab === 'compare') {
-                    requestAnimationFrame(() => {
-                        initCompareShowcase();
-                    });
-                } else if (activeTab === 'chrome') {
-                    requestAnimationFrame(() => {
-                        initChromeShowcase((msg, level) => log(msg, level));
-                    });
-                } else if (activeTab === 'primitives') {
-                    requestAnimationFrame(() => {
-                        initPrimitivesShowcase((msg, level) => log(msg, level));
-                    });
-                }
-                if (typeof updateA11yContrastReadout === 'function') {
-                    updateA11yContrastReadout();
-                }
+                    if (typeof refreshInspectorQuickJump === 'function') {
+                        refreshInspectorQuickJump();
+                    }
+                    if (typeof applyInspectorSearch === 'function') {
+                        applyInspectorSearch();
+                    }
+                    if (typeof updateA11yContrastReadout === 'function') {
+                        updateA11yContrastReadout();
+                    }
+                });
             });
         });
 
-        // ═══════════════════════════════════════════════════════════════
-        // GLASS CONTROL CENTER
-        // ═══════════════════════════════════════════════════════════════
-        const ccState = {
-            initialized: false,
-            solidRest: true,
-            thumbColor: '#ffffff',
-            accentColor: '#818cf8',
-            refractiveIndex: 1.65,
-            refractionScale: 1.35,
-            wifi: true,
-            bluetooth: true,
-            focus: false,
-            mute: false,
-            brightness: 82,
-            volume: 64,
-            warmth: 28,
-            output: 'Speakers',
-            bass: 2,
-            locked: false,
-            instances: {},
-        };
-
-        function syncControlCenterPreview() {
-            const screen = document.getElementById('cc-preview-screen');
-            const warmthEl = document.getElementById('cc-preview-warmth');
-            const focusEl = document.getElementById('cc-preview-focus');
-            const lockEl = document.getElementById('cc-preview-lock');
-            const netEl = document.getElementById('cc-preview-network');
-            const summaryEl = document.getElementById('cc-preview-summary');
-            const metaOut = document.getElementById('cc-meta-output');
-            const metaVol = document.getElementById('cc-meta-volume');
-            const metaBass = document.getElementById('cc-meta-bass');
-            const stWifi = document.getElementById('cc-st-wifi');
-            const stBt = document.getElementById('cc-st-bt');
-            const stFocus = document.getElementById('cc-st-focus');
-            const stMute = document.getElementById('cc-st-mute');
-            const activeToggles = document.getElementById('cc-active-toggles');
-            const valBright = document.getElementById('cc-val-brightness');
-            const valVol = document.getElementById('cc-val-volume');
-            const valWarmth = document.getElementById('cc-val-warmth');
-            const warmthReadout = document.getElementById('cc-warmth-readout');
-            const segReadout = document.getElementById('cc-seg-readout');
-
-            if (screen) {
-                const lum = 0.42 + (ccState.brightness / 100) * 0.72;
-                const sat = ccState.focus ? 0.85 : 1.08;
-                screen.style.filter = `brightness(${lum.toFixed(2)}) saturate(${sat})`;
-            }
-            if (warmthEl) warmthEl.style.opacity = (ccState.warmth / 100 * 0.85).toFixed(2);
-            if (focusEl) focusEl.style.opacity = ccState.focus ? '1' : '0';
-            if (lockEl) {
-                lockEl.textContent = ccState.locked ? 'Locked' : 'Unlocked';
-                lockEl.classList.toggle('is-locked', ccState.locked);
-            }
-            if (summaryEl) summaryEl.textContent = `${Math.round(ccState.brightness)}% Brightness`;
-            if (valBright) valBright.textContent = `${Math.round(ccState.brightness)}%`;
-            if (valVol) valVol.textContent = ccState.mute ? 'Muted' : `${Math.round(ccState.volume)}%`;
-            if (valWarmth) valWarmth.textContent = `${Math.round(ccState.warmth)}%`;
-            if (warmthReadout) warmthReadout.textContent = `Warmth ${Math.round(ccState.warmth)}%`;
-            if (segReadout) segReadout.textContent = ccState.output;
-            if (metaOut) metaOut.textContent = ccState.output;
-            if (metaVol) metaVol.textContent = ccState.mute ? 'Muted' : `${Math.round(ccState.volume)}%`;
-            if (metaBass) metaBass.textContent = `${ccState.bass >= 0 ? '+' : ''}${Math.round(ccState.bass)} dB`;
-
-            if (stWifi) stWifi.textContent = ccState.wifi ? 'Connected' : 'Off';
-            if (stBt) stBt.textContent = ccState.bluetooth ? 'Ready' : 'Off';
-            if (stFocus) stFocus.textContent = ccState.focus ? 'Do Not Disturb' : 'Off';
-            if (stMute) stMute.textContent = ccState.mute ? 'Muted' : 'Off';
-
-            const count = [ccState.wifi, ccState.bluetooth, ccState.focus, ccState.mute].filter(Boolean).length;
-            if (activeToggles) activeToggles.textContent = `${count} Active`;
-            if (netEl) {
-                const parts = [];
-                parts.push(ccState.wifi ? 'Wi-Fi · Studio 5GHz' : 'Wi-Fi Off');
-                parts.push(ccState.bluetooth ? 'BT On' : 'BT Off');
-                if (ccState.focus) parts.push('Focus');
-                netEl.textContent = parts.join(' · ');
-            }
-        }
-
-        function applyControlCenterSurfaceMode(solidRest) {
-            ccState.solidRest = Boolean(solidRest);
-            const thumb = ccState.solidRest ? ccState.thumbColor : undefined;
-            document.getElementById('cc-mode-solid')?.classList.toggle('active', ccState.solidRest);
-            document.getElementById('cc-mode-solid')?.setAttribute('aria-pressed', String(ccState.solidRest));
-            document.getElementById('cc-mode-glass')?.classList.toggle('active', !ccState.solidRest);
-            document.getElementById('cc-mode-glass')?.setAttribute('aria-pressed', String(!ccState.solidRest));
-            const panelToggle = document.getElementById('cc-panel-solidRest');
-            if (panelToggle) {
-                panelToggle.classList.toggle('on', ccState.solidRest);
-                panelToggle.setAttribute('aria-checked', String(ccState.solidRest));
-            }
-            const optics = {
-                refractiveIndex: ccState.refractiveIndex,
-                refractionScale: ccState.refractionScale,
-            };
-            ccState.instances.brightness?.updateOptions({ thumbColor: thumb, ...optics });
-            ccState.instances.volume?.updateOptions({ thumbColor: thumb, ...optics });
-            ccState.instances.warmth?.updateOptions({ thumbColor: thumb, ...optics });
-            ccState.instances.output?.updateOptions({ thumbColor: thumb, accentColor: ccState.accentColor, ...optics });
-            ccState.instances.bass?.updateOptions({ thumbColor: thumb, accentColor: ccState.accentColor, ...optics });
-        }
-
-        function initControlCenter() {
-            if (ccState.initialized) {
-                applyControlCenterSurfaceMode(ccState.solidRest);
-                syncControlCenterPreview();
-                return;
-            }
-            ccState.initialized = true;
-            const thumb = ccState.solidRest ? ccState.thumbColor : undefined;
-            const commonOptics = {
-                refractiveIndex: ccState.refractiveIndex,
-                refractionScale: ccState.refractionScale,
-            };
-
-            const makeSwitch = (id, key, colorOn) => {
-                const host = document.getElementById(id);
-                if (!host) return null;
-                return LiquidGlass.createSwitch(host, {
-                    trackWidth: 68,
-                    trackHeight: 34,
-                    thumbWidth: 38,
-                    thumbHeight: 28,
-                    thumbRadius: 14,
-                    checked: ccState[key],
-                    colorOn,
-                    thumbColor: ccState.thumbColor,
-                    ...commonOptics,
-                    onChange: (val) => {
-                        ccState[key] = val;
-                        syncControlCenterPreview();
-                    },
-                });
-            };
-
-            ccState.instances.wifi = makeSwitch('cc-sw-wifi', 'wifi', [56, 189, 248, 0.72]);
-            ccState.instances.bt = makeSwitch('cc-sw-bt', 'bluetooth', [129, 140, 248, 0.76]);
-            ccState.instances.focus = makeSwitch('cc-sw-focus', 'focus', [167, 139, 250, 0.76]);
-            ccState.instances.mute = makeSwitch('cc-sw-mute', 'mute', [248, 113, 113, 0.76]);
-
-            const computeCcSliderWidth = (host) => {
-                const w = host?.getBoundingClientRect?.().width || host?.clientWidth || window.innerWidth - 96;
-                return Math.max(180, Math.min(420, Math.floor(w - 16)));
-            };
-
-            const makeSlider = (id, key, fill) => {
-                const host = document.getElementById(id);
-                if (!host) return null;
-                return LiquidGlass.createSlider(host, {
-                    min: 0,
-                    max: 100,
-                    value: ccState[key],
-                    trackWidth: computeCcSliderWidth(host),
-                    trackHeight: 16,
-                    trackFill: fill,
-                    thumbWidth: 56,
-                    thumbHeight: 38,
-                    thumbRadius: 19,
-                    thumbColor: thumb,
-                    labelPosition: undefined,
-                    ...commonOptics,
-                    onChange: (v) => {
-                        ccState[key] = v;
-                        syncControlCenterPreview();
-                    },
-                });
-            };
-
-            ccState.instances.brightness = makeSlider('cc-sl-brightness', 'brightness', 'linear-gradient(90deg,#fbbf24,#fde68a)');
-            ccState.instances.volume = makeSlider('cc-sl-volume', 'volume', 'linear-gradient(90deg,#38bdf8,#818cf8)');
-            ccState.instances.warmth = makeSlider('cc-sl-warmth', 'warmth', 'linear-gradient(90deg,#f59e0b,#fb923c)');
-
-            if (!ccState.resizeBound) {
-                ccState.resizeBound = true;
-                window.addEventListener('resize', () => {
-                    if (activeTab !== 'controlcenter') return;
-                    ['brightness', 'volume', 'warmth'].forEach((key) => {
-                        const inst = ccState.instances[key];
-                        const host = document.getElementById(`cc-sl-${key}`);
-                        if (inst && host && typeof inst.updateOptions === 'function') {
-                            inst.updateOptions({ trackWidth: computeCcSliderWidth(host) });
-                        }
-                    });
-                });
-            }
-
-            const segHost = document.getElementById('cc-seg-output');
-            if (segHost) {
-                ccState.instances.output = LiquidGlass.createSegmented(segHost, {
-                    items: [
-                        { id: 'Speakers', label: 'Speakers' },
-                        { id: 'AirPods', label: 'AirPods' },
-                        { id: 'HDMI', label: 'HDMI' },
-                    ],
-                    value: ccState.output,
-                    height: 46,
-                    padding: 4,
-                    gap: 4,
-                    accentColor: ccState.accentColor,
-                    thumbColor: thumb,
-                    ...commonOptics,
-                    onChange: (val) => {
-                        ccState.output = val;
-                        syncControlCenterPreview();
-                    },
-                });
-            }
-
-            const knobHost = document.getElementById('cc-kn-bass');
-            if (knobHost) {
-                ccState.instances.bass = LiquidGlass.createKnob(knobHost, {
-                    value: ccState.bass,
-                    min: -12,
-                    max: 12,
-                    step: 1,
-                    size: 112,
-                    unit: 'dB',
-                    label: 'Bass',
-                    accentColor: ccState.accentColor,
-                    thumbColor: thumb,
-                    ...commonOptics,
-                    onChange: (v) => {
-                        ccState.bass = v;
-                        syncControlCenterPreview();
-                    },
-                });
-            }
-
-            const splitHost = document.getElementById('cc-split-share');
-            const shareFeedback = document.getElementById('cc-share-feedback');
-            if (splitHost) {
-                ccState.instances.share = LiquidGlass.createSplitAction(splitHost, {
-                    label: 'AirDrop Profile',
-                    mergedLabel: 'Sharing',
-                    variant: 'glass',
-                    gap: 12,
-                    height: 44,
-                    accentColor: ccState.accentColor,
-                    autoResetMs: 1400,
-                    ...commonOptics,
-                    onAction: (source) => {
-                        if (shareFeedback) {
-                            shareFeedback.textContent = source === 'arrow'
-                                ? 'Merged — broadcast ready.'
-                                : `Shared ${ccState.output} profile (${Math.round(ccState.brightness)}% brightness).`;
-                        }
-                    },
-                });
-            }
-
-            const slideHost = document.getElementById('cc-slide-lock');
-            if (slideHost) {
-                ccState.instances.lock = LiquidGlass.createSlideConfirm(slideHost, {
-                    label: 'Slide to lock',
-                    alarmTime: '',
-                    confirmedLabel: 'Display Locked',
-                    thumbIcon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
-                    width: 248,
-                    height: 52,
-                    threshold: 0.82,
-                    thumbColor: ccState.thumbColor,
-                    accentColor: ccState.accentColor,
-                    confirmColor: '#10b981',
-                    onConfirm: () => {
-                        ccState.locked = true;
-                        syncControlCenterPreview();
-                    },
-                    onReset: () => {
-                        ccState.locked = false;
-                        syncControlCenterPreview();
-                    },
-                });
-            }
-
-            const resetAll = () => {
-                ccState.wifi = true;
-                ccState.bluetooth = true;
-                ccState.focus = false;
-                ccState.mute = false;
-                ccState.brightness = 82;
-                ccState.volume = 64;
-                ccState.warmth = 28;
-                ccState.output = 'Speakers';
-                ccState.bass = 2;
-                ccState.locked = false;
-                ccState.instances.wifi?.updateOptions({ checked: true });
-                ccState.instances.bt?.updateOptions({ checked: true });
-                ccState.instances.focus?.updateOptions({ checked: false });
-                ccState.instances.mute?.updateOptions({ checked: false });
-                ccState.instances.brightness?.updateOptions({ value: 82 });
-                ccState.instances.volume?.updateOptions({ value: 64 });
-                ccState.instances.warmth?.updateOptions({ value: 28 });
-                ccState.instances.output?.updateOptions({ value: 'Speakers' });
-                ccState.instances.bass?.updateOptions({ value: 2 });
-                ccState.instances.lock?.reset(false);
-                if (shareFeedback) shareFeedback.textContent = 'Ready to share profile.';
-                syncControlCenterPreview();
-            };
-
-            document.getElementById('cc-mode-solid')?.addEventListener('click', () => applyControlCenterSurfaceMode(true));
-            document.getElementById('cc-mode-glass')?.addEventListener('click', () => applyControlCenterSurfaceMode(false));
-            document.getElementById('cc-stage-reset')?.addEventListener('click', resetAll);
-            document.getElementById('btn-cc-reset')?.addEventListener('click', resetAll);
-            document.getElementById('cc-panel-solidRest')?.addEventListener('click', () => {
-                applyControlCenterSurfaceMode(!ccState.solidRest);
-            });
-            document.getElementById('cc-accentColor')?.addEventListener('input', function () {
-                ccState.accentColor = this.value;
-                ccState.instances.output?.updateOptions({ accentColor: this.value });
-                ccState.instances.bass?.updateOptions({ accentColor: this.value });
-            });
-            document.getElementById('cc-thumbColor')?.addEventListener('input', function () {
-                ccState.thumbColor = this.value;
-                applyControlCenterSurfaceMode(ccState.solidRest);
-                ccState.instances.wifi?.updateOptions({ thumbColor: this.value });
-                ccState.instances.bt?.updateOptions({ thumbColor: this.value });
-                ccState.instances.focus?.updateOptions({ thumbColor: this.value });
-                ccState.instances.mute?.updateOptions({ thumbColor: this.value });
-            });
-            const bindCcRange = (id, key) => {
-                const ctrl = document.getElementById(id);
-                const input = ctrl?.querySelector('input[type=range]');
-                input?.addEventListener('input', () => {
-                    ccState[key] = parseFloat(input.value);
-                    applyControlCenterSurfaceMode(ccState.solidRest);
-                });
-            };
-            bindCcRange('cc-refractiveIndex', 'refractiveIndex');
-            bindCcRange('cc-refractionScale', 'refractionScale');
-
-            syncControlCenterPreview();
-        }
-
+        // Control Center showcase moved to lazy ./modules/controlCenter.js
         // ═══════════════════════════════════════════════════════════════
         // RESET
         // ═══════════════════════════════════════════════════════════════
 
         document.getElementById('btn-reset').addEventListener('click', () => {
-            location.reload();
+            applyOpticalPreset('default', { skipTransition: false });
+            showToast({
+                tone: 'info',
+                title: 'Reset to Default Studio',
+                detail: 'Press Ctrl+Z anytime to undo.',
+                duration: 2400,
+            });
         });
 
         // ═══════════════════════════════════════════════════════════════
@@ -6820,7 +5224,6 @@
                 document.body.classList.toggle('panel-hidden', hidden);
                 syncInspectorToggleA11y();
             }
-            syncOsFullscreenButtons();
         });
 
         document.getElementById('panel-scrim')?.addEventListener('click', () => {
@@ -6843,1477 +5246,17 @@
         });
         syncInspectorToggleA11y();
 
-        // ════════════════════════════════════════════════════════════════════════════════════════════
-        // EXPORT CODE (JS / REACT / WEB COMPONENTS / CSS TOKENS)
-        // ════════════════════════════════════════════════════════════════════════════════════════════
-
-        const CODE_EXPORT_META = {
-            js: {
-                subtitle: 'Imperative TypeScript / JavaScript API for direct DOM initialization.',
-                copyLabel: 'Copy JavaScript snippet',
-            },
-            react: {
-                subtitle: 'Zero-dependency React 18/19 refs and createLiquidGlassHooks(React) bindings.',
-                copyLabel: 'Copy React snippet',
-            },
-            webcomponents: {
-                subtitle: 'Declarative Custom Elements (<liquid-glass-*>) and [data-lg] auto-hydration.',
-                copyLabel: 'Copy Web Components snippet',
-            },
-            css: {
-                subtitle: 'Design tokens (--lg-*) synced with your current optical & glass parameters.',
-                copyLabel: 'Copy CSS tokens',
-            },
-            tailwind: {
-                subtitle: 'Zero-JS ready-made CSS classes (@kennejunior/liquidglass/styles.css) & Tailwind plugin.',
-                copyLabel: 'Copy Tailwind & CSS snippet',
-            },
-        };
-
-        let activeExportFormat = 'js';
-
-        function getSurfaceSharedOptions() {
-            const domeVal = geometryLensEnabled
-                ? document.documentElement.style.getPropertyValue('--lg-dome-curvature').trim()
-                : '';
-            const shared = {
-                backdrop: {
-                    blur: Number(getVar('--lg-blur')),
-                    saturation: Number(getVar('--lg-saturation')),
-                    brightness: Number(getVar('--lg-brightness')),
-                    grain: Number(getVar('--lg-grain') || 0),
-                },
-                refractiveIndex: Number(getVar('--lg-refractive-index')),
-                glassThickness: Number(getVar('--lg-glass-thickness')),
-                bezelWidth: Number(getVar('--lg-bezel-width')),
-                refractionScale: Number(getVar('--lg-refraction-scale')),
-                specularAlpha: Number(getVar('--lg-specular-alpha')),
-                ...(domeVal ? { domeCurvature: Number(domeVal) } : {}),
-                cornerSmoothing: Number(getVar('--lg-corner-smoothing')),
-                maxTilt: tiltEnabled ? Number(getVar('--lg-max-tilt')) : 0,
-                tiltDamping: Number(getVar('--lg-tilt-damping') || 25),
-                aberration: Number(getVar('--lg-aberration')),
-                magneticPull: tiltEnabled ? Number(getVar('--lg-magnetic-pull')) : 0,
-                elasticity: elasticityEnabled ? Number(getVar('--lg-elasticity') || 1) : 0,
-                hoverGlow: hoverGlowEnabled ? Number(getVar('--lg-hover-glow') || 1) : 0,
-                enableOrb: orbEnabled,
-            };
-            return shared;
-        }
-
-        function getCurrentOpticalConfig() {
-            if (activeTab === 'surface') return getSurfaceSharedOptions();
-            if (activeTab === 'slider') return { ...sliderOpts, min: Math.min(sliderOpts.min, sliderOpts.max), max: Math.max(sliderOpts.min, sliderOpts.max) };
-            if (activeTab === 'switch') {
-                const rgb = hexToRgbArr(document.getElementById('sw-colorOn').value);
-                return { ...switchOpts, colorOn: [...rgb, 0.5] };
-            }
-            if (activeTab === 'segmented') return { ...segmentedOpts };
-            if (activeTab === 'dock') return { ...dockOpts };
-            if (activeTab === 'menu') return { ...menuOpts };
-            if (activeTab === 'input') return { ...inputOpts };
-            if (activeTab === 'knob') return { ...knobOpts };
-            if (activeTab === 'button') return { ...buttonOpts };
-            if (activeTab === 'actions') return { ...splitActionOpts, slideThreshold: slideConfirmOpts.threshold };
-            if (activeTab === 'menus') return { ...menuSuiteOpts };
-            if (activeTab === 'toast') return { ...toastOpts };
-            if (activeTab === 'modal') return { ...modalOpts };
-            if (activeTab === 'os') return { ...osMetaOpts };
-            if (activeTab === 'controlcenter') return {
-                solidRest: ccState.solidRest,
-                thumbColor: ccState.thumbColor,
-                accentColor: ccState.accentColor,
-                refractiveIndex: ccState.refractiveIndex,
-                refractionScale: ccState.refractionScale,
-            };
-            if (activeTab === 'stocks') return getStocksCardGlassOptions();
-            if (activeTab === 'expandable') return { ...expandableOpts };
-            return getSurfaceSharedOptions();
-        }
-
-        function formatJsObject(obj, indent = 2) {
-            return JSON.stringify(obj, null, indent).replace(/"([a-zA-Z_$][a-zA-Z0-9_$]*)":/g, '$1:');
-        }
-
-        function buildJsCode() {
-            if (activeTab === 'surface') {
-                const domeVal = geometryLensEnabled
-                    ? document.documentElement.style.getPropertyValue('--lg-dome-curvature').trim()
-                    : '';
-                const clickSnippet = (rippleEnabled || shatterEnabled)
-                    ? `\ndocument.querySelectorAll('.my-glass-card').forEach(el => {\n  el.addEventListener('click', e => {${
-                        rippleEnabled
-                            ? `\n    LiquidGlass.addRipple(el, e, { color: '${hexToRgba(rippleOpts.color, 0.7)}', sizeMultiplier: ${rippleOpts.sizeMultiplier}, durationMs: ${rippleOpts.durationMs} });`
-                            : ''
-                    }${
-                        shatterEnabled
-                            ? `\n    LiquidGlass.addShatter(el, e, { mode: '${shatterOpts.mode}', shardCount: ${shatterOpts.shardCount}, velocity: ${shatterOpts.velocity}, gravity: ${shatterOpts.gravity}, edgeShimmer: true, chromaticEdge: true, splinters: true, hideOrigin: false });`
-                            : ''
-                    }\n  });\n});`
-                    : '';
-                const glowPulseSnippet = glowPulseEnabled
-                    ? `\n\ndocument.querySelectorAll('.my-glass-card, .my-glass-card--circle, .my-glass-card--square').forEach((el) => {\n  LiquidGlass.addGlowPulse(el, { period: ${glowPulseOpts.period}, radius: 180, intensity: ${glowPulseOpts.intensity} });\n});`
-                    : '';
-                const maskSnippet = alphaMaskEnabled
-                    ? `\n\n// Alpha-Mask 2D EDT emblems (icons, badges, or bold typography)\nconst iconEl = document.querySelector('#emblem-icon');\nconst badgeEl = document.querySelector('#emblem-badge');\nconst typeEl = document.querySelector('#emblem-type');\niconEl?.setAttribute('data-lg-mask', LiquidGlass.createPresetMask('${alphaMaskState.iconId}', 240));\nbadgeEl?.setAttribute('data-lg-mask', LiquidGlass.createPresetMask('${alphaMaskState.badgeId}', 240));\ntypeEl?.setAttribute('data-lg-mask', LiquidGlass.createTextMask(${JSON.stringify(alphaMaskState.text || 'GLASS')}, { width: 360, height: 144 }));`
-                    : '';
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-const shared = {
-  backdrop: {
-    blur:       ${getVar('--lg-blur')},
-    saturation: ${getVar('--lg-saturation')},
-    brightness: ${getVar('--lg-brightness')},
-    grain:      ${getVar('--lg-grain') || 0},
-  },
-  refractiveIndex: ${getVar('--lg-refractive-index')},
-  glassThickness:  ${getVar('--lg-glass-thickness')},
-  bezelWidth:      ${getVar('--lg-bezel-width')},
-  refractionScale: ${getVar('--lg-refraction-scale')},
-  specularAlpha:   ${getVar('--lg-specular-alpha')},${domeVal ? `\n  domeCurvature:   ${domeVal},` : ''}
-  cornerSmoothing: ${getVar('--lg-corner-smoothing')},
-  maxTilt:         ${tiltEnabled ? getVar('--lg-max-tilt') : 0},
-  tiltDamping:     ${getVar('--lg-tilt-damping') || 25},
-  aberration:      ${getVar('--lg-aberration')},
-  magneticPull:    ${tiltEnabled ? getVar('--lg-magnetic-pull') : 0},
-  elasticity:      ${elasticityEnabled ? (getVar('--lg-elasticity') || 1) : 0},
-  hoverGlow:       ${hoverGlowEnabled ? (getVar('--lg-hover-glow') || 1) : 0},
-  enableOrb:       ${orbEnabled},
-};${maskSnippet}
-
-LiquidGlass.initPill('.my-glass-card', shared);
-LiquidGlass.initCircle('.my-glass-card--circle', shared);
-LiquidGlass.initCard('.my-glass-card--square', shared);${clickSnippet}${glowPulseSnippet}`;
-            }
-            if (activeTab === 'slider') {
-                const pos = sliderOpts.labelPosition;
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-LiquidGlass.createSlider('#container', {
-  min:             ${Math.min(sliderOpts.min, sliderOpts.max)},
-  max:             ${Math.max(sliderOpts.min, sliderOpts.max)},
-  step:            ${sliderOpts.step},
-  value:           ${Number(sliderOpts.value.toFixed(sliderOpts.labelDecimals))},
-  trackWidth:      ${sliderOpts.trackWidth},
-  trackHeight:     ${sliderOpts.trackHeight},
-  trackFill:       '${sliderOpts.trackFill}',
-  showTicks:       ${sliderOpts.showTicks},
-  thumbWidth:      ${sliderOpts.thumbWidth},
-  thumbHeight:     ${sliderOpts.thumbHeight},
-  thumbRadius:     ${sliderOpts.thumbRadius},
-  pressScale:      ${sliderOpts.pressScale},
-  thumbColor:      ${sliderOpts.thumbColor ? `'${sliderOpts.thumbColor}'` : 'undefined'},
-  labelPosition:   ${pos ? `'${pos}'` : 'undefined'},
-  labelSticky:     ${sliderOpts.labelSticky},
-  labelDecimals:   ${sliderOpts.labelDecimals},
-  labelColor:      '${sliderOpts.labelColor}',
-  refractiveIndex: ${sliderOpts.refractiveIndex},
-  glassThickness:  ${sliderOpts.glassThickness},
-  bezelWidth:      ${sliderOpts.bezelWidth},
-  refractionScale: ${sliderOpts.refractionScale},
-  specularAlpha:   ${sliderOpts.specularAlpha},
-  onChange:  v => console.log('live:', v),
-  onCommit:  v => console.log('committed:', v),
-});`;
-            }
-            if (activeTab === 'switch') {
-                const hex = document.getElementById('sw-colorOn').value;
-                const rgb = hexToRgbArr(hex);
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-LiquidGlass.createSwitch('#toggle', {
-  trackWidth:      ${switchOpts.trackWidth},
-  trackHeight:     ${switchOpts.trackHeight},
-  thumbWidth:      ${switchOpts.thumbWidth},
-  thumbHeight:     ${switchOpts.thumbHeight},
-  thumbRadius:     ${switchOpts.thumbRadius},
-  colorOn:         [${rgb.join(', ')}, 0.5],
-  thumbColor:      '${switchOpts.thumbColor}',
-  checked:         ${switchOpts.checked},
-  trackLabelOff:   ${JSON.stringify(switchOpts.trackLabelOff || '')},
-  trackLabelOn:    ${JSON.stringify(switchOpts.trackLabelOn || '')},
-  iconOff:         ${JSON.stringify(switchOpts.iconOff || '')},
-  iconOn:          ${JSON.stringify(switchOpts.iconOn || '')},
-  iconSize:        ${switchOpts.iconSize},
-  iconColorOff:    '${switchOpts.iconColorOff}',
-  iconColorOn:     '${switchOpts.iconColorOn}',
-  refractiveIndex: ${switchOpts.refractiveIndex},
-  glassThickness:  ${switchOpts.glassThickness},
-  bezelWidth:      ${switchOpts.bezelWidth},
-  refractionScale: ${switchOpts.refractionScale},
-  specularAlpha:   ${switchOpts.specularAlpha},
-  onChange: v => console.log('switch:', v ? 'ON' : 'OFF'),
-});`;
-            }
-            if (activeTab === 'segmented') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-LiquidGlass.createSegmented('#segmented', {
-  items:           ${JSON.stringify(segmentedOpts.items)},
-  value:           '${segmentedOpts.value}',
-  height:          ${segmentedOpts.height},
-  padding:         ${segmentedOpts.padding},
-  gap:             ${segmentedOpts.gap},
-  thumbStretch:    ${segmentedOpts.thumbStretch},
-  accentColor:     '${segmentedOpts.accentColor}',
-  thumbColor:      ${segmentedOpts.thumbColor ? `'${segmentedOpts.thumbColor}'` : 'undefined'},
-  refractiveIndex: ${segmentedOpts.refractiveIndex},
-  glassThickness:  ${segmentedOpts.glassThickness},
-  bezelWidth:      ${segmentedOpts.bezelWidth},
-  refractionScale: ${segmentedOpts.refractionScale},
-  specularAlpha:   ${segmentedOpts.specularAlpha},
-  aberration:      ${segmentedOpts.aberration},
-  onChange: (value, index) => console.log('segmented:', value, index),
-});`;
-            }
-            if (activeTab === 'dock') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-LiquidGlass.createDock('#dock', {
-  items:           ${JSON.stringify(dockOpts.items)},
-  activeId:        '${dockOpts.activeId}',
-  itemSize:        ${dockOpts.itemSize},
-  gap:             ${dockOpts.gap},
-  magnification:   ${dockOpts.magnification},
-  magnifyRadius:   ${dockOpts.magnifyRadius},
-  magneticSnap:    ${dockOpts.magneticSnap},
-  showLabels:      ${dockOpts.showLabels},
-  accentColor:     '${dockOpts.accentColor}',
-  refractiveIndex: ${dockOpts.refractiveIndex},
-  glassThickness:  ${dockOpts.glassThickness},
-  bezelWidth:      ${dockOpts.bezelWidth},
-  refractionScale: ${dockOpts.refractionScale},
-  specularAlpha:   ${dockOpts.specularAlpha},
-  aberration:      ${dockOpts.aberration},
-  onSelect: (id) => console.log('dock:', id),
-});`;
-            }
-            if (activeTab === 'menu') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-LiquidGlass.createMenu('#menu', {
-  triggerLabel:    ${JSON.stringify(menuOpts.triggerLabel)},
-  items:           ${JSON.stringify(menuOpts.items)},
-  triggerWidth:    ${menuOpts.triggerWidth},
-  menuWidth:       ${menuOpts.menuWidth},
-  menuRadius:      ${menuOpts.menuRadius},
-  staggerMs:       ${menuOpts.staggerMs},
-  align:           '${menuOpts.align}',
-  accentColor:     '${menuOpts.accentColor}',
-  refractiveIndex: ${menuOpts.refractiveIndex},
-  glassThickness:  ${menuOpts.glassThickness},
-  bezelWidth:      ${menuOpts.bezelWidth},
-  refractionScale: ${menuOpts.refractionScale},
-  specularAlpha:   ${menuOpts.specularAlpha},
-  aberration:      ${menuOpts.aberration},
-  onSelect: (item) => console.log('menu:', item.id),
-});`;
-            }
-            if (activeTab === 'input') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-LiquidGlass.createInput('#search-pill', {
-  placeholder:        ${JSON.stringify(inputOpts.placeholder)},
-  width:              ${inputOpts.width},
-  height:             ${inputOpts.height},
-  focusScale:         ${inputOpts.focusScale},
-  focusSpecularBoost: ${inputOpts.focusSpecularBoost},
-  shortcutHint:       ${JSON.stringify(inputOpts.shortcutHint)},
-  clearable:          ${inputOpts.clearable},
-  disabled:           ${inputOpts.disabled},
-  accentColor:        '${inputOpts.accentColor}',
-  refractiveIndex:    ${inputOpts.refractiveIndex},
-  glassThickness:     ${inputOpts.glassThickness},
-  bezelWidth:         ${inputOpts.bezelWidth},
-  refractionScale:    ${inputOpts.refractionScale},
-  specularAlpha:      ${inputOpts.specularAlpha},
-  aberration:         ${inputOpts.aberration},
-  onInput: (val) => console.log('query:', val),
-  onSubmit: (val) => console.log('submit:', val),
-});`;
-            }
-            if (activeTab === 'knob') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-LiquidGlass.createKnob('#knob', {
-  value:           ${knobOpts.value},
-  min:             ${knobOpts.min},
-  max:             ${knobOpts.max},
-  step:            ${knobOpts.step},
-  size:            ${knobOpts.size},
-  tickCount:       ${knobOpts.tickCount},
-  showTicks:       ${knobOpts.showTicks},
-  showValue:       ${knobOpts.showValue},
-  label:           ${JSON.stringify(knobOpts.label)},
-  unit:            ${JSON.stringify(knobOpts.unit)},
-  accentColor:     '${knobOpts.accentColor}',
-  thumbColor:      ${knobOpts.thumbColor ? `'${knobOpts.thumbColor}'` : 'undefined'},
-  refractiveIndex: ${knobOpts.refractiveIndex},
-  glassThickness:  ${knobOpts.glassThickness},
-  bezelWidth:      ${knobOpts.bezelWidth},
-  refractionScale: ${knobOpts.refractionScale},
-  specularAlpha:   ${knobOpts.specularAlpha},
-  aberration:      ${knobOpts.aberration},
-  onChange: (val) => console.log('knob:', val),
-  onCommit: (val) => console.log('knob commit:', val),
-});`;
-            }
-            if (activeTab === 'button') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-// Standard Glass Button
-LiquidGlass.createButton('#glass-button', {
-  label:           ${JSON.stringify(buttonOpts.label)},
-  variant:         '${buttonOpts.variant}',
-  size:            '${buttonOpts.size}',
-  pill:            ${buttonOpts.pill},
-  ripple:          ${buttonOpts.ripple},
-  loading:         ${buttonOpts.loading},
-  disabled:        ${buttonOpts.disabled},
-  pressScale:      ${buttonOpts.pressScale},
-  hoverScale:      ${buttonOpts.hoverScale},
-  accentColor:     '${buttonOpts.accentColor}',
-  refractiveIndex: ${buttonOpts.refractiveIndex},
-  glassThickness:  ${buttonOpts.glassThickness},
-  bezelWidth:      ${buttonOpts.bezelWidth},
-  refractionScale: ${buttonOpts.refractionScale},
-  specularAlpha:   ${buttonOpts.specularAlpha},
-  aberration:      ${buttonOpts.aberration},
-  onClick: () => console.log('Glass button clicked'),
-});
-
-// Mergeable Dual-Key Split Action Button
-LiquidGlass.createSplitAction('#split-action', {
-  label: ${JSON.stringify(splitActionOpts.label)},
-  mergedLabel: ${JSON.stringify(splitActionOpts.mergedLabel)},
-  variant: '${splitActionOpts.variant}',
-  gap: ${splitActionOpts.gap},
-  autoResetMs: ${splitActionOpts.autoResetMs},
-  refractiveIndex: ${splitActionOpts.refractiveIndex},
-  onAction: (source, merged) => console.log(source, merged),
-});
-
-// Slide-to-Turn-Off Alarm Confirm Track
-LiquidGlass.createSlideConfirm('#slide-confirm', {
-  label: ${JSON.stringify(slideConfirmOpts.label)},
-  alarmTime: ${JSON.stringify(slideConfirmOpts.alarmTime)},
-  width: ${slideConfirmOpts.width},
-  threshold: ${slideConfirmOpts.threshold},
-  thumbColor: '${slideConfirmOpts.thumbColor}',
-  accentColor: '${slideConfirmOpts.accentColor}',
-  onConfirm: () => console.log('Alarm confirmed off'),
-});`;
-            }
-            if (activeTab === 'toast') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-const toast = LiquidGlass.createToast('#toast-container', {
-  placement:       '${toastOpts.placement}',
-  position:        '${toastOpts.position}',
-  maxVisible:      ${toastOpts.maxVisible},
-  duration:        ${toastOpts.duration},
-  width:           ${toastOpts.width},
-  pauseOnHover:    ${toastOpts.pauseOnHover},
-  accentColor:     '${toastOpts.accentColor}',
-  refractiveIndex: ${toastOpts.refractiveIndex},
-  glassThickness:  ${toastOpts.glassThickness},
-  bezelWidth:      ${toastOpts.bezelWidth},
-  refractionScale: ${toastOpts.refractionScale},
-  specularAlpha:   ${toastOpts.specularAlpha},
-  aberration:      ${toastOpts.aberration},
-});
-
-toast.show({
-  tone:  '${toastCopyOpts.tone}',
-  title: ${JSON.stringify(toastCopyOpts.title)},
-  badge: ${JSON.stringify(toastCopyOpts.badge)},
-  detail: ${JSON.stringify(toastCopyOpts.detail)},
-});`;
-            }
-            if (activeTab === 'modal') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-const modal = LiquidGlass.createModal(document.body, {
-  title:           ${JSON.stringify(modalOpts.title)},
-  badge:           ${JSON.stringify(modalOpts.badge)},
-  content:         ${JSON.stringify(modalOpts.content)},
-  size:            '${modalOpts.size}',
-  placement:       '${modalOpts.placement}',
-  borderRadius:    ${modalOpts.borderRadius},
-  scrimOpacity:    ${modalOpts.scrimOpacity},
-  closeOnBackdrop: ${modalOpts.closeOnBackdrop},
-  closeOnEscape:   ${modalOpts.closeOnEscape},
-  accentColor:     '${modalOpts.accentColor}',
-  refractiveIndex: ${modalOpts.refractiveIndex},
-  glassThickness:  ${modalOpts.glassThickness},
-  bezelWidth:      ${modalOpts.bezelWidth},
-  refractionScale: ${modalOpts.refractionScale},
-  specularAlpha:   ${modalOpts.specularAlpha},
-  aberration:      ${modalOpts.aberration},
-  onConfirm: () => console.log('Confirmed'),
-});
-
-modal.open();`;
-            }
-            if (activeTab === 'os') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-// Full Glass OS composition + real-time liquid metaball cluster
-LiquidGlass.initCard('.os-glass-card', {
-  refractiveIndex: 1.78,
-  glassThickness:  105,
-  bezelWidth:      26,
-  cornerSmoothing: 2.8,
-});
-
-const cluster = LiquidGlass.createMetaballCluster('#metaballs', {
-  width:           ${osMetaOpts.width},
-  height:          ${osMetaOpts.height},
-  smoothK:         ${osMetaOpts.smoothK},
-  motionMode:      '${osMetaOpts.motionMode}',
-  cohesion:        ${osMetaOpts.cohesion},
-  refractiveIndex: ${osMetaOpts.refractiveIndex},
-  refractionScale: ${osMetaOpts.refractionScale},
-  specularAlpha:   ${osMetaOpts.specularAlpha},
-  aberration:      ${osMetaOpts.aberration},
-  onMergeChange:   (groups, total) => console.log(groups, total),
-});
-
-LiquidGlass.createSlider('#os-slider', { value: 56 });
-LiquidGlass.createKnob('#os-knob', { value: 68, label: 'Index η' });
-LiquidGlass.createDock('#os-dock', { items: [/* ... */] });`;
-            }
-            if (activeTab === 'actions') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-// Mergeable Dual-Key Split Action Button
-LiquidGlass.createSplitAction('#split-action', {
-  label: ${JSON.stringify(splitActionOpts.label)},
-  mergedLabel: ${JSON.stringify(splitActionOpts.mergedLabel)},
-  variant: '${splitActionOpts.variant}',
-  gap: ${splitActionOpts.gap},
-  autoResetMs: ${splitActionOpts.autoResetMs},
-  refractiveIndex: ${splitActionOpts.refractiveIndex},
-  onAction: (source, merged) => console.log(source, merged),
-});
-
-// Slide-to-Turn-Off Alarm Confirm Track
-LiquidGlass.createSlideConfirm('#slide-confirm', {
-  label: ${JSON.stringify(slideConfirmOpts.label)},
-  alarmTime: ${JSON.stringify(slideConfirmOpts.alarmTime)},
-  width: ${slideConfirmOpts.width},
-  threshold: ${slideConfirmOpts.threshold},
-  thumbColor: '${slideConfirmOpts.thumbColor}',
-  accentColor: '${slideConfirmOpts.accentColor}',
-  onConfirm: () => console.log('Alarm confirmed off'),
-});`;
-            }
-            if (activeTab === 'menus') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-// Context Menu
-LiquidGlass.createMenu('#menu', {
-  triggerLabel:    ${JSON.stringify(menuOpts.triggerLabel)},
-  items:           ${JSON.stringify(menuOpts.items)},
-  triggerWidth:    ${menuOpts.triggerWidth},
-  menuWidth:       ${menuOpts.menuWidth},
-  menuRadius:      ${menuOpts.menuRadius},
-  staggerMs:       ${menuOpts.staggerMs},
-  align:           '${menuOpts.align}',
-  accentColor:     '${menuOpts.accentColor}',
-  refractiveIndex: ${menuOpts.refractiveIndex},
-});
-
-LiquidGlass.createSelectMenu('#select-menu', {
-  value: '${menuSuiteOpts.selectValue}',
-  accentColor: '${menuSuiteOpts.accentColor}',
-  refractiveIndex: ${menuSuiteOpts.refractiveIndex},
-  options: [
-    { value: 'crown', label: 'Crown Glass' },
-    { value: 'sapphire', label: 'Sapphire Crystal' },
-    { value: 'diamond', label: 'Optical Diamond' },
-  ],
-  onChange: (opt) => console.log('selected:', opt.value),
-});
-
-LiquidGlass.createDropdownMenu('#dropdown-menu', {
-  triggerLabel: 'Layer Actions',
-  align: '${menuSuiteOpts.align}',
-  accentColor: '${menuSuiteOpts.accentColor}',
-  refractiveIndex: ${menuSuiteOpts.refractiveIndex},
-  items: [
-    { id: 'duplicate', label: 'Duplicate Lens', shortcut: '⌘D' },
-    { id: 'remove', label: 'Reset Layer', dividerBefore: true, danger: true },
-  ],
-});
-
-LiquidGlass.createPopoverMenu('#popover-menu', {
-  triggerLabel: 'Optics Info',
-  title: 'Snell Optical Lens',
-  description: 'Real-time 2D Snell refraction with curved bezel optics.',
-  placement: '${menuSuiteOpts.placement}',
-  accentColor: '${menuSuiteOpts.accentColor}',
-  refractiveIndex: ${menuSuiteOpts.refractiveIndex},
-});`;
-            }
-            if (activeTab === 'stocks') {
-                return `import { LiquidGlass, computeStockChartScene } from '@kennejunior/liquidglass';
-
-LiquidGlass.initCard('.stock-card, #stocks-chart-card', {
-  refractiveIndex: ${stocksState.refractiveIndex},
-  glassThickness:  88,
-  bezelWidth:      22,
-  refractionScale: ${stocksState.refractionScale},
-  specularAlpha:   0.62,
-  cornerSmoothing: 2.6,
-});
-
-const scene = computeStockChartScene(selectedStockAssets, {
-  width: 840, height: 280, padTop: 20, padRight: 64, padBottom: 34, padLeft: 18,
-}, {
-  mode: '${stocksState.mode}',
-  smooth: ${stocksState.smoothCurve},
-});`;
-            }
-            if (activeTab === 'controlcenter') {
-                const tc = ccState.solidRest ? `'${ccState.thumbColor}'` : 'undefined';
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-LiquidGlass.createSlider('#brightness', {
-  value: ${Math.round(ccState.brightness)},
-  thumbColor: ${tc},
-  refractiveIndex: ${ccState.refractiveIndex},
-  refractionScale: ${ccState.refractionScale},
-});
-
-LiquidGlass.createSegmented('#output', {
-  value: '${ccState.output}',
-  accentColor: '${ccState.accentColor}',
-  thumbColor: ${tc},
-  items: [
-    { id: 'Speakers', label: 'Speakers' },
-    { id: 'AirPods', label: 'AirPods' },
-    { id: 'HDMI', label: 'HDMI' },
-  ],
-});
-
-LiquidGlass.createKnob('#bass', {
-  value: ${Math.round(ccState.bass)},
-  min: -12,
-  max: 12,
-  unit: 'dB',
-  thumbColor: ${tc},
-  accentColor: '${ccState.accentColor}',
-});`;
-            }
-            if (activeTab === 'expandable') {
-                return `import { LiquidGlass } from '@kennejunior/liquidglass';
-
-const card = LiquidGlass.createExpandableCard('#expandable-card', {
-  title: 'Optical Engine Diagnostics',
-  subtitle: 'Snell displacement cache & GPU compositor metrics',
-  badge: 'Live',
-  summary: '0.84 ms',
-  expanded: ${expandableOpts.expanded},
-  duration: ${expandableOpts.duration},
-  closeOnEscape: ${expandableOpts.closeOnEscape},
-  borderRadius: ${expandableOpts.borderRadius},
-  accentColor: '${expandableOpts.accentColor}',
-  blur: ${expandableOpts.blur},
-  tintOpacity: ${expandableOpts.tintOpacity},
-  maxTilt: ${expandableOpts.maxTilt},
-  glassThickness: ${expandableOpts.glassThickness},
-  bezelWidth: ${expandableOpts.bezelWidth},
-  specularAlpha: ${expandableOpts.specularAlpha},
-  content: '<p>Detailed metrics breakdown…</p>',
-});`;
-            }
-            return '// Select a tab first';
-        }
-
-        function buildReactCode() {
-            const cfg = getCurrentOpticalConfig();
-            if (activeTab === 'surface') {
-                return `import {
-  liquidGlassPillRef,
-  liquidGlassCircleRef,
-  liquidGlassCardRef,
-} from '@kennejunior/liquidglass';
-
-const shared = ${formatJsObject(cfg)};
-
-export function GlassShowcase() {
-  return (
-    <div className="glass-row">
-      <div ref={liquidGlassPillRef(shared)} className="my-glass-card">
-        Pill Surface
-      </div>
-      <div ref={liquidGlassCircleRef(shared)} className="my-glass-card--circle">
-        Dome Lens
-      </div>
-      <div ref={liquidGlassCardRef(shared)} className="my-glass-card--square">
-        Card Surface
-      </div>
-    </div>
-  );
-}`;
-            }
-
-            if (activeTab === 'slider' || activeTab === 'knob' || activeTab === 'button') {
-                const refMap = {
-                    slider: 'liquidGlassSliderRef',
-                    knob: 'liquidGlassKnobRef',
-                    button: 'liquidGlassButtonRef',
-                };
-                const fn = refMap[activeTab];
-                return `import { ${fn} } from '@kennejunior/liquidglass';
-
-export function GlassControl() {
-  return (
-    <div
-      ref={${fn}(${formatJsObject(cfg)})}
-    />
-  );
-}`;
-            }
-
-            const hookMap = {
-                switch: 'useLiquidGlassSwitch',
-                segmented: 'useLiquidGlassSegmented',
-                dock: 'useLiquidGlassDock',
-                menu: 'useLiquidGlassMenu',
-                input: 'useLiquidGlassInput',
-            };
-            if (hookMap[activeTab]) {
-                const hookName = hookMap[activeTab];
-                return `import * as React from 'react';
-import { createLiquidGlassHooks } from '@kennejunior/liquidglass';
-
-const { ${hookName} } = createLiquidGlassHooks(React);
-
-export function GlassWidget() {
-  const { ref } = ${hookName}(${formatJsObject(cfg)});
-  return <div ref={ref} />;
-}`;
-            }
-
-            if (activeTab === 'toast') {
-                return `import { useEffect, useRef } from 'react';
-import { LiquidGlass } from '@kennejunior/liquidglass';
-
-export function GlassNotifications() {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const toastRef = useRef<ReturnType<typeof LiquidGlass.createToast> | null>(null);
-
-  useEffect(() => {
-    if (!hostRef.current) return;
-    toastRef.current = LiquidGlass.createToast(hostRef.current, ${formatJsObject(cfg)});
-    return () => toastRef.current?.destroy();
-  }, []);
-
-  return (
-    <>
-      <div ref={hostRef} />
-      <button
-        type="button"
-        onClick={() => toastRef.current?.show(${formatJsObject(toastCopyOpts)})}
-      >
-        Show Glass Toast
-      </button>
-    </>
-  );
-}`;
-            }
-
-            if (activeTab === 'modal') {
-                return `import { useEffect, useRef } from 'react';
-import { LiquidGlass } from '@kennejunior/liquidglass';
-
-export function GlassModalTrigger() {
-  const modalRef = useRef<ReturnType<typeof LiquidGlass.createModal> | null>(null);
-
-  useEffect(() => {
-    modalRef.current = LiquidGlass.createModal(document.body, ${formatJsObject(cfg)});
-    return () => modalRef.current?.destroy();
-  }, []);
-
-  return (
-    <button type="button" onClick={() => modalRef.current?.open()}>
-      Open Glass Modal
-    </button>
-  );
-}`;
-            }
-
-            if (activeTab === 'os') {
-                return `import { liquidGlassCardRef, liquidGlassMetaballsRef } from '@kennejunior/liquidglass';
-
-export function GlassOsCanvas() {
-  return (
-    <section
-      ref={liquidGlassCardRef({
-        refractiveIndex: 1.78,
-        glassThickness: 105,
-        bezelWidth: 26,
-        cornerSmoothing: 2.8,
-      })}
-      className="os-glass-card"
-    >
-      <div ref={liquidGlassMetaballsRef(${formatJsObject(cfg)})} />
-    </section>
-  );
-}`;
-            }
-
-            if (activeTab === 'stocks') {
-                return `import { liquidGlassCardRef } from '@kennejunior/liquidglass';
-
-export function StockChartCard() {
-  return (
-    <section
-      ref={liquidGlassCardRef(${formatJsObject(cfg)})}
-      className="stocks-chart-card"
-    >
-      {/* Interactive 7-day SVG price chart */}
-    </section>
-  );
-}`;
-            }
-
-            if (activeTab === 'controlcenter') {
-                const tc = ccState.solidRest ? `'${ccState.thumbColor}'` : 'undefined';
-                return `import * as React from 'react';
-import { createLiquidGlassHooks } from '@kennejunior/liquidglass';
-
-const {
-  useLiquidGlassSlider,
-  useLiquidGlassSegmented,
-  useLiquidGlassKnob,
-  useLiquidGlassSplitAction,
-  useLiquidGlassSlideConfirm,
-} = createLiquidGlassHooks(React);
-
-export function ControlCenterWidgets() {
-  const brightness = useLiquidGlassSlider({ value: ${Math.round(ccState.brightness)}, thumbColor: ${tc} });
-  const output = useLiquidGlassSegmented({
-    value: '${ccState.output}',
-    thumbColor: ${tc},
-    items: [
-      { id: 'Speakers', label: 'Speakers' },
-      { id: 'AirPods', label: 'AirPods' },
-      { id: 'HDMI', label: 'HDMI' },
-    ],
-  });
-  const bass = useLiquidGlassKnob({ value: ${Math.round(ccState.bass)}, min: -12, max: 12, unit: 'dB', thumbColor: ${tc} });
-  const share = useLiquidGlassSplitAction({ label: 'AirDrop Profile', mergedLabel: 'Sharing' });
-  const lock = useLiquidGlassSlideConfirm({ label: 'Slide to lock display', thumbColor: '${ccState.thumbColor}' });
-
-  return (
-    <>
-      <div ref={brightness.ref} />
-      <div ref={output.ref} />
-      <div ref={bass.ref} />
-      <div ref={share.ref} />
-      <div ref={lock.ref} />
-    </>
-  );
-}`;
-            }
-
-            if (activeTab === 'actions') {
-                return `import * as React from 'react';
-import { createLiquidGlassHooks } from '@kennejunior/liquidglass';
-
-const { useLiquidGlassSplitAction, useLiquidGlassSlideConfirm } = createLiquidGlassHooks(React);
-
-export function GlassActionControls() {
-  const split = useLiquidGlassSplitAction(${formatJsObject(splitActionOpts)});
-  const slide = useLiquidGlassSlideConfirm(${formatJsObject(slideConfirmOpts)});
-
-  return (
-    <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-      <div ref={split.ref} />
-      <div ref={slide.ref} />
-    </div>
-  );
-}`;
-            }
-
-            if (activeTab === 'menus') {
-                return `import { useEffect, useRef } from 'react';
-import { LiquidGlass } from '@kennejunior/liquidglass';
-
-export function GlassMenuSuite() {
-  const selectRef = useRef<HTMLDivElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const sel = selectRef.current
-      ? LiquidGlass.createSelectMenu(selectRef.current, {
-          value: '${menuSuiteOpts.selectValue}',
-          accentColor: '${menuSuiteOpts.accentColor}',
-          options: [
-            { value: 'crown', label: 'Crown Glass' },
-            { value: 'sapphire', label: 'Sapphire Crystal' },
-            { value: 'diamond', label: 'Optical Diamond' },
-          ],
-        })
-      : null;
-    const dd = dropdownRef.current
-      ? LiquidGlass.createDropdownMenu(dropdownRef.current, {
-          triggerLabel: 'Layer Actions',
-          align: '${menuSuiteOpts.align}',
-          items: [{ id: 'dup', label: 'Duplicate Lens', shortcut: '⌘D' }],
-        })
-      : null;
-    const pop = popoverRef.current
-      ? LiquidGlass.createPopoverMenu(popoverRef.current, {
-          triggerLabel: 'Optics Info',
-          title: 'Snell Optical Lens',
-          description: 'Real-time 2D Snell refraction with curved bezel optics.',
-          placement: '${menuSuiteOpts.placement}',
-        })
-      : null;
-    return () => {
-      sel?.destroy();
-      dd?.destroy();
-      pop?.destroy();
-    };
-  }, []);
-
-  return (
-    <div style={{ display: 'flex', gap: 24 }}>
-      <div ref={selectRef} />
-      <div ref={dropdownRef} />
-      <div ref={popoverRef} />
-    </div>
-  );
-}`;
-            }
-
-            if (activeTab === 'expandable') {
-                return `import { liquidGlassExpandableCardRef } from '@kennejunior/liquidglass';
-
-export function MetricsAccordion() {
-  return (
-    <div
-      ref={liquidGlassExpandableCardRef({
-        title: 'Optical Engine Diagnostics',
-        subtitle: 'Snell displacement cache & GPU compositor metrics',
-        badge: 'Live',
-        summary: '0.84 ms',
-        expanded: ${expandableOpts.expanded},
-        duration: ${expandableOpts.duration},
-        closeOnEscape: ${expandableOpts.closeOnEscape},
-        borderRadius: ${expandableOpts.borderRadius},
-        accentColor: '${expandableOpts.accentColor}',
-        blur: ${expandableOpts.blur},
-        tintOpacity: ${expandableOpts.tintOpacity},
-        maxTilt: ${expandableOpts.maxTilt},
-        glassThickness: ${expandableOpts.glassThickness},
-        bezelWidth: ${expandableOpts.bezelWidth},
-        specularAlpha: ${expandableOpts.specularAlpha},
-        content: '<p>Detailed metrics breakdown…</p>',
-      })}
-    />
-  );
-}`;
-            }
-
-            return '// React snippet unavailable for this tab';
-        }
-
-        function buildWebComponentsCode() {
-            if (activeTab === 'surface') {
-                const blur = getVar('--lg-blur');
-                const sat = getVar('--lg-saturation');
-                const bright = getVar('--lg-brightness');
-                const grain = getVar('--lg-grain') || '0';
-                const n = getVar('--lg-refractive-index');
-                const t = getVar('--lg-glass-thickness');
-                const b = getVar('--lg-bezel-width');
-                const s = getVar('--lg-refraction-scale');
-                const spec = getVar('--lg-specular-alpha');
-                const ab = getVar('--lg-aberration');
-                const smooth = getVar('--lg-corner-smoothing');
-                const domeAttr = geometryLensEnabled
-                    ? `\n  dome-curvature="${document.documentElement.style.getPropertyValue('--lg-dome-curvature').trim()}"`
-                    : '';
-                const attrs = `  refractive-index="${n}"
-  glass-thickness="${t}"
-  bezel-width="${b}"
-  refraction-scale="${s}"
-  specular-alpha="${spec}"
-  aberration="${ab}"
-  corner-smoothing="${smooth}"
-  blur="${blur}"
-  saturation="${sat}"
-  brightness="${bright}"
-  grain="${grain}"${domeAttr}`;
-
-                return `<script type="module">
-  import { defineLiquidGlassElements } from '@kennejunior/liquidglass';
-  defineLiquidGlassElements();
-<\/script>
-
-<liquid-glass-pill
-${attrs}
->
-  Pill Surface
-</liquid-glass-pill>
-
-<liquid-glass-circle
-${attrs}
->
-  Dome Lens
-</liquid-glass-circle>
-
-<liquid-glass-card
-${attrs}
->
-  Card Surface
-</liquid-glass-card>`;
-            }
-
-            if (activeTab === 'button') {
-                return `<script type="module">
-  import { defineLiquidGlassElements } from '@kennejunior/liquidglass';
-  defineLiquidGlassElements();
-<\/script>
-
-<liquid-glass-button
-  label=${JSON.stringify(buttonOpts.label)}
-  variant="${buttonOpts.variant}"
-  size="${buttonOpts.size}"
-  accent-color="${buttonOpts.accentColor}"
-  pill="${buttonOpts.pill}"
-  loading="${buttonOpts.loading}"
-  disabled="${buttonOpts.disabled}"
-  refractive-index="${buttonOpts.refractiveIndex}"
-  aberration="${buttonOpts.aberration}"
-></liquid-glass-button>`;
-            }
-
-            if (activeTab === 'os') {
-                return `<script type="module">
-  import { enableAutoHydration } from '@kennejunior/liquidglass';
-  enableAutoHydration();
-<\/script>
-
-<div
-  data-lg
-  data-lg-shape="card"
-  data-lg-refractive-index="1.78"
-  data-lg-glass-thickness="105"
-  data-lg-bezel-width="26"
-  data-lg-corner-smoothing="2.8"
->
-  <liquid-glass-metaballs
-    width="${osMetaOpts.width}"
-    height="${osMetaOpts.height}"
-    smooth-k="${osMetaOpts.smoothK}"
-    motion-mode="${osMetaOpts.motionMode}"
-    cohesion="${osMetaOpts.cohesion}"
-    refractive-index="${osMetaOpts.refractiveIndex}"
-    refraction-scale="${osMetaOpts.refractionScale}"
-    specular-alpha="${osMetaOpts.specularAlpha}"
-    aberration="${osMetaOpts.aberration}"
-  ></liquid-glass-metaballs>
-</div>`;
-            }
-
-            if (activeTab === 'stocks') {
-                return `<script type="module">
-  import { defineLiquidGlassElements } from '@kennejunior/liquidglass';
-  defineLiquidGlassElements();
-<\/script>
-
-<liquid-glass-card
-  refractive-index="${stocksState.refractiveIndex}"
-  glass-thickness="88"
-  bezel-width="22"
-  refraction-scale="${stocksState.refractionScale}"
-  specular-alpha="0.62"
-  corner-smoothing="2.6"
->
-  <!-- 7-day stock price chart SVG inside Liquid Glass card -->
-</liquid-glass-card>`;
-            }
-
-            const cfg = getCurrentOpticalConfig();
-            const mountMap = {
-                slider: ['createSlider', 'lg-slider'],
-                switch: ['createSwitch', 'lg-switch'],
-                segmented: ['createSegmented', 'lg-segmented'],
-                dock: ['createDock', 'lg-dock'],
-                menu: ['createMenu', 'lg-menu'],
-                actions: ['createSplitAction', 'lg-split-action'],
-                menus: ['createSelectMenu', 'lg-select-menu'],
-                input: ['createInput', 'lg-input'],
-                knob: ['createKnob', 'lg-knob'],
-                toast: ['createToast', 'lg-toast'],
-                modal: ['createModal', 'lg-modal'],
-            };
-            const [factoryName, tagName] = mountMap[activeTab] || ['createSlider', 'lg-widget'];
-            return `<!-- Wrap any imperative widget in a standard Custom Element -->
-<${tagName}></${tagName}>
-
-<script type="module">
-  import { LiquidGlass } from '@kennejunior/liquidglass';
-
-  class LiquidGlassWidgetElement extends HTMLElement {
-    connectedCallback() {
-      this._instance = LiquidGlass.${factoryName}(this, ${formatJsObject(cfg)});
-    }
-    disconnectedCallback() {
-      this._instance?.destroy();
-    }
-  }
-
-  if (!customElements.get('${tagName}')) {
-    customElements.define('${tagName}', LiquidGlassWidgetElement);
-  }
-<\/script>`;
-        }
-
-        function buildCssCode() {
-            const cfg = getCurrentOpticalConfig();
-            const n = cfg.refractiveIndex ?? getVar('--lg-refractive-index');
-            const t = cfg.glassThickness ?? getVar('--lg-glass-thickness');
-            const b = cfg.bezelWidth ?? getVar('--lg-bezel-width');
-            const s = cfg.refractionScale ?? getVar('--lg-refraction-scale');
-            const spec = cfg.specularAlpha ?? getVar('--lg-specular-alpha');
-            const ab = cfg.aberration ?? getVar('--lg-aberration') ?? 0.5;
-            const blur = getVar('--lg-blur');
-            const sat = getVar('--lg-saturation');
-            const bright = getVar('--lg-brightness');
-            const grain = getVar('--lg-grain') || '0';
-            const smooth = getVar('--lg-corner-smoothing');
-            const accent = cfg.accentColor || '#818CF8';
-            const radius = activeTab === 'modal'
-                ? `${modalOpts.borderRadius}px`
-                : activeTab === 'menu'
-                    ? `${menuOpts.menuRadius}px`
-                    : '24px';
-
-            return `:root {
-  /* Liquid Glass — ${activeTab.toUpperCase()} Optical Profile */
-  --lg-refractive-index: ${n};
-  --lg-glass-thickness:  ${t};
-  --lg-bezel-width:      ${b};
-  --lg-refraction-scale: ${s};
-  --lg-specular-alpha:   ${spec};
-  --lg-aberration:       ${ab};
-  --lg-blur:             ${blur};
-  --lg-saturation:       ${sat};
-  --lg-brightness:       ${bright};
-  --lg-grain:            ${grain};
-  --lg-corner-smoothing: ${smooth};
-  --lg-accent-color:     ${accent};
-  --lg-surface-radius:   ${radius};
-}
-
-.my-liquid-glass {
-  border-radius: var(--lg-surface-radius);
-  backdrop-filter: blur(calc(var(--lg-blur) * 1px))
-                   saturate(var(--lg-saturation))
-                   brightness(var(--lg-brightness));
-  -webkit-backdrop-filter: blur(calc(var(--lg-blur) * 1px))
-                           saturate(var(--lg-saturation))
-                           brightness(var(--lg-brightness));
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow:
-    0 20px 50px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, calc(0.28 * var(--lg-specular-alpha)));
-}`;
-        }
-
-        function buildTailwindCode() {
-            const cfg = getCurrentOpticalConfig();
-            return getTailwindRecipeCode({
-                refractiveIndex: cfg.refractiveIndex ?? getVar('--lg-refractive-index'),
-                blur: getVar('--lg-blur'),
-                saturation: getVar('--lg-saturation'),
-                specularAlpha: cfg.specularAlpha ?? getVar('--lg-specular-alpha'),
-                aberration: cfg.aberration ?? getVar('--lg-aberration') ?? 0.45,
-                caustics: getComputedStyle(document.documentElement).getPropertyValue('--lg-caustics').trim() || '0.65',
-                accentColor: cfg.accentColor || '#818CF8',
-            });
-        }
-
-        function buildCode(format = activeExportFormat) {
-            if (format === 'react') return buildReactCode();
-            if (format === 'webcomponents') return buildWebComponentsCode();
-            if (format === 'css') return buildCssCode();
-            if (format === 'tailwind') return buildTailwindCode();
-            return buildJsCode();
-        }
-
-        function renderCodeExport(format = activeExportFormat) {
-            activeExportFormat = CODE_EXPORT_META[format] ? format : 'js';
-            const meta = CODE_EXPORT_META[activeExportFormat];
-
-            document.querySelectorAll('#code-format-tabs .code-tab-btn').forEach((btn) => {
-                const isActive = btn.dataset.format === activeExportFormat;
-                btn.classList.toggle('active', isActive);
-                btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
-            });
-
-            setTailwindRecipeBarVisible(activeExportFormat === 'tailwind');
-
-            const subtitleEl = document.getElementById('code-subtitle');
-            if (subtitleEl) subtitleEl.textContent = meta.subtitle;
-
-            const copyBtn = document.getElementById('copy-code');
-            if (copyBtn) copyBtn.textContent = meta.copyLabel;
-
-            const codeEl = document.getElementById('code-text');
-            if (codeEl) codeEl.textContent = buildCode(activeExportFormat);
-        }
-
-        document.getElementById('code-format-tabs')?.addEventListener('click', (e) => {
-            const btn = e.target.closest('.code-tab-btn[data-format]');
-            if (!btn) return;
-            renderCodeExport(btn.dataset.format);
-        });
-
-        document.getElementById('code-format-tabs')?.addEventListener('keydown', (e) => {
-            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-            const btns = Array.from(document.querySelectorAll('#code-format-tabs .code-tab-btn'));
-            if (!btns.length) return;
-            const cur = btns.findIndex((b) => b.dataset.format === activeExportFormat);
-            const next = e.key === 'ArrowRight'
-                ? (cur + 1) % btns.length
-                : (cur - 1 + btns.length) % btns.length;
-            e.preventDefault();
-            btns[next].focus();
-            renderCodeExport(btns[next].dataset.format);
-        });
-
-        let codeBoxGlassInitialized = false;
-
-        document.getElementById('btn-code').addEventListener('click', () => {
-            renderCodeExport(activeExportFormat);
-            document.getElementById('code-output').classList.add('show');
-            requestAnimationFrame(() => {
-                const boxEl = document.getElementById('code-box');
-                if (!boxEl) return;
-                if (!codeBoxGlassInitialized) {
-                    codeBoxGlassInitialized = true;
-                    LiquidGlass.initCard(boxEl, {
-                        refractiveIndex: 1.55,
-                        glassThickness: 90,
-                        bezelWidth: 22,
-                        refractionScale: 1.1,
-                        specularAlpha: 0.42,
-                        aberration: 0,
-                        cornerSmoothing: 2.8,
-                        maxTilt: 0,
-                        magneticPull: 0,
-                        elasticity: 0,
-                        hoverGlow: 0,
-                        backdrop: { blur: 14, saturation: 1.4, brightness: 0.88 },
-                    });
-                } else {
-                    LiquidGlass.refreshLive('#code-box');
-                }
-            });
-        });
-        document.getElementById('close-code').addEventListener('click', () => {
-            document.getElementById('code-output').classList.remove('show');
-        });
-        document.getElementById('copy-code').addEventListener('click', () => {
-            const text = document.getElementById('code-text').textContent || '';
-            navigator.clipboard.writeText(text)
-                .then(() => showToast(`Copied ${activeExportFormat.toUpperCase()}!`));
-        });
-        document.getElementById('code-output').addEventListener('click', function (e) {
-            if (e.target === this) this.classList.remove('show');
-        });
-        window.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                document.getElementById('code-output')?.classList.remove('show');
-            }
-        });
-
-        // ═══════════════════════════════════════════════════════════════
-        // LIVE FPS MONITOR
-        // ═══════════════════════════════════════════════════════════════
-
-        function startFpsMonitor() {
-            const badge = document.getElementById('fps-badge');
-            const valEl = document.getElementById('fps-value');
-            if (!badge || !valEl) return;
-
-            let frames = 0;
-            let lastSample = performance.now();
-
-            const tick = (now) => {
-                frames++;
-                const elapsed = now - lastSample;
-                if (elapsed >= 500) {
-                    const fps = Math.round((frames * 1000) / elapsed);
-                    valEl.textContent = String(fps);
-                    badge.classList.toggle('warn', fps >= 30 && fps < 50);
-                    badge.classList.toggle('low', fps < 30);
-                    frames = 0;
-                    lastSample = now;
-                }
-                requestAnimationFrame(tick);
-            };
-
-            document.addEventListener('visibilitychange', () => {
-                if (!document.hidden) {
-                    frames = 0;
-                    lastSample = performance.now();
-                }
-            });
-
-            requestAnimationFrame(tick);
-        }
-
+        // Code export engine moved to lazy ./modules/codeExport.js
+        // Live FPS monitor moved to ./modules/fpsMonitor.js
         const stageCanvas = document.getElementById('canvas');
-
-        // ═══════════════════════════════════════════════════════════════
-        // LIVE CSS BLUR vs SNELL OPTICAL SPLIT COMPARISON SLIDER
-        // ═══════════════════════════════════════════════════════════════
-
-        let splitCompareEnabled = false;
-        let splitCompareRatio = 0.5;
-        let splitCompareRaf = null;
-        const compareOverlayEl = document.getElementById('compare-css-overlay');
-        const compareDividerEl = document.getElementById('compare-divider');
-        const btnSplitCompare = document.getElementById('btn-split-compare');
-        const compareMirrors = new Map();
-
-        function clearSplitCompareClips() {
-            document.querySelectorAll('[data-lg-surface]').forEach((el) => {
-                el.style.clipPath = '';
-                el.style.webkitClipPath = '';
-            });
-            compareMirrors.forEach((mirror) => mirror.remove());
-            compareMirrors.clear();
-            if (compareOverlayEl) compareOverlayEl.replaceChildren();
-        }
-
-        function syncSplitCompareFrame() {
-            if (!splitCompareEnabled || !stageCanvas || !compareOverlayEl || !compareDividerEl) return;
-
-            const canvasRect = stageCanvas.getBoundingClientRect();
-            const splitX = canvasRect.left + canvasRect.width * splitCompareRatio;
-            const splitPct = (splitCompareRatio * 100).toFixed(3);
-
-            compareOverlayEl.style.top = `${stageCanvas.scrollTop}px`;
-            compareOverlayEl.style.height = `${stageCanvas.clientHeight}px`;
-            compareOverlayEl.style.clipPath = `inset(0 calc(100% - ${splitPct}%) 0 0)`;
-            compareOverlayEl.style.webkitClipPath = `inset(0 calc(100% - ${splitPct}%) 0 0)`;
-
-            compareDividerEl.style.top = `${stageCanvas.scrollTop}px`;
-            compareDividerEl.style.height = `${stageCanvas.clientHeight}px`;
-            compareDividerEl.style.left = `${splitPct}%`;
-
-            const activeSurfaces = new Set();
-            document.querySelectorAll('#canvas [data-lg-surface]').forEach((el) => {
-                const cs = getComputedStyle(el);
-                if (cs.display === 'none' || cs.visibility === 'hidden') {
-                    el.style.clipPath = '';
-                    el.style.webkitClipPath = '';
-                    return;
-                }
-                const rect = el.getBoundingClientRect();
-                if (rect.width <= 0 || rect.height <= 0) return;
-
-                activeSurfaces.add(el);
-
-                // Clip left side of real Snell surface cleanly so it doesn't double-blur beneath the CSS mirror
-                const leftCut = Math.max(0, Math.min(rect.width, splitX - rect.left));
-                if (leftCut > 0.5) {
-                    const clipVal = leftCut >= rect.width ? 'inset(0 0 0 100%)' : `inset(0 0 0 ${leftCut.toFixed(1)}px)`;
-                    el.style.clipPath = clipVal;
-                    el.style.webkitClipPath = clipVal;
-                } else {
-                    el.style.clipPath = '';
-                    el.style.webkitClipPath = '';
-                }
-
-                // Render/update flat CSS backdrop-filter: blur() mirror on the left side
-                let mirror = compareMirrors.get(el);
-                if (!mirror) {
-                    mirror = document.createElement('div');
-                    mirror.className = 'lg-compare-css-mirror';
-                    compareOverlayEl.appendChild(mirror);
-                    compareMirrors.set(el, mirror);
-                }
-
-                const textNode = Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
-                const desiredText = textNode ? textNode.textContent.trim() : '';
-                if (mirror.textContent !== desiredText) {
-                    mirror.textContent = desiredText;
-                }
-
-                mirror.style.left = `${(rect.left - canvasRect.left).toFixed(1)}px`;
-                mirror.style.top = `${(rect.top - canvasRect.top).toFixed(1)}px`;
-                mirror.style.width = `${rect.width.toFixed(1)}px`;
-                mirror.style.height = `${rect.height.toFixed(1)}px`;
-                mirror.style.borderRadius = cs.borderRadius;
-                mirror.style.fontSize = cs.fontSize;
-                mirror.style.fontWeight = cs.fontWeight;
-            });
-
-            // Remove stale mirrors for surfaces no longer visible
-            for (const [surfEl, mirror] of compareMirrors.entries()) {
-                if (!activeSurfaces.has(surfEl)) {
-                    surfEl.style.clipPath = '';
-                    surfEl.style.webkitClipPath = '';
-                    mirror.remove();
-                    compareMirrors.delete(surfEl);
-                }
-            }
-
-            splitCompareRaf = requestAnimationFrame(syncSplitCompareFrame);
-        }
-
-        function setSplitCompareEnabled(enabled) {
-            splitCompareEnabled = Boolean(enabled);
-            if (compareOverlayEl) compareOverlayEl.hidden = !splitCompareEnabled;
-            if (compareDividerEl) compareDividerEl.hidden = !splitCompareEnabled;
-            if (btnSplitCompare) {
-                btnSplitCompare.classList.toggle('active', splitCompareEnabled);
-                btnSplitCompare.setAttribute('aria-pressed', String(splitCompareEnabled));
-            }
-            if (splitCompareRaf !== null) {
-                cancelAnimationFrame(splitCompareRaf);
-                splitCompareRaf = null;
-            }
-            if (splitCompareEnabled) {
-                splitCompareRaf = requestAnimationFrame(syncSplitCompareFrame);
-                log('split compare (CSS blur vs Snell) → ON', 'commit');
-            } else {
-                clearSplitCompareClips();
-                log('split compare → OFF', 'commit');
-            }
-        }
-
-        btnSplitCompare?.addEventListener('click', () => setSplitCompareEnabled(!splitCompareEnabled));
-
-        if (compareDividerEl && stageCanvas) {
-            let draggingSplit = false;
-            const updateSplitFromClient = (clientX) => {
-                const rect = stageCanvas.getBoundingClientRect();
-                if (rect.width <= 0) return;
-                splitCompareRatio = Math.max(0.08, Math.min(0.92, (clientX - rect.left) / rect.width));
-            };
-            compareDividerEl.addEventListener('pointerdown', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                draggingSplit = true;
-                compareDividerEl.classList.add('is-dragging');
-                compareDividerEl.setPointerCapture?.(e.pointerId);
-                updateSplitFromClient(e.clientX);
-            });
-            compareDividerEl.addEventListener('pointermove', (e) => {
-                if (!draggingSplit) return;
-                updateSplitFromClient(e.clientX);
-            });
-            const endSplitDrag = (e) => {
-                if (!draggingSplit) return;
-                draggingSplit = false;
-                compareDividerEl.classList.remove('is-dragging');
-                compareDividerEl.releasePointerCapture?.(e.pointerId);
-            };
-            compareDividerEl.addEventListener('pointerup', endSplitDrag);
-            compareDividerEl.addEventListener('pointercancel', endSplitDrag);
-            compareDividerEl.addEventListener('keydown', (e) => {
-                const step = e.shiftKey ? 0.08 : 0.03;
-                if (e.key === 'ArrowLeft') splitCompareRatio = Math.max(0.08, splitCompareRatio - step);
-                else if (e.key === 'ArrowRight') splitCompareRatio = Math.min(0.92, splitCompareRatio + step);
-                else return;
-                e.preventDefault();
-            });
-        }
-
-        // ═══════════════════════════════════════════════════════════════
-        // HELP TOOLTIPS (VIEWPORT-SAFE FLOATING POPOVER)
-        // ═══════════════════════════════════════════════════════════════
-        function initHelpTooltips() {
-            const popover = document.getElementById('lg-tip-popover');
-            if (!popover) return;
-
-            document.querySelectorAll('#panel .tip[data-tip]').forEach(el => {
-                if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
-                el.setAttribute('role', 'button');
-                el.setAttribute('aria-label', el.getAttribute('data-tip') || 'Help');
-            });
-
-            let activeTip = null;
-            const positionPopover = (tipEl) => {
-                const text = tipEl.getAttribute('data-tip');
-                if (!text) return;
-                popover.textContent = text;
-                popover.hidden = false;
-                popover.classList.remove('is-open');
-
-                const rect = tipEl.getBoundingClientRect();
-                const popW = Math.min(248, window.innerWidth - 20);
-                popover.style.maxWidth = `${popW}px`;
-                const popRect = popover.getBoundingClientRect();
-
-                let left = rect.left - popRect.width - 10;
-                if (left < 10) {
-                    left = Math.min(window.innerWidth - popRect.width - 10, Math.max(10, rect.right + 10));
-                }
-                let top = rect.top + rect.height / 2 - popRect.height / 2;
-                top = Math.max(10, Math.min(window.innerHeight - popRect.height - 10, top));
-
-                popover.style.left = `${Math.round(left)}px`;
-                popover.style.top = `${Math.round(top)}px`;
-                popover.classList.add('is-open');
-            };
-
-            const hidePopover = () => {
-                activeTip = null;
-                popover.classList.remove('is-open');
-                popover.hidden = true;
-            };
-
-            document.addEventListener('pointerover', e => {
-                const tip = e.target.closest?.('.tip[data-tip]');
-                if (!tip) return;
-                activeTip = tip;
-                positionPopover(tip);
-            });
-            document.addEventListener('pointerout', e => {
-                const tip = e.target.closest?.('.tip[data-tip]');
-                if (!tip || tip !== activeTip) return;
-                if (!tip.contains(e.relatedTarget)) hidePopover();
-            });
-            document.addEventListener('focusin', e => {
-                const tip = e.target.closest?.('.tip[data-tip]');
-                if (!tip) return;
-                activeTip = tip;
-                positionPopover(tip);
-            });
-            document.addEventListener('focusout', e => {
-                const tip = e.target.closest?.('.tip[data-tip]');
-                if (tip && tip === activeTip) hidePopover();
-            });
-            document.addEventListener('click', e => {
-                const tip = e.target.closest?.('.tip[data-tip]');
-                if (tip) {
-                    e.stopPropagation();
-                    if (activeTip === tip && !popover.hidden) hidePopover();
-                    else {
-                        activeTip = tip;
-                        positionPopover(tip);
-                    }
-                } else if (!popover.hidden) {
-                    hidePopover();
-                }
-            });
-            document.getElementById('panel')?.addEventListener('scroll', hidePopover, { passive: true });
-            window.addEventListener('resize', hidePopover, { passive: true });
-        }
+        const splitCompareController = createSplitCompareController({
+            stageCanvas,
+            log,
+            isPresetCompareOpen: () => typeof presetCompareState !== 'undefined' && presetCompareState.isOpen,
+            closePresetCompare: () => setPresetCompareOpen(false),
+        });
+        const setSplitCompareEnabled = (enabled) => splitCompareController.setSplitCompareEnabled(enabled);
+        // Help tooltips moved to ./modules/helpTooltips.js
 
         // ═══════════════════════════════════════════════════════════════
         // PERFORMANCE MODE (AUTO / ECO / ULTRA) & ACCESSIBILITY TOOLS
@@ -8344,6 +5287,16 @@ ${attrs}
             const btnA11y = document.getElementById('btn-a11y');
             const rmToggle = document.getElementById('a11y-reduced-motion-toggle');
             const rmHint = document.getElementById('a11y-os-motion-hint');
+            const rtToggle = document.getElementById('a11y-reduced-transparency-toggle');
+            const hcToggle = document.getElementById('a11y-high-contrast-toggle');
+            const lpToggle = document.getElementById('a11y-low-power-toggle');
+            const lpHint = document.getElementById('a11y-low-power-hint');
+            const touchToggle = document.getElementById('a11y-touch-sim-toggle');
+            const focusToggle = document.getElementById('a11y-focus-ring-toggle');
+            const btnSimReset = document.getElementById('btn-a11y-sim-reset');
+
+            const rmActive = snap.reducedMotionActive === true;
+            document.body.classList.toggle('lg-reduced-motion', rmActive);
             if (rmToggle) {
                 const on = snap.reducedMotionOverride === true;
                 rmToggle.classList.toggle('on', on);
@@ -8352,40 +5305,95 @@ ${attrs}
             if (rmHint) {
                 const osReduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
                 rmHint.textContent = snap.reducedMotionOverride === true
-                    ? 'Simulator active (instant snap)'
+                    ? 'Active: motion & drift paused (instant snap)'
                     : `OS preference: ${osReduce ? 'reduce' : 'standard'}`;
             }
-            if (btnA11y) {
-                const hasOverride =
-                    snap.reducedMotionOverride === true ||
-                    LiquidGlass.getForceFallbackPreview() ||
-                    document.body.classList.contains('show-focus-rings') ||
-                    document.body.dataset.a11yTuned === 'true';
-                btnA11y.classList.toggle('has-override', hasOverride);
+
+            const rtOn = document.documentElement.getAttribute('data-lg-reduced-transparency') === 'true';
+            if (rtToggle) {
+                rtToggle.classList.toggle('on', rtOn);
+                rtToggle.setAttribute('aria-checked', String(rtOn));
             }
-            const engineChip = document.getElementById('a11y-engine-chip');
-            const fallbackToggle = document.getElementById('a11y-fallback-preview-toggle');
-            const fallbackHint = document.getElementById('a11y-fallback-hint');
-            const previewOn = LiquidGlass.getForceFallbackPreview();
+            const hcOn = document.documentElement.getAttribute('data-lg-high-contrast') === 'true';
+            if (hcToggle) {
+                hcToggle.classList.toggle('on', hcOn);
+                hcToggle.setAttribute('aria-checked', String(hcOn));
+            }
+            const lpOn = snap.mode === 'eco';
+            if (lpToggle) {
+                lpToggle.classList.toggle('on', lpOn);
+                lpToggle.setAttribute('aria-checked', String(lpOn));
+            }
+            if (lpHint) {
+                lpHint.textContent = lpOn
+                    ? 'Active: Eco single-pass optics'
+                    : (snap.mode === 'auto'
+                        ? `Auto resolved to ${snap.resolvedTier === 'eco' ? 'Eco' : 'Ultra'}`
+                        : 'Single-pass optics for constrained GPUs');
+            }
+            const touchOn = document.documentElement.getAttribute('data-lg-touch-sim') === 'true';
+            if (touchToggle) {
+                touchToggle.classList.toggle('on', touchOn);
+                touchToggle.setAttribute('aria-checked', String(touchOn));
+            }
+            const focusOn = document.body.classList.contains('show-focus-rings');
+            if (focusToggle) {
+                focusToggle.classList.toggle('on', focusOn);
+                focusToggle.setAttribute('aria-checked', String(focusOn));
+            }
+
+            const simulatedEngine = LiquidGlass.getSimulatedBackdropEngine();
             const detected = LiquidGlass.getBackdropEngine();
+            const engineInfo = describeSimulatedEngine(simulatedEngine, detected);
+            const engineChip = document.getElementById('a11y-engine-chip');
+            const fallbackHint = document.getElementById('a11y-fallback-hint');
+            const activeSimKey = simulatedEngine ?? 'auto';
+            document.querySelectorAll('[data-sim-engine]').forEach((btn) => {
+                const isActive = btn.dataset.simEngine === activeSimKey;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-checked', String(isActive));
+            });
             if (engineChip) {
-                const labels = {
-                    'chromium-svg': 'Chromium SVG',
-                    'webkit-safari': 'Safari Lens',
-                    'gecko-firefox': 'Firefox Lens',
-                    'css-basic': 'CSS Lens',
-                };
-                engineChip.textContent = previewOn ? 'Fallback Preview' : (labels[detected] || 'Glass');
-                engineChip.classList.toggle('is-fallback', previewOn || detected !== 'chromium-svg');
-            }
-            if (fallbackToggle) {
-                fallbackToggle.classList.toggle('on', previewOn);
-                fallbackToggle.setAttribute('aria-checked', String(previewOn));
+                engineChip.textContent = engineInfo.label;
+                engineChip.classList.toggle(
+                    'is-fallback',
+                    engineInfo.isSimulated || engineInfo.effectiveEngine !== 'chromium-svg'
+                );
             }
             if (fallbackHint) {
-                fallbackHint.textContent = previewOn
-                    ? 'Active: magnified lens-rim refraction fallback'
-                    : 'Compare optical lens-rim bending fallback';
+                fallbackHint.textContent = engineInfo.hint;
+            }
+
+            const hasAnySim =
+                snap.reducedMotionOverride === true ||
+                simulatedEngine !== null ||
+                LiquidGlass.getForceFallbackPreview() ||
+                rtOn ||
+                hcOn ||
+                lpOn ||
+                touchOn ||
+                focusOn;
+            if (btnSimReset) {
+                btnSimReset.disabled = !hasAnySim;
+            }
+            if (btnA11y) {
+                btnA11y.classList.toggle(
+                    'has-override',
+                    hasAnySim || document.body.dataset.a11yTuned === 'true'
+                );
+            }
+
+            const bgStatusHint = document.getElementById('bg-motion-status-hint');
+            if (bgStatusHint) {
+                if (rmActive) {
+                    bgStatusHint.textContent = 'Paused by Reduced Motion';
+                } else if (document.body.classList.contains('bg-paused')) {
+                    bgStatusHint.textContent = 'Paused';
+                } else if (document.body.classList.contains('bg-auto-idle')) {
+                    bgStatusHint.textContent = 'Auto-pauses when idle';
+                } else {
+                    bgStatusHint.textContent = 'Playing smoothly';
+                }
             }
         }
 
@@ -8396,6 +5404,7 @@ ${attrs}
             } catch {
                 saved = 'auto';
             }
+            let preLowPowerMode = saved === 'eco' ? 'auto' : saved;
             LiquidGlass.setPerformanceMode(saved);
             LiquidGlass.subscribePerformance(syncPerformanceUI);
 
@@ -8425,6 +5434,7 @@ ${attrs}
             document.querySelectorAll('[data-perf-mode]').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const next = normalizePerformanceMode(btn.dataset.perfMode);
+                    if (next !== 'eco') preLowPowerMode = next;
                     try {
                         localStorage.setItem(PERF_MODE_STORAGE_KEY, next);
                     } catch {
@@ -8440,10 +5450,24 @@ ${attrs}
             const popover = document.getElementById('a11y-popover');
             const btnClose = document.getElementById('btn-a11y-close');
             const rmToggle = document.getElementById('a11y-reduced-motion-toggle');
+            const rtToggle = document.getElementById('a11y-reduced-transparency-toggle');
+            const hcToggle = document.getElementById('a11y-high-contrast-toggle');
+            const lpToggle = document.getElementById('a11y-low-power-toggle');
+            const touchToggle = document.getElementById('a11y-touch-sim-toggle');
             const focusToggle = document.getElementById('a11y-focus-ring-toggle');
+            const btnSimReset = document.getElementById('btn-a11y-sim-reset');
 
             const setPopoverOpen = (open) => {
                 if (!popover || !btnA11y) return;
+                if (open) {
+                    const bgPopover = document.getElementById('bg-motion-popover');
+                    const btnBg = document.getElementById('btn-bg-motion');
+                    if (bgPopover?.classList.contains('open')) {
+                        bgPopover.classList.remove('open');
+                        btnBg?.classList.remove('is-open');
+                        btnBg?.setAttribute('aria-expanded', 'false');
+                    }
+                }
                 popover.classList.toggle('open', open);
                 btnA11y.classList.toggle('is-open', open);
                 btnA11y.setAttribute('aria-expanded', String(open));
@@ -8454,6 +5478,7 @@ ${attrs}
 
             btnA11y?.addEventListener('click', (e) => {
                 e.stopPropagation();
+                if (typeof setTopbarMoreOpen === 'function') setTopbarMoreOpen(false);
                 setPopoverOpen(!popover.classList.contains('open'));
             });
             btnClose?.addEventListener('click', () => setPopoverOpen(false));
@@ -8469,60 +5494,115 @@ ${attrs}
                 }
             });
 
-            const toggleReducedMotion = () => {
+            const bindSwitch = (el, handler) => {
+                el?.addEventListener('click', handler);
+                el?.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handler();
+                    }
+                });
+            };
+
+            const setHtmlFlag = (attr, enabled) => {
+                if (enabled) {
+                    document.documentElement.setAttribute(attr, 'true');
+                } else {
+                    document.documentElement.removeAttribute(attr);
+                }
+            };
+
+            bindSwitch(rmToggle, () => {
                 const next = LiquidGlass.getReducedMotionOverride() === true ? null : true;
                 LiquidGlass.setReducedMotionOverride(next);
+                showToast({
+                    tone: 'info',
+                    title: next === true ? 'Reduced Motion Active' : 'Standard Motion Restored',
+                    badge: next === true ? 'Paused' : 'Live',
+                    detail: next === true
+                        ? 'Animations, transitions, backdrop drift, and glow pulses are paused.'
+                        : 'Restored operating system motion preference.',
+                    duration: 2800,
+                });
                 log(`reducedMotion override → ${next === true ? 'on' : 'os-default'}`, 'commit');
-            };
-            rmToggle?.addEventListener('click', toggleReducedMotion);
-            rmToggle?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleReducedMotion();
-                }
             });
 
-            const toggleFocusRings = () => {
+            bindSwitch(rtToggle, () => {
+                const next = document.documentElement.getAttribute('data-lg-reduced-transparency') !== 'true';
+                setHtmlFlag('data-lg-reduced-transparency', next);
+                syncPerformanceUI(LiquidGlass.getPerformanceSnapshot());
+                log(`reducedTransparency simulation → ${next ? 'on' : 'off'}`, 'commit');
+            });
+
+            bindSwitch(hcToggle, () => {
+                const next = document.documentElement.getAttribute('data-lg-high-contrast') !== 'true';
+                setHtmlFlag('data-lg-high-contrast', next);
+                syncPerformanceUI(LiquidGlass.getPerformanceSnapshot());
+                updateA11yContrastReadout();
+                log(`highContrast simulation → ${next ? 'on' : 'off'}`, 'commit');
+            });
+
+            bindSwitch(lpToggle, () => {
+                const currentlyEco = LiquidGlass.getPerformanceMode() === 'eco';
+                const next = currentlyEco ? preLowPowerMode : 'eco';
+                if (!currentlyEco) {
+                    preLowPowerMode = LiquidGlass.getPerformanceMode() === 'eco'
+                        ? 'auto'
+                        : LiquidGlass.getPerformanceMode();
+                }
+                const snap = LiquidGlass.setPerformanceMode(next);
+                log(`lowPower simulation → ${next === 'eco' ? 'on (eco)' : `off (${snap.mode})`}`, 'commit');
+                updateA11yContrastReadout();
+            });
+
+            bindSwitch(touchToggle, () => {
+                const next = document.documentElement.getAttribute('data-lg-touch-sim') !== 'true';
+                setHtmlFlag('data-lg-touch-sim', next);
+                syncPerformanceUI(LiquidGlass.getPerformanceSnapshot());
+                log(`touchTargets simulation → ${next ? 'on' : 'off'}`, 'commit');
+            });
+
+            bindSwitch(focusToggle, () => {
                 const on = document.body.classList.toggle('show-focus-rings');
-                focusToggle?.classList.toggle('on', on);
-                focusToggle?.setAttribute('aria-checked', String(on));
                 syncPerformanceUI(LiquidGlass.getPerformanceSnapshot());
                 log(`focus rings → ${on ? 'visible' : 'default'}`, 'commit');
-            };
-            focusToggle?.addEventListener('click', toggleFocusRings);
-            focusToggle?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleFocusRings();
-                }
             });
 
-            const fallbackToggle = document.getElementById('a11y-fallback-preview-toggle');
-            const toggleFallbackPreview = () => {
-                const next = !LiquidGlass.getForceFallbackPreview();
-                LiquidGlass.setForceFallbackPreview(next);
-                syncPerformanceUI(LiquidGlass.getPerformanceSnapshot());
-                showToast({
-                    tone: 'success',
-                    title: next ? 'Fallback Preview Active' : 'Native Engine Restored',
-                    badge: next ? 'Lens-Rim' : 'SVG Optics',
-                    detail: next
-                        ? 'Previewing the Firefox/Safari magnified lens-rim refraction fallback.'
-                        : 'Restored native Chromium SVG displacement refraction.',
-                    duration: 3400,
+            document.querySelectorAll('[data-sim-engine]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const key = btn.dataset.simEngine;
+                    const next = key === 'auto' ? null : key;
+                    LiquidGlass.setSimulatedBackdropEngine(next);
+                    const info = describeSimulatedEngine(next, LiquidGlass.getBackdropEngine());
+                    syncPerformanceUI(LiquidGlass.getPerformanceSnapshot());
+                    showToast({
+                        tone: next ? 'success' : 'info',
+                        title: next ? `Simulating ${info.label.replace(' (Sim)', '')}` : 'Auto Engine Restored',
+                        badge: info.effectiveEngine === 'chromium-svg' ? 'SVG Optics' : 'Lens-Rim',
+                        detail: info.hint,
+                        duration: 3000,
+                    });
+                    log(`engine simulation → ${key}`, 'commit');
                 });
-                log(`fallback preview → ${next ? 'lens-rim' : 'native'}`, 'commit');
-            };
-            fallbackToggle?.addEventListener('click', toggleFallbackPreview);
-            fallbackToggle?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleFallbackPreview();
+            });
+
+            btnSimReset?.addEventListener('click', () => {
+                LiquidGlass.setSimulatedBackdropEngine(null);
+                LiquidGlass.setReducedMotionOverride(null);
+                if (LiquidGlass.getPerformanceMode() === 'eco') {
+                    LiquidGlass.setPerformanceMode(preLowPowerMode || 'auto');
                 }
+                document.documentElement.removeAttribute('data-lg-reduced-transparency');
+                document.documentElement.removeAttribute('data-lg-high-contrast');
+                document.documentElement.removeAttribute('data-lg-touch-sim');
+                document.body.classList.remove('show-focus-rings');
+                syncPerformanceUI(LiquidGlass.getPerformanceSnapshot());
+                updateA11yContrastReadout();
+                log('simulations → reset to defaults', 'commit');
             });
 
             a11yAuditController = createA11yAuditController({
-                getStageBackdropMode: () => toCoreBackdropMode(stageBackdropMode),
+                getStageBackdropMode: () => stageBackdropMode,
                 getActiveTab: () => activeTab,
                 getExpandableTintOpacity: () => expandableOpts.tintOpacity,
                 onLog: (msg, level) => log(msg, level),
@@ -8535,169 +5615,7 @@ ${attrs}
             a11yAuditController?.refresh();
         }
 
-        // ═══════════════════════════════════════════════════════════════
-        // EXPANDABLE GLASS CARD SHOWCASE
-        // ═══════════════════════════════════════════════════════════════
-
-        function initExpandableShowcase() {
-            const mountA = document.getElementById('expandable-mount-primary');
-            const mountB = document.getElementById('expandable-mount-secondary');
-            if (!mountA || !mountB || expandablePrimaryInstance) return;
-
-            expandableOpts.expanded = true;
-            const expToggle = document.getElementById('exp-expanded');
-            if (expToggle) expToggle.classList.add('on');
-
-            expandablePrimaryInstance = LiquidGlass.createExpandableCard(mountA, {
-                title: 'Optical Engine Diagnostics',
-                subtitle: 'Snell displacement cache & GPU compositor metrics',
-                badge: 'Live',
-                summary: '0.84 ms',
-                ...expandableOpts,
-                content: `
-                    <div class="exp-kpi-grid">
-                        <div class="exp-kpi-tile"><span class="exp-kpi-label">Displacement Pass</span><span class="exp-kpi-val">0.42 ms</span></div>
-                        <div class="exp-kpi-tile"><span class="exp-kpi-label">Rim Specular</span><span class="exp-kpi-val">0.18 ms</span></div>
-                        <div class="exp-kpi-tile"><span class="exp-kpi-label">Filter Cache Hits</span><span class="exp-kpi-val">96.4%</span></div>
-                    </div>
-                    <div class="exp-dist-list">
-                        <div class="exp-dist-row"><span>Refraction Map</span><div class="exp-dist-bar"><div class="exp-dist-fill" style="width:74%"></div></div><span class="exp-dist-num">74%</span></div>
-                        <div class="exp-dist-row"><span>Gaussian Blur</span><div class="exp-dist-bar"><div class="exp-dist-fill" style="width:18%"></div></div><span class="exp-dist-num">18%</span></div>
-                        <div class="exp-dist-row"><span>Specular Sheath</span><div class="exp-dist-bar"><div class="exp-dist-fill" style="width:8%"></div></div><span class="exp-dist-num">8%</span></div>
-                    </div>
-                `,
-                onToggle: (open) => {
-                    expandableOpts.expanded = open;
-                    const t = document.getElementById('exp-expanded');
-                    if (t) t.classList.toggle('on', open);
-                    log(`expandable → ${open ? 'expanded' : 'collapsed'}`, 'commit');
-                },
-            });
-
-            expandableSecondaryInstance = LiquidGlass.createExpandableCard(mountB, {
-                title: 'Accessibility & Motion Spec',
-                subtitle: 'ARIA disclosure semantics & keyboard shortcuts',
-                badge: 'A11y',
-                summary: 'WCAG AA+',
-                expanded: false,
-                duration: expandableOpts.duration,
-                closeOnEscape: expandableOpts.closeOnEscape,
-                borderRadius: expandableOpts.borderRadius,
-                accentColor: '#38bdf8',
-                blur: expandableOpts.blur,
-                saturation: expandableOpts.saturation,
-                refractionScale: expandableOpts.refractionScale,
-                tintOpacity: expandableOpts.tintOpacity,
-                maxTilt: expandableOpts.maxTilt,
-                glassThickness: expandableOpts.glassThickness,
-                bezelWidth: expandableOpts.bezelWidth,
-                specularAlpha: expandableOpts.specularAlpha,
-                hoverGlow: expandableOpts.hoverGlow,
-                caustics: expandableOpts.caustics,
-                content: `
-                    <div class="exp-dist-list exp-spec-list">
-                        <div class="exp-dist-row exp-spec-row"><span>Enter / Space</span><span class="exp-spec-desc">Toggle disclosure pane</span><span class="exp-dist-num">Key</span></div>
-                        <div class="exp-dist-row exp-spec-row"><span>Escape</span><span class="exp-spec-desc">Collapse &amp; restore focus</span><span class="exp-dist-num">Key</span></div>
-                        <div class="exp-dist-row exp-spec-row"><span>Reduced Motion</span><span class="exp-spec-desc">Instant snap, zero bounce</span><span class="exp-dist-num">Auto</span></div>
-                    </div>
-                `,
-            });
-
-            // Wire inspector controls
-            const syncAll = () => {
-                expandablePrimaryInstance?.updateOptions({ ...expandableOpts });
-                expandableSecondaryInstance?.updateOptions({
-                    duration: expandableOpts.duration,
-                    closeOnEscape: expandableOpts.closeOnEscape,
-                    borderRadius: expandableOpts.borderRadius,
-                    blur: expandableOpts.blur,
-                    saturation: expandableOpts.saturation,
-                    refractionScale: expandableOpts.refractionScale,
-                    tintOpacity: expandableOpts.tintOpacity,
-                    maxTilt: expandableOpts.maxTilt,
-                    glassThickness: expandableOpts.glassThickness,
-                    bezelWidth: expandableOpts.bezelWidth,
-                    specularAlpha: expandableOpts.specularAlpha,
-                    hoverGlow: expandableOpts.hoverGlow,
-                    caustics: expandableOpts.caustics,
-                });
-                updateA11yContrastReadout();
-            };
-
-            const wireToggle = (id, key) => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                el.addEventListener('click', () => {
-                    const next = !expandableOpts[key];
-                    expandableOpts[key] = next;
-                    el.classList.toggle('on', next);
-                    if (key === 'expanded') {
-                        expandablePrimaryInstance?.setExpanded(next);
-                    } else {
-                        syncAll();
-                    }
-                });
-            };
-            wireToggle('exp-expanded', 'expanded');
-            wireToggle('exp-closeOnEscape', 'closeOnEscape');
-
-            const wireSlider = (id, key, fmt = (v) => String(v)) => {
-                const wrap = document.getElementById(id);
-                const input = wrap?.querySelector('input[type="range"]');
-                if (!wrap || !input) return;
-                const applyVal = (v) => {
-                    if (!Number.isFinite(v)) return;
-                    expandableOpts[key] = v;
-                    const valEl = wrap.querySelector('.ctrl-val');
-                    if (valEl) valEl.textContent = fmt(v);
-                    syncAll();
-                };
-                input.addEventListener('input', () => applyVal(parseFloat(input.value)));
-                input.addEventListener('change', () => applyVal(parseFloat(input.value)));
-            };
-            wireSlider('exp-duration', 'duration', (v) => String(Math.round(v)));
-            wireSlider('exp-borderRadius', 'borderRadius', (v) => String(Math.round(v)));
-            wireSlider('exp-blur', 'blur', (v) => String(Math.round(v)));
-            wireSlider('exp-saturation', 'saturation', (v) => v.toFixed(2));
-            wireSlider('exp-refractionScale', 'refractionScale', (v) => v.toFixed(2));
-            wireSlider('exp-tintOpacity', 'tintOpacity', (v) => v.toFixed(2));
-            wireSlider('exp-maxTilt', 'maxTilt', (v) => v % 1 === 0 ? String(v) : v.toFixed(1));
-            wireSlider('exp-glassThickness', 'glassThickness', (v) => String(Math.round(v)));
-            wireSlider('exp-bezelWidth', 'bezelWidth', (v) => String(Math.round(v)));
-            wireSlider('exp-specularAlpha', 'specularAlpha', (v) => v.toFixed(2));
-
-            // Quick glass finish presets
-            const finishPresets = {
-                clear: { blur: 2, tintOpacity: 0.04, saturation: 1.75, refractionScale: 1.35, specularAlpha: 0.56 },
-                frosted: { blur: 22, tintOpacity: 0.14, saturation: 1.45, refractionScale: 0.9, specularAlpha: 0.42 },
-                tinted: { blur: 14, tintOpacity: 0.34, saturation: 1.2, refractionScale: 0.65, specularAlpha: 0.34 },
-            };
-            document.querySelectorAll('[data-exp-finish]').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    const key = btn.getAttribute('data-exp-finish');
-                    const preset = finishPresets[key];
-                    if (!preset) return;
-                    document.querySelectorAll('[data-exp-finish]').forEach((b) => {
-                        const active = b === btn;
-                        b.classList.toggle('active', active);
-                        b.setAttribute('aria-pressed', String(active));
-                    });
-                    Object.entries(preset).forEach(([k, val]) => {
-                        expandableOpts[k] = val;
-                        const ctrl = document.getElementById(`exp-${k}`);
-                        if (ctrl) syncCtrlUI(ctrl, val, true);
-                    });
-                    syncAll();
-                    log(`expandable finish → ${key}`, 'commit');
-                });
-            });
-
-            document.getElementById('exp-accentColor')?.addEventListener('input', (e) => {
-                expandableOpts.accentColor = e.target.value;
-                expandablePrimaryInstance?.updateOptions({ accentColor: e.target.value });
-            });
-        }
-
+        // Expandable showcase moved to lazy ./modules/expandableShowcase.js
         // ═══════════════════════════════════════════════════════════════
         // BOOT
         // ═══════════════════════════════════════════════════════════════
@@ -8726,6 +5644,9 @@ ${attrs}
             updateActiveChipHighlight();
             if (preset.featureFlags) initSurfaces();
             else LiquidGlass.refreshLive();
+            if (!isApplyingHistory && typeof commitHistoryPush === 'function') {
+                commitHistoryPush();
+            }
         }
 
         function saveSharedPresetToLibrary(preset) {
@@ -8812,206 +5733,443 @@ ${attrs}
             });
         }
 
-        const BG_MOTION_STORAGE_KEY = 'lg_bg_motion_v1';
+        // Background motion tools moved to ./modules/backgroundMotion.js
 
-        function initBackgroundMotionTools() {
-            const btnBarToggle = document.getElementById('btn-bg-play-toggle');
-            const barIcon = document.getElementById('bg-play-icon');
-            const barLabel = document.getElementById('bg-play-label');
-            const btnOpen = document.getElementById('btn-bg-motion');
-            const popover = document.getElementById('bg-motion-popover');
-            const btnClose = document.getElementById('btn-bg-motion-close');
-            const playToggle = document.getElementById('bg-motion-play-toggle');
-            const statusHint = document.getElementById('bg-motion-status-hint');
-            const styleChips = document.querySelectorAll('.bg-motion-chip[data-bg-style]');
-            const dirChips = document.querySelectorAll('.bg-motion-chip[data-bg-dir]');
-            const speedSlider = document.getElementById('bg-motion-speed');
-            const speedVal = document.getElementById('bg-motion-speed-val');
-            const intensitySlider = document.getElementById('bg-motion-intensity');
-            const intensityVal = document.getElementById('bg-motion-intensity-val');
-            const idleToggle = document.getElementById('bg-motion-idle-toggle');
-            const btnReset = document.getElementById('btn-bg-motion-reset');
+        function captureTuningSnapshot() {
+            const captured = captureCurrentOpticalPreset(
+                getActivePresetDisplayLabel(),
+                presetCategoryInput?.value || '',
+                presetTagsInput?.value || []
+            );
+            return cloneOpticalSnapshot({
+                vars: captured.vars,
+                featureFlags: captured.featureFlags,
+                surfaceBg: captured.surfaceBg,
+                surfaceBorder: captured.surfaceBorder,
+                presetKey: presetSelect?.value || 'default',
+            });
+        }
 
-            let bgMotionState = { ...DEFAULT_BG_MOTION };
+        function updateUndoRedoButtons() {
+            const stats = getHistoryStats(tuningHistory);
+            const btnUndo = document.getElementById('btn-undo');
+            const btnRedo = document.getElementById('btn-redo');
+            if (btnUndo) {
+                btnUndo.disabled = !stats.canUndo;
+                btnUndo.title = stats.canUndo
+                    ? `Undo (${stats.undoCount}) · Ctrl+Z`
+                    : 'Undo (Ctrl+Z)';
+            }
+            if (btnRedo) {
+                btnRedo.disabled = !stats.canRedo;
+                btnRedo.title = stats.canRedo
+                    ? `Redo (${stats.redoCount}) · Ctrl+Shift+Z`
+                    : 'Redo (Ctrl+Shift+Z)';
+            }
+        }
+
+        function applyTuningSnapshot(snapshot) {
+            if (!snapshot) return;
+            isApplyingHistory = true;
             try {
-                const raw = localStorage.getItem(BG_MOTION_STORAGE_KEY);
-                if (raw) {
-                    bgMotionState = normalizeBgMotion(JSON.parse(raw));
+                const prevFlags = captureFeatureFlags();
+                Object.entries(snapshot.vars || {}).forEach(([cssVar, val]) => {
+                    setVar(cssVar, String(val));
+                    const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
+                    if (ctrl) {
+                        const num = parseFloat(val);
+                        if (Number.isFinite(num)) syncCtrlUI(ctrl, num, false);
+                    }
+                });
+                if (snapshot.surfaceBg) setVar('--lg-surface-bg', snapshot.surfaceBg);
+                if (snapshot.surfaceBorder) setVar('--lg-surface-border', snapshot.surfaceBorder);
+                if (snapshot.presetKey && presetSelect) {
+                    presetSelect.value = snapshot.presetKey;
+                    activeCustomPresetKey = snapshot.presetKey.startsWith('user:')
+                        ? snapshot.presetKey.slice(5)
+                        : null;
                 }
-            } catch {
-                bgMotionState = { ...DEFAULT_BG_MOTION };
+                if (snapshot.featureFlags) {
+                    syncFeatureTogglesFromVars(snapshot.featureFlags);
+                }
+                updateActiveChipHighlight();
+                const flagsChanged = snapshot.featureFlags && Object.keys(snapshot.featureFlags).some(
+                    (k) => Boolean(snapshot.featureFlags[k]) !== Boolean(prevFlags[k])
+                );
+                if (flagsChanged) {
+                    initSurfaces();
+                } else {
+                    LiquidGlass.refreshLive();
+                }
+                syncPresetCompareActiveHighlights();
+                updateA11yContrastReadout();
+                if (document.getElementById('code-output')?.classList.contains('show')) {
+                    renderCodeExport(activeExportFormat);
+                }
+            } finally {
+                isApplyingHistory = false;
+                updateUndoRedoButtons();
+            }
+        }
+
+        function commitHistoryPush() {
+            if (!historyReady || isApplyingHistory) return;
+            clearTimeout(historyDebounceTimer);
+            historyDebounceTimer = null;
+            const snap = captureTuningSnapshot();
+            tuningHistory = pushHistorySnapshot(tuningHistory, snap, opticalSnapshotsEqual);
+            updateUndoRedoButtons();
+        }
+
+        function scheduleHistoryPush(delay = 220) {
+            if (!historyReady || isApplyingHistory) return;
+            clearTimeout(historyDebounceTimer);
+            historyDebounceTimer = setTimeout(() => {
+                historyDebounceTimer = null;
+                commitHistoryPush();
+            }, delay);
+        }
+
+        function performUndo() {
+            if (historyDebounceTimer) {
+                commitHistoryPush();
+            }
+            const res = undoHistory(tuningHistory);
+            if (!res.snapshot) return;
+            tuningHistory = res.state;
+            applyTuningSnapshot(res.snapshot);
+            showToast({
+                tone: 'info',
+                title: 'Undid tuning change',
+                badge: 'Undo',
+                duration: 1600,
+            });
+            log('history → undo', 'info');
+        }
+
+        function performRedo() {
+            const res = redoHistory(tuningHistory);
+            if (!res.snapshot) return;
+            tuningHistory = res.state;
+            applyTuningSnapshot(res.snapshot);
+            showToast({
+                tone: 'info',
+                title: 'Redid tuning change',
+                badge: 'Redo',
+                duration: 1600,
+            });
+            log('history → redo', 'info');
+        }
+
+        function initTuningHistoryControls() {
+            document.getElementById('btn-undo')?.addEventListener('click', performUndo);
+            document.getElementById('btn-redo')?.addEventListener('click', performRedo);
+
+            const panelSurface = document.getElementById('panel-surface');
+            if (panelSurface) {
+                panelSurface.addEventListener('input', (e) => {
+                    if (isApplyingHistory) return;
+                    if (e.target.closest?.('input[type="range"], input[type="color"]')) {
+                        scheduleHistoryPush(240);
+                    }
+                });
+                panelSurface.addEventListener('change', (e) => {
+                    if (isApplyingHistory) return;
+                    if (e.target.closest?.('input[type="range"], input[type="color"], input[type="checkbox"]')) {
+                        commitHistoryPush();
+                    }
+                });
+                panelSurface.addEventListener('click', (e) => {
+                    if (isApplyingHistory) return;
+                    if (e.target.closest?.('.ctrl-toggle, .seg-btn[data-intensity-mode]')) {
+                        setTimeout(() => commitHistoryPush(), 0);
+                    }
+                });
             }
 
-            const applyBgMotion = (next, { persist = true, silent = false } = {}) => {
-                bgMotionState = normalizeBgMotion(next);
-                const vars = computeBgMotionCssVars(bgMotionState);
-                Object.entries(vars).forEach(([prop, value]) => {
-                    document.documentElement.style.setProperty(prop, value);
-                });
-                document.body.classList.toggle('bg-paused', bgMotionState.paused);
-                document.body.classList.toggle('bg-auto-idle', bgMotionState.autoPauseIdle);
-
-                if (btnBarToggle) {
-                    btnBarToggle.classList.toggle('is-paused', bgMotionState.paused);
-                    btnBarToggle.setAttribute('aria-pressed', String(bgMotionState.paused));
-                }
-                if (barIcon) barIcon.textContent = bgMotionState.paused ? '▶' : '❚❚';
-                if (barLabel) barLabel.textContent = bgMotionState.paused ? 'Resume' : 'Pause';
-
-                if (playToggle) {
-                    playToggle.classList.toggle('on', !bgMotionState.paused);
-                    playToggle.setAttribute('aria-checked', String(!bgMotionState.paused));
-                }
-                if (statusHint) {
-                    statusHint.textContent = bgMotionState.paused
-                        ? 'Paused'
-                        : bgMotionState.autoPauseIdle
-                            ? 'Auto-pauses when idle'
-                            : 'Playing smoothly';
-                }
-
-                styleChips.forEach((chip) => {
-                    const active = chip.dataset.bgStyle === bgMotionState.style;
-                    chip.classList.toggle('active', active);
-                    chip.setAttribute('aria-pressed', String(active));
-                });
-                dirChips.forEach((chip) => {
-                    const active = chip.dataset.bgDir === bgMotionState.direction;
-                    chip.classList.toggle('active', active);
-                    chip.setAttribute('aria-pressed', String(active));
-                });
-
-                if (speedSlider) speedSlider.value = String(bgMotionState.speed);
-                if (speedVal) speedVal.textContent = `${bgMotionState.speed.toFixed(1)}×`;
-                if (intensitySlider) intensitySlider.value = String(bgMotionState.intensity);
-                if (intensityVal) intensityVal.textContent = `${Math.round(bgMotionState.intensity * 100)}%`;
-
-                if (idleToggle) {
-                    idleToggle.classList.toggle('on', bgMotionState.autoPauseIdle);
-                    idleToggle.setAttribute('aria-checked', String(bgMotionState.autoPauseIdle));
-                }
-
-                if (persist) {
-                    try {
-                        localStorage.setItem(BG_MOTION_STORAGE_KEY, JSON.stringify(bgMotionState));
-                    } catch {
-                        // ignore storage failures in private mode
-                    }
-                }
-                if (!silent) {
-                    log(
-                        `backdrop motion → ${bgMotionState.paused ? 'paused' : bgMotionState.style} ${bgMotionState.speed.toFixed(1)}× ${bgMotionState.direction}`,
-                        'commit'
-                    );
-                }
-            };
-
-            const setPopoverOpen = (open) => {
-                if (!popover || !btnOpen) return;
-                if (open) {
-                    const a11yPopover = document.getElementById('a11y-popover');
-                    const btnA11y = document.getElementById('btn-a11y');
-                    if (a11yPopover?.classList.contains('open')) {
-                        a11yPopover.classList.remove('open');
-                        btnA11y?.classList.remove('is-open');
-                        btnA11y?.setAttribute('aria-expanded', 'false');
-                    }
-                }
-                popover.classList.toggle('open', open);
-                btnOpen.classList.toggle('is-open', open);
-                btnOpen.setAttribute('aria-expanded', String(open));
-            };
-
-            const togglePaused = () => {
-                applyBgMotion({ ...bgMotionState, paused: !bgMotionState.paused });
-            };
-
-            const toggleIdlePause = () => {
-                applyBgMotion({ ...bgMotionState, autoPauseIdle: !bgMotionState.autoPauseIdle });
-            };
-
-            btnBarToggle?.addEventListener('click', togglePaused);
-            playToggle?.addEventListener('click', togglePaused);
-            playToggle?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    togglePaused();
-                }
-            });
-
-            idleToggle?.addEventListener('click', toggleIdlePause);
-            idleToggle?.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    toggleIdlePause();
-                }
-            });
-
-            styleChips.forEach((chip) => {
-                chip.addEventListener('click', () => {
-                    applyBgMotion({ ...bgMotionState, style: chip.dataset.bgStyle });
-                });
-            });
-
-            dirChips.forEach((chip) => {
-                chip.addEventListener('click', () => {
-                    applyBgMotion({ ...bgMotionState, direction: chip.dataset.bgDir });
-                });
-            });
-
-            speedSlider?.addEventListener('input', () => {
-                applyBgMotion(
-                    { ...bgMotionState, speed: parseFloat(speedSlider.value) },
-                    { silent: true }
-                );
-            });
-            speedSlider?.addEventListener('change', () => {
-                applyBgMotion({ ...bgMotionState, speed: parseFloat(speedSlider.value) });
-            });
-
-            intensitySlider?.addEventListener('input', () => {
-                applyBgMotion(
-                    { ...bgMotionState, intensity: parseFloat(intensitySlider.value) },
-                    { silent: true }
-                );
-            });
-            intensitySlider?.addEventListener('change', () => {
-                applyBgMotion({ ...bgMotionState, intensity: parseFloat(intensitySlider.value) });
-            });
-
-            btnReset?.addEventListener('click', () => {
-                applyBgMotion({ ...DEFAULT_BG_MOTION });
-            });
-
-            btnOpen?.addEventListener('click', (e) => {
-                e.stopPropagation();
-                setPopoverOpen(!popover?.classList.contains('open'));
-            });
-            btnClose?.addEventListener('click', () => setPopoverOpen(false));
-            document.addEventListener('click', (e) => {
+            window.addEventListener('keydown', (e) => {
+                if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+                const key = e.key.toLowerCase();
+                if (key !== 'z' && key !== 'y') return;
+                const target = e.target;
                 if (
-                    popover?.classList.contains('open') &&
-                    !e.target.closest?.('#bg-motion-popover') &&
-                    !e.target.closest?.('#btn-bg-motion')
+                    target &&
+                    (target.isContentEditable ||
+                        target.tagName === 'TEXTAREA' ||
+                        (target.tagName === 'INPUT' &&
+                            ['text', 'search', 'email', 'url', 'password', 'number'].includes(
+                                (target.type || 'text').toLowerCase()
+                            )))
                 ) {
-                    setPopoverOpen(false);
+                    return;
+                }
+                if (key === 'y' || (key === 'z' && e.shiftKey)) {
+                    e.preventDefault();
+                    performRedo();
+                } else if (key === 'z') {
+                    e.preventDefault();
+                    performUndo();
                 }
             });
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && popover?.classList.contains('open')) {
-                    setPopoverOpen(false);
-                    btnOpen?.focus();
-                }
-            });
+        }
 
-            applyBgMotion(bgMotionState, { persist: false, silent: true });
+        // ═══════════════════════════════════════════════════════════════
+        // UX SHELL, LAZY PROP SANDBOX & BOOT
+        // ═══════════════════════════════════════════════════════════════
+
+        let uxShellApi = null;
+        let propSandboxMod = null;
+        let propSandboxPromise = null;
+        let codeExportMod = null;
+        let codeExportPromise = null;
+        let stocksMod = null;
+        let ccMod = null;
+        let expandableMod = null;
+        let milestoneMod = null;
+        let primitivesMod = null;
+        let activeExportFormat = 'js';
+        let codeBoxGlassInitialized = false;
+
+        function getActivePresetDisplayLabel() {
+            const key = presetSelect?.value || 'default';
+            if (key === 'custom') return 'Custom Tuning';
+            const resolved = resolvePresetDefinition(key);
+            return resolved?.label || 'Default Studio';
+        }
+
+        function loadMilestoneExtras() {
+            return milestoneMod
+                ? Promise.resolve(milestoneMod)
+                : import('./milestoneExtras.ts').then((m) => {
+                    milestoneMod = m;
+                    return m;
+                });
+        }
+
+        function getPropSandboxCtx() {
+            return {
+                getVar,
+                setVar,
+                syncCtrlUI,
+                showToast,
+                log,
+                scheduleHistoryPush,
+                markPresetCustom: () => {
+                    if (presetSelect) {
+                        presetSelect.value = 'custom';
+                        activeCustomPresetKey = null;
+                        updateActiveChipHighlight();
+                    }
+                },
+            };
+        }
+
+        function ensurePropSandboxLoaded() {
+            if (propSandboxMod) {
+                propSandboxMod.ensurePropSandboxInitialized(getPropSandboxCtx());
+                return Promise.resolve(propSandboxMod);
+            }
+            if (!propSandboxPromise) {
+                propSandboxPromise = import('./modules/propSandbox.js').then((m) => {
+                    propSandboxMod = m;
+                    m.ensurePropSandboxInitialized(getPropSandboxCtx());
+                    return m;
+                });
+            }
+            return propSandboxPromise;
+        }
+
+        function getSurfaceSharedOptionsFallback() {
+            return {
+                backdrop: {
+                    blur: Number(getVar('--lg-blur')),
+                    saturation: Number(getVar('--lg-saturation')),
+                    brightness: Number(getVar('--lg-brightness')),
+                    grain: Number(getVar('--lg-grain') || 0),
+                },
+                refractiveIndex: Number(getVar('--lg-refractive-index')),
+                glassThickness: Number(getVar('--lg-glass-thickness')),
+                bezelWidth: Number(getVar('--lg-bezel-width')),
+                refractionScale: Number(getVar('--lg-refraction-scale')),
+                specularAlpha: Number(getVar('--lg-specular-alpha')),
+                cornerSmoothing: Number(getVar('--lg-corner-smoothing')),
+                maxTilt: tiltEnabled ? Number(getVar('--lg-max-tilt')) : 0,
+                aberration: Number(getVar('--lg-aberration')),
+                magneticPull: tiltEnabled ? Number(getVar('--lg-magnetic-pull')) : 0,
+                enableOrb: orbEnabled,
+            };
+        }
+
+        function getCodeExportCtx() {
+            return {
+                getVar,
+                hexToRgbArr,
+                resolvePresetDefinition,
+                showToast,
+                log,
+                renderInteractivePropTable: () => {
+                    void ensurePropSandboxLoaded().then((m) => m.renderInteractivePropTable());
+                },
+                syncSandboxFromStage: () => {
+                    void ensurePropSandboxLoaded().then((m) => m.syncSandboxFromStage());
+                },
+                getState: () => ({
+                    alphaMaskEnabled,
+                    buttonOpts,
+                    dockOpts,
+                    elasticityEnabled,
+                    expandableOpts,
+                    geometryLensEnabled,
+                    glowPulseEnabled,
+                    glowPulseOpts,
+                    hoverGlowEnabled,
+                    inputOpts,
+                    knobOpts,
+                    menuOpts,
+                    menuSuiteOpts,
+                    modalOpts,
+                    orbEnabled,
+                    presetSelect,
+                    rippleEnabled,
+                    rippleOpts,
+                    segmentedOpts,
+                    shatterEnabled,
+                    shatterOpts,
+                    slideConfirmOpts,
+                    sliderOpts,
+                    splitActionOpts,
+                    switchOpts,
+                    tiltEnabled,
+                    toastCopyOpts,
+                    toastOpts,
+                    activeTab,
+                    getStocksState: () => stocksMod?.stocksState || {
+                        mode: 'area',
+                        multiCompare: false,
+                        smoothCurve: true,
+                        showVolume: true,
+                        showBaseline: true,
+                        liveStream: false,
+                        selectedSymbols: ['NVDA'],
+                        sectorFilter: 'all',
+                        blur: 4.5,
+                        saturation: 1.45,
+                        brightness: 1.0,
+                        tintOpacity: 0.28,
+                        borderRadius: 24,
+                        bezelWidth: 20,
+                        glassThickness: 84,
+                        specularAlpha: 0.62,
+                        grain: 0,
+                        refractiveIndex: 1.72,
+                        refractionScale: 1.15,
+                    },
+                    getStocksCardGlassOptions: () => stocksMod?.getStocksCardGlassOptions?.() || getSurfaceSharedOptionsFallback(),
+                    getCcState: () => ccMod?.ccState || {
+                        solidRest: true,
+                        thumbColor: '#ffffff',
+                        accentColor: '#818cf8',
+                        refractiveIndex: 1.65,
+                        refractionScale: 1.35,
+                        wifi: true,
+                        bluetooth: true,
+                        focus: false,
+                        mute: false,
+                        brightness: 82,
+                        volume: 64,
+                        warmth: 28,
+                        output: 'Speakers',
+                        bass: 2,
+                        locked: false,
+                    },
+                    getTailwindRecipeCode: (tokens) => milestoneMod?.getTailwindRecipeCode?.(tokens) || '',
+                    setTailwindRecipeBarVisible: (vis) => milestoneMod?.setTailwindRecipeBarVisible?.(vis),
+                    ensurePropSandbox: () => { void ensurePropSandboxLoaded(); },
+                }),
+            };
+        }
+
+        function ensureCodeExportLoaded() {
+            if (codeExportMod) return Promise.resolve(codeExportMod);
+            if (!codeExportPromise) {
+                codeExportPromise = Promise.all([
+                    import('./modules/codeExport.js'),
+                    loadMilestoneExtras(),
+                ]).then(([ce, ms]) => {
+                    codeExportMod = ce;
+                    ce.initCodeExportController(getCodeExportCtx());
+                    ms.initTailwindRecipeBar(() => renderCodeExport('tailwind'));
+                    return ce;
+                });
+            }
+            return codeExportPromise;
+        }
+
+        function renderCodeExport(format = activeExportFormat) {
+            activeExportFormat = format;
+            void ensureCodeExportLoaded().then((ce) => {
+                ce.renderCodeExport(format);
+                activeExportFormat = ce.getActiveExportFormat();
+            });
+        }
+
+        document.getElementById('btn-code')?.addEventListener('click', () => {
+            document.getElementById('code-output')?.classList.add('show');
+            void ensureCodeExportLoaded().then((ce) => {
+                ce.renderCodeExport(activeExportFormat);
+                activeExportFormat = ce.getActiveExportFormat();
+            });
+            requestAnimationFrame(() => {
+                const boxEl = document.getElementById('code-box');
+                if (!boxEl) return;
+                if (!codeBoxGlassInitialized) {
+                    codeBoxGlassInitialized = true;
+                    LiquidGlass.initCard(boxEl, {
+                        refractiveIndex: 1.55,
+                        glassThickness: 90,
+                        bezelWidth: 22,
+                        refractionScale: 1.1,
+                        specularAlpha: 0.42,
+                        aberration: 0,
+                        cornerSmoothing: 2.8,
+                        maxTilt: 0,
+                        magneticPull: 0,
+                        elasticity: 0,
+                        hoverGlow: 0,
+                        backdrop: { blur: 14, saturation: 1.4, brightness: 0.88 },
+                    });
+                } else {
+                    LiquidGlass.refreshLive('#code-box');
+                }
+            });
+        });
+        document.getElementById('close-code')?.addEventListener('click', () => {
+            document.getElementById('code-output')?.classList.remove('show');
+        });
+        document.getElementById('code-output')?.addEventListener('click', function (e) {
+            if (e.target === this) this.classList.remove('show');
+        });
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.getElementById('code-output')?.classList.remove('show');
+            }
+        });
+
+        function refreshInspectorQuickJump() {
+            uxShellApi?.refreshInspectorQuickJump();
+        }
+        function applyInspectorSearch() {
+            uxShellApi?.applyInspectorSearch();
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            playgroundModulesReady = true;
             initCollapsiblePanelSections();
+            uxShellApi = initUxShell({ log });
             initHelpTooltips();
             initPerformanceAndA11yTools();
-            initBackgroundMotionTools();
+            initBackgroundMotionTools({ log });
+            setStageBackdrop(DEFAULT_STAGE_BACKDROP_MODE, { silent: true });
             presetShareController = createPresetShareController({
                 captureActivePreset: (label) => {
                     const fallbackLabel =
@@ -9031,20 +6189,12 @@ ${attrs}
                 onLog: (msg, level) => log(msg, level),
             });
             initSurfaces();
-            initSlider();
-            initSwitch();
-            initSegmented();
-            initDock();
-            initMenu();
-            initMenusShowcase();
-            initInput();
-            initKnob();
-            initButton();
-            initActionsShowcase();
-            initToast();
-            initModal();
-            initTailwindRecipeBar(() => renderCodeExport('tailwind'));
+            initTuningHistoryControls();
             presetShareController.hydrateFromCurrentUrl();
+            tuningHistory = createTuningHistory(captureTuningSnapshot());
+            historyReady = true;
+            updateUndoRedoButtons();
+            syncPerformanceUI(LiquidGlass.getPerformanceSnapshot());
             startFpsMonitor();
-            log('Playground ready', 'live');
+            log('Playground ready (modular lazy-chunk mode)', 'live');
         });

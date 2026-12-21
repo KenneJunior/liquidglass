@@ -148,7 +148,623 @@ body[data-a11y-tuned="true"] .exp-kpi-label {
     color: var(--lg-a11y-muted-fg, inherit);
 }
 
-/* Ensure popover comfortably fits the expanded audit rows */
+/* Ensure popover comfortably fits the expanded audit & simulation rows */
 #a11y-popover {
-    width: min(352px, calc(100vw - 24px));
+    width: min(358px, calc(100vw - 24px));
+    max-height: calc(100vh - 74px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.a11y-engine-seg {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+    padding: 3px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+body[data-stage-backdrop="light"] .a11y-engine-seg {
+    background: rgba(15, 23, 42, 0.05);
+    border-color: rgba(15, 23, 42, 0.12);
+}
+
+.a11y-engine-btn {
+    border: none;
+    background: transparent;
+    color: rgba(226, 232, 240, 0.78);
+    font: 600 11px/1 'Inter', system-ui, sans-serif;
+    padding: 7px 6px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+    white-space: nowrap;
+}
+
+.a11y-engine-btn:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.a11y-engine-btn.active {
+    background: rgba(129, 140, 248, 0.36);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+body[data-stage-backdrop="light"] .a11y-engine-btn {
+    color: rgba(15, 23, 42, 0.72);
+}
+
+body[data-stage-backdrop="light"] .a11y-engine-btn:hover {
+    color: #0f172a;
+    background: rgba(15, 23, 42, 0.07);
+}
+
+body[data-stage-backdrop="light"] .a11y-engine-btn.active {
+    background: rgba(79, 70, 229, 0.16);
+    color: #312e81;
+    box-shadow: inset 0 0 0 1px rgba(79, 70, 229, 0.35);
+}
+
+.a11y-engine-chip {
+    display: inline-flex;
+    align-items: center;
+    font: 600 9.5px/1 'JetBrains Mono', ui-monospace, monospace;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    padding: 3px 6px;
+    border-radius: 6px;
+    background: rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    color: #e2e8f0;
+}
+
+.a11y-engine-chip.is-fallback {
+    background: rgba(251, 191, 36, 0.18);
+    border-color: rgba(251, 191, 36, 0.42);
+    color: #fde68a;
+}
+
+body[data-stage-backdrop="light"] .a11y-engine-chip {
+    background: rgba(15, 23, 42, 0.07);
+    border-color: rgba(15, 23, 42, 0.16);
+    color: #1e293b;
+}
+
+body[data-stage-backdrop="light"] .a11y-engine-chip.is-fallback {
+    background: rgba(217, 119, 6, 0.14);
+    border-color: rgba(217, 119, 6, 0.38);
+    color: #92400e;
+}
+
+.a11y-engine-hint {
+    font-size: 10.5px;
+    line-height: 1.35;
+    opacity: 0.68;
+}
+
+.a11y-sim-reset-link {
+    border: none;
+    background: transparent;
+    color: #a5b4fc;
+    font: 600 10px/1 'Inter', system-ui, sans-serif;
+    text-transform: none;
+    letter-spacing: 0.01em;
+    padding: 2px 4px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: opacity 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.a11y-sim-reset-link:hover:not(:disabled) {
+    color: #fff;
+    background: rgba(129, 140, 248, 0.2);
+}
+
+.a11y-sim-reset-link:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+body[data-stage-backdrop="light"] .a11y-sim-reset-link {
+    color: #4338ca;
+}
+
+body[data-stage-backdrop="light"] .a11y-sim-reset-link:hover:not(:disabled) {
+    color: #312e81;
+    background: rgba(79, 70, 229, 0.12);
+}
+
+body[data-stage-backdrop="light"] .a11y-mini-seg {
+    background: rgba(15, 23, 42, 0.05);
+    border-color: rgba(15, 23, 42, 0.12);
+}
+
+body[data-stage-backdrop="light"] .a11y-mini-btn {
+    color: rgba(15, 23, 42, 0.72);
+}
+
+body[data-stage-backdrop="light"] .a11y-mini-btn.active {
+    background: rgba(79, 70, 229, 0.16);
+    color: #312e81;
+}
+
+body[data-stage-backdrop="light"] .a11y-tune-note {
+    color: rgba(30, 41, 59, 0.76);
+}
+
+body[data-stage-backdrop="light"] #a11y-popover .a11y-reset-btn {
+    border-color: rgba(15, 23, 42, 0.16);
+    background: rgba(15, 23, 42, 0.06);
+    color: #0f172a;
+}
+
+body[data-stage-backdrop="light"] #a11y-popover .a11y-tune-btn {
+    color: #0f172a;
+}
+
+body[data-stage-backdrop="light"] .a11y-summary-chip {
+    background: rgba(5, 150, 105, 0.14);
+    border-color: rgba(5, 150, 105, 0.36);
+    color: #065f46;
+}
+
+body[data-stage-backdrop="light"] .a11y-summary-chip.is-warn {
+    background: rgba(217, 119, 6, 0.14);
+    border-color: rgba(217, 119, 6, 0.4);
+    color: #92400e;
+}
+
+body[data-stage-backdrop="light"] .a11y-summary-chip.is-fail {
+    background: rgba(220, 38, 38, 0.14);
+    border-color: rgba(220, 38, 38, 0.38);
+    color: #991b1b;
+}
+
+/* ── Live Simulated Reduced Motion ─────────────────────────── */
+html[data-lg-reduced-motion="true"] body::before,
+html[data-lg-reduced-motion="true"] #backdrop-text-layer {
+    animation: none !important;
+    animation-play-state: paused !important;
+}
+
+html[data-lg-reduced-motion="true"] *,
+html[data-lg-reduced-motion="true"] *::before,
+html[data-lg-reduced-motion="true"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+}
+
+html[data-lg-reduced-motion="true"] .is-transform-spinning,
+html[data-lg-reduced-motion="true"] .is-morph-orbit,
+html[data-lg-reduced-motion="true"] .glass-row.is-preset-out,
+html[data-lg-reduced-motion="true"] .glass-row.is-preset-in,
+html[data-lg-reduced-motion="true"] .preset-compare-lens-wrap.is-preset-out,
+html[data-lg-reduced-motion="true"] .preset-compare-lens-wrap.is-preset-in,
+html[data-lg-reduced-motion="true"] .preset-compare-panel:not([hidden]),
+html[data-lg-reduced-motion="true"] .preset-compare-slot.is-slot-entering,
+html[data-lg-reduced-motion="true"] .preset-picker-option.is-dwelling .preset-picker-fill {
+    animation: none !important;
+}
+
+html[data-lg-reduced-motion="true"] .stocks-detail-pane,
+html[data-lg-reduced-motion="true"] .stocks-detail-inner,
+html[data-lg-reduced-motion="true"] .stocks-detail-chevron,
+html[data-lg-reduced-motion="true"] .stocks-vol-bar-fill {
+    transition: none !important;
+}
+
+/* ── Live Simulated Browser Engines (All 18 Tabs) ──────────── */
+/* Overrides inline SVG url(#...) backdrop filters on standalone widgets
+   (Slider, Switch, Segmented, Knob, Button, Dock, Input, Menus, Modal,
+   Toast, Navbar, Toolbar, Bottom Sheet, Expandable Card, Stocks). */
+html[data-lg-simulated-engine="webkit-safari"] :is(
+    [style*="backdrop-filter: url("],
+    [style*="backdrop-filter:url("],
+    .lg-slider-thumb-inner,
+    .lg-switch-thumb-lens,
+    .lg-seg-thumb,
+    .lg-knob-dome,
+    .lg-dock-tray-lens,
+    .lg-dock-lens-inner,
+    .lg-modal-dialog,
+    .lg-toast-lens,
+    .lg-input-lens,
+    .lg-btn-lens
+) {
+    backdrop-filter: blur(11px) saturate(1.58) brightness(1.06) !important;
+    -webkit-backdrop-filter: blur(11px) saturate(1.58) brightness(1.06) !important;
+    box-shadow:
+        inset 0 1px 0.5px rgba(255, 255, 255, 0.42),
+        inset 0 -1px 0.5px rgba(255, 255, 255, 0.14),
+        0 8px 24px rgba(0, 0, 0, 0.24) !important;
+}
+
+html[data-lg-simulated-engine="mozilla-firefox"] :is(
+    [style*="backdrop-filter: url("],
+    [style*="backdrop-filter:url("],
+    .lg-slider-thumb-inner,
+    .lg-switch-thumb-lens,
+    .lg-seg-thumb,
+    .lg-knob-dome,
+    .lg-dock-tray-lens,
+    .lg-dock-lens-inner,
+    .lg-modal-dialog,
+    .lg-toast-lens,
+    .lg-input-lens,
+    .lg-btn-lens
+) {
+    backdrop-filter: blur(8px) saturate(1.36) brightness(1.03) !important;
+    -webkit-backdrop-filter: blur(8px) saturate(1.36) brightness(1.03) !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.34),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+        0 6px 20px rgba(0, 0, 0, 0.22) !important;
+}
+
+html[data-lg-simulated-engine="css-basic"] :is(
+    [style*="backdrop-filter: url("],
+    [style*="backdrop-filter:url("],
+    .lg-slider-thumb-inner,
+    .lg-switch-thumb-lens,
+    .lg-seg-thumb,
+    .lg-knob-dome,
+    .lg-dock-tray-lens,
+    .lg-dock-lens-inner,
+    .lg-modal-dialog,
+    .lg-toast-lens,
+    .lg-input-lens,
+    .lg-btn-lens
+) {
+    backdrop-filter: blur(4px) saturate(1.1) !important;
+    -webkit-backdrop-filter: blur(4px) saturate(1.1) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+
+/* ── Live Simulated Reduced Transparency (All 18 Tabs) ─────── */
+html[data-lg-reduced-transparency="true"] [data-lg-surface],
+html[data-lg-reduced-transparency="true"] .glass-card,
+html[data-lg-reduced-transparency="true"] .glass-pill,
+html[data-lg-reduced-transparency="true"] .preset-compare-panel,
+html[data-lg-reduced-transparency="true"] .preset-compare-slot,
+html[data-lg-reduced-transparency="true"] #a11y-popover,
+html[data-lg-reduced-transparency="true"] #bg-motion-popover,
+html[data-lg-reduced-transparency="true"] #stage-backdrop-bar,
+html[data-lg-reduced-transparency="true"] #backdrop-dropdown-menu,
+html[data-lg-reduced-transparency="true"] #topbar,
+html[data-lg-reduced-transparency="true"] #panel,
+html[data-lg-reduced-transparency="true"] #code-box,
+html[data-lg-reduced-transparency="true"] .lg-slider-track,
+html[data-lg-reduced-transparency="true"] .lg-switch-track,
+html[data-lg-reduced-transparency="true"] .lg-seg-track,
+html[data-lg-reduced-transparency="true"] .lg-dock,
+html[data-lg-reduced-transparency="true"] .lg-menu-panel,
+html[data-lg-reduced-transparency="true"] .lg-select-panel,
+html[data-lg-reduced-transparency="true"] .lg-dd-panel,
+html[data-lg-reduced-transparency="true"] .lg-pop-panel,
+html[data-lg-reduced-transparency="true"] .lg-modal-panel,
+html[data-lg-reduced-transparency="true"] .lg-toast,
+html[data-lg-reduced-transparency="true"] .lg-navbar,
+html[data-lg-reduced-transparency="true"] .lg-toolbar,
+html[data-lg-reduced-transparency="true"] .lg-expandable-card,
+html[data-lg-reduced-transparency="true"] .lg-bottom-sheet,
+html[data-lg-reduced-transparency="true"] .stock-card,
+html[data-lg-reduced-transparency="true"] .cc-tile,
+html[data-lg-reduced-transparency="true"] .cc-card,
+html[data-lg-reduced-transparency="true"] .lg-input-wrap,
+html[data-lg-reduced-transparency="true"] .lg-knob-stage,
+html[data-lg-reduced-transparency="true"] .lg-btn,
+html[data-lg-reduced-transparency="true"] .lg-fallback-lens,
+html[data-lg-reduced-transparency="true"] .lg-fallback-prism,
+html[data-lg-reduced-transparency="true"] .lg-fallback-bevel {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+html[data-lg-reduced-transparency="true"] .lg-fallback-lens,
+html[data-lg-reduced-transparency="true"] .lg-fallback-grain {
+    opacity: 0 !important;
+}
+
+html[data-lg-reduced-transparency="true"] body:not([data-stage-backdrop="light"]) :is(
+    [data-lg-surface],
+    .glass-card,
+    .glass-pill,
+    .preset-compare-panel,
+    #a11y-popover,
+    #bg-motion-popover,
+    #stage-backdrop-bar,
+    #backdrop-dropdown-menu,
+    #topbar,
+    #panel,
+    #code-box,
+    .lg-menu-panel,
+    .lg-select-panel,
+    .lg-dd-panel,
+    .lg-pop-panel,
+    .lg-modal-panel,
+    .lg-toast,
+    .lg-navbar,
+    .lg-toolbar,
+    .lg-expandable-card,
+    .lg-bottom-sheet,
+    .stock-card,
+    .cc-tile,
+    .cc-card
+) {
+    background: #141927 !important;
+    background-image: none !important;
+    border-color: rgba(226, 232, 240, 0.28) !important;
+}
+
+html[data-lg-reduced-transparency="true"] body[data-stage-backdrop="light"] :is(
+    [data-lg-surface],
+    .glass-card,
+    .glass-pill,
+    .preset-compare-panel,
+    #a11y-popover,
+    #bg-motion-popover,
+    #stage-backdrop-bar,
+    #backdrop-dropdown-menu,
+    #topbar,
+    #panel,
+    #code-box,
+    .lg-menu-panel,
+    .lg-select-panel,
+    .lg-dd-panel,
+    .lg-pop-panel,
+    .lg-modal-panel,
+    .lg-toast,
+    .lg-navbar,
+    .lg-toolbar,
+    .lg-expandable-card,
+    .lg-bottom-sheet,
+    .stock-card,
+    .cc-tile,
+    .cc-card
+) {
+    background: #f1f5f9 !important;
+    background-image: none !important;
+    border-color: rgba(15, 23, 42, 0.34) !important;
+}
+
+/* ── Live Simulated High Contrast (All 18 Tabs) ────────────── */
+html[data-lg-high-contrast="true"] body:not([data-stage-backdrop="light"]) :is(
+    [data-lg-surface],
+    .glass-card,
+    .glass-pill,
+    #a11y-popover,
+    #bg-motion-popover,
+    #stage-backdrop-bar,
+    #backdrop-dropdown-menu,
+    #code-box,
+    .preset-compare-panel,
+    .preset-compare-slot,
+    .lg-menu-panel,
+    .lg-select-panel,
+    .lg-dd-panel,
+    .lg-pop-panel,
+    .lg-modal-panel,
+    .lg-toast,
+    .lg-navbar,
+    .lg-toolbar,
+    .lg-expandable-card,
+    .lg-bottom-sheet,
+    .stock-card,
+    .cc-tile,
+    .cc-card,
+    .lg-btn
+) {
+    border: 2px solid #f8fafc !important;
+    box-shadow: 0 0 0 1px #020617, 0 12px 28px rgba(0, 0, 0, 0.65) !important;
+}
+
+html[data-lg-high-contrast="true"] body:not([data-stage-backdrop="light"]) :is(
+    .card-title,
+    .card-sub,
+    .card-desc,
+    .card-meta,
+    .a11y-hint,
+    .a11y-sub,
+    .exp-title,
+    .exp-sub,
+    .stock-name,
+    .stock-symbol
+) {
+    color: #ffffff !important;
+    opacity: 1 !important;
+}
+
+html[data-lg-high-contrast="true"] body[data-stage-backdrop="light"] :is(
+    [data-lg-surface],
+    .glass-card,
+    .glass-pill,
+    #a11y-popover,
+    #bg-motion-popover,
+    #stage-backdrop-bar,
+    #backdrop-dropdown-menu,
+    #code-box,
+    .preset-compare-panel,
+    .preset-compare-slot,
+    .lg-menu-panel,
+    .lg-select-panel,
+    .lg-dd-panel,
+    .lg-pop-panel,
+    .lg-modal-panel,
+    .lg-toast,
+    .lg-navbar,
+    .lg-toolbar,
+    .lg-expandable-card,
+    .lg-bottom-sheet,
+    .stock-card,
+    .cc-tile,
+    .cc-card,
+    .lg-btn
+) {
+    border: 2px solid #020617 !important;
+    box-shadow: 0 0 0 1px #ffffff, 0 10px 24px rgba(15, 23, 42, 0.25) !important;
+}
+
+html[data-lg-high-contrast="true"] body[data-stage-backdrop="light"] :is(
+    .card-title,
+    .card-sub,
+    .card-desc,
+    .card-meta,
+    .a11y-hint,
+    .a11y-sub,
+    .exp-title,
+    .exp-sub,
+    .stock-name,
+    .stock-symbol
+) {
+    color: #020617 !important;
+    opacity: 1 !important;
+}
+
+html[data-lg-high-contrast="true"] button:focus-visible,
+html[data-lg-high-contrast="true"] [role="switch"]:focus-visible,
+html[data-lg-high-contrast="true"] input:focus-visible {
+    outline: 3px solid #facc15 !important;
+    outline-offset: 2px !important;
+}
+
+/* ── Live Simulated Touch Targets (Coarse Pointer, All 18 Tabs) ── */
+html[data-lg-touch-sim="true"] :is(
+    .a11y-engine-btn,
+    .a11y-mini-btn,
+    .preset-compare-inline-btn,
+    .seg-btn,
+    .lg-seg-btn,
+    .lg-btn,
+    .lg-pop-row,
+    .code-tab-btn,
+    .backdrop-dropdown-item
+) {
+    min-height: 40px;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+html[data-lg-touch-sim="true"] .ctrl-toggle {
+    transform: scale(1.14);
+    transform-origin: right center;
+}
+
+html[data-lg-touch-sim="true"] .a11y-toggle-row {
+    min-height: 44px;
+}
+
+/* ── Drag-and-Drop Custom Backdrop Overlay ─────────────────── */
+#backdrop-drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 4100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(15, 23, 42, 0.56);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    pointer-events: none;
+}
+
+#backdrop-drop-overlay[hidden] {
+    display: none;
+}
+
+.backdrop-drop-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 28px 36px;
+    border-radius: 20px;
+    border: 2px dashed rgba(129, 140, 248, 0.85);
+    background: rgba(15, 23, 42, 0.88);
+    color: #f8fafc;
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+    text-align: center;
+}
+
+.backdrop-drop-card i {
+    font-size: 28px;
+    color: #a5b4fc;
+}
+
+.backdrop-drop-card span {
+    font-size: 12px;
+    opacity: 0.72;
+}
+
+.bd-clear-item {
+    color: #fca5a5 !important;
+}
+
+body[data-stage-backdrop="light"] .bd-clear-item {
+    color: #b91c1c !important;
+}
+
+/* ── Upgraded Code Export Metadata & Download Action ───────── */
+.code-meta-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 500 11px/1 'JetBrains Mono', ui-monospace, monospace;
+    color: rgba(203, 213, 225, 0.78);
+    margin: 2px 0 8px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.code-meta-bar span + span::before {
+    content: '·';
+    margin-right: 10px;
+    opacity: 0.45;
+}
+
+.code-actions-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.code-actions-row .copy-code {
+    flex: 1;
+    margin-top: 0 !important;
+}
+
+.code-download-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.08);
+    color: #f8fafc;
+    font: 600 12.5px/1 'Inter', system-ui, sans-serif;
+    padding: 10px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.code-download-btn:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.34);
+}
+
+/* Mobile spacing guard for A11y popover */
+@media (max-width: 520px) {
+    #a11y-popover {
+        top: 52px;
+        right: 12px;
+        max-height: calc(100vh - 64px);
+        padding: 14px;
+    }
 }
