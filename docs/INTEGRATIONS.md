@@ -72,3 +72,12 @@ Use `.lg-glass`, `.lg-card`, `.lg-pill`, `.lg-btn`, `.lg-input`, `.lg-frost`, `.
 - Use `LiquidGlass.setPerformanceMode('auto' | 'eco' | 'ultra')` to adapt between full three-channel dispersion (`ultra`) and lightweight single-pass refraction (`eco`).
 - Respect OS `prefers-reduced-motion` and `prefers-reduced-transparency` automatically via the shipped stylesheets and runtime checks.
 - On light backgrounds, apply `.lg-light` or `data-lg-theme="light"` so foreground text, borders, and rim highlights maintain accessible contrast.
+
+## 6. Live Interactive Demos
+
+Explore each component live on GitHub Pages before integrating (append `&backdrop=light` for light mode):
+
+- **Showcases:** [Gallery](https://kennejunior.github.io/liquidglass/?tab=gallery) · [Surface](https://kennejunior.github.io/liquidglass/?tab=surface) · [Primitives](https://kennejunior.github.io/liquidglass/?tab=primitives) · [Control Center](https://kennejunior.github.io/liquidglass/?tab=controlcenter) · [Stocks](https://kennejunior.github.io/liquidglass/?tab=stocks) · [Compare](https://kennejunior.github.io/liquidglass/?tab=compare)
+- **Controls:** [Slider](https://kennejunior.github.io/liquidglass/?tab=slider) · [Switch](https://kennejunior.github.io/liquidglass/?tab=switch) · [Segmented](https://kennejunior.github.io/liquidglass/?tab=segmented) · [Knob](https://kennejunior.github.io/liquidglass/?tab=knob) · [Buttons](https://kennejunior.github.io/liquidglass/?tab=button) · [Input](https://kennejunior.github.io/liquidglass/?tab=input)
+- **Overlays & Chrome:** [Dock](https://kennejunior.github.io/liquidglass/?tab=dock) · [Menus](https://kennejunior.github.io/liquidglass/?tab=menus) · [Expandable](https://kennejunior.github.io/liquidglass/?tab=expandable) · [Navbar & Bar](https://kennejunior.github.io/liquidglass/?tab=chrome) · [Toast](https://kennejunior.github.io/liquidglass/?tab=toast) · [Modal](https://kennejunior.github.io/liquidglass/?tab=modal)
+

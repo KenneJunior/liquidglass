@@ -4816,7 +4816,7 @@
                 display: none;
             }
 
-            #topbar .topbar-btn {
+            #topbar .topbar-btn:not(.topbar-more-item) {
                 padding: 7px 8px;
                 flex-shrink: 0;
             }
@@ -5133,7 +5133,7 @@
                 min-width: 0;
             }
 
-            #topbar .topbar-btn {
+            #topbar .topbar-btn:not(.topbar-more-item) {
                 width: 32px;
                 height: 30px;
                 padding: 0;
@@ -5143,7 +5143,7 @@
                 flex-shrink: 0;
             }
 
-            #topbar .topbar-btn .topbar-btn-text {
+            #topbar .topbar-btn:not(.topbar-more-item) .topbar-btn-text {
                 display: none;
             }
 

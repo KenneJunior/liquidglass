@@ -102,13 +102,13 @@ This is Hooke's Law with damping — the standard equation for a damped harmonic
 
 Unified `SPRING_PRESETS` shared across components (`import { SPRING_PRESETS, resolveSpringPreset, sampleDampedSpring } from '@kennejunior/liquidglass'`):
 
-| Preset   | Stiffness | Damping | `dampingRatio` | `naturalFreq` | Duration | Character                                    |
-|----------|-----------|---------|----------------|---------------|----------|----------------------------------------------|
+| Preset   | Stiffness | Damping | `dampingRatio` | `naturalFreq` | Duration | Character |
+|----------|-----------|---------|----------------|---------------|----------|-----------|
 | `snappy` | `460`     | `32`    | `0.82`         | `14.0`        | `220ms`  | Crisp tabs, tooltips, and toolbar highlights |
-| `gentle` | `300`     | `28`    | `0.88`         | `10.5`        | `320ms`  | Soft opacity & ambient reveals               |
-| `bouncy` | `380`     | `22`    | `0.68`         | `12.2`        | `420ms`  | Staggered child entrances & playful lifts    |
-| `sheet`  | `340`     | `30`    | `0.82`         | `11.4`        | `380ms`  | Bottom sheets & accordion expansions         |
-| `crisp`  | `520`     | `42`    | `0.96`         | `11.0`        | `200ms`  | Near-critical dismissals without wobble      |
+| `gentle` | `300`     | `28`    | `0.88`         | `10.5`        | `320ms`  | Soft opacity & ambient reveals |
+| `bouncy` | `380`     | `22`    | `0.68`         | `12.2`        | `420ms`  | Staggered child entrances & playful lifts |
+| `sheet`  | `340`     | `30`    | `0.82`         | `11.4`        | `380ms`  | Bottom sheets & accordion expansions |
+| `crisp`  | `520`     | `42`    | `0.96`         | `11.0`        | `200ms`  | Near-critical dismissals without wobble |
 
 ### SVG filter pipeline
 
@@ -211,11 +211,11 @@ LiquidGlass.init('.my-glass-card', {
 
 For more accurate optical geometry and interaction physics, you can target specific shapes with dedicated subclasses (`LiquidGlassCircle`, `LiquidGlassPill`, `LiquidGlassCard`) or their static initializers:
 
-| Method / Class                                                           | Shape & Curvature                                                          | Specialized Behaviour                                                                                                                    |
-|--------------------------------------------------------------------------|----------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
-| `LiquidGlass.initCircle(selector, CircleOptions?)` / `LiquidGlassCircle` | Exact radial/ellipse SDF, default `domeCurvature: 2.2`                     | Enforces `border-radius: 50%`, supports `diameter`, and clamps pointer vectors onto a unit disk for isotropic circular tilt.             |
-| `LiquidGlass.initPill(selector, PillOptions?)` / `LiquidGlassPill`       | Capsule spine SDF with C¹ end-cap continuity, default `domeCurvature: 2.5` | Enforces `border-radius: 9999px` and supports `axisTiltBalance` (default `true`) so wide/tall pills don't over-pitch on their long axis. |
-| `LiquidGlass.initCard(selector, CardOptions?)` / `LiquidGlassCard`       | Rounded-rect / continuous squircle SDF, default `domeCurvature: 4.0`       | Supports `borderRadius` and `cornerSmoothing` (default `2.8` squircle) with `perspective(1000px)` architectural depth.                   |
+| Method / Class | Shape & Curvature | Specialized Behaviour |
+|---|---|---|
+| `LiquidGlass.initCircle(selector, CircleOptions?)` / `LiquidGlassCircle` | Exact radial/ellipse SDF, default `domeCurvature: 2.2` | Enforces `border-radius: 50%`, supports `diameter`, and clamps pointer vectors onto a unit disk for isotropic circular tilt. |
+| `LiquidGlass.initPill(selector, PillOptions?)` / `LiquidGlassPill` | Capsule spine SDF with C¹ end-cap continuity, default `domeCurvature: 2.5` | Enforces `border-radius: 9999px` and supports `axisTiltBalance` (default `true`) so wide/tall pills don't over-pitch on their long axis. |
+| `LiquidGlass.initCard(selector, CardOptions?)` / `LiquidGlassCard` | Rounded-rect / continuous squircle SDF, default `domeCurvature: 4.0` | Supports `borderRadius` and `cornerSmoothing` (default `2.8` squircle) with `perspective(1000px)` architectural depth. |
 
 ### Alpha-Mask & Typography Glass — `data-lg-mask`
 
@@ -245,17 +245,17 @@ LiquidGlass.init('#emblem-icon, #emblem-type', {
 
 #### Shape & glass optics
 
-| Option            | Type                                     | Default               | Description                                                                                                     |
-|-------------------|------------------------------------------|-----------------------|-----------------------------------------------------------------------------------------------------------------|
-| `shape`           | `'auto' \| 'circle' \| 'pill' \| 'card'` | `'auto'`              | Optical geometry preset. `'auto'` inspects element dimensions and `border-radius`.                              |
-| `domeCurvature`   | `number`                                 | per-shape             | Super-ellipse profile exponent (circle `2.2`, pill `2.5`, card `4.0`). Higher = flatter center and sharper rim. |
-| `cornerSmoothing` | `number`                                 | `2.6` (`2.8` on Card) | Continuous squircle corner exponent (`>= 2`). `2` = circular arc corners, `2.8`–`3.5` = continuous squircle.    |
-| `refractiveIndex` | `number`                                 | `1.6`                 | Index of refraction of the glass (crown ≈ 1.52, flint ≈ 1.9, diamond ≈ 2.42).                                   |
-| `glassThickness`  | `number`                                 | `120`                 | Virtual depth of the glass slab in pixels. Increasing this increases maximum ray displacement travel.           |
-| `bezelWidth`      | `number`                                 | `28`                  | Width of the rim transition zone in pixels where refraction ramps up from zero to peak.                         |
-| `refractionScale` | `number`                                 | `1.2`                 | Global multiplier applied to `feDisplacementMap` scale.                                                         |
-| `specularAlpha`   | `number`                                 | `0.75`                | Opacity of the `feComponentTransfer` specular highlight layer (`0`–`1`).                                        |
-| `aberration`      | `number`                                 | `0.05`                | Controls the R/G/B channel dispersion spread and directional offset. `0` = clean, `2` = heavy fringing.         |
+| Option            | Type                                  | Default  | Description |
+|-------------------|---------------------------------------|----------|-------------|
+| `shape`           | `'auto' \| 'circle' \| 'pill' \| 'card'` | `'auto'` | Optical geometry preset. `'auto'` inspects element dimensions and `border-radius`. |
+| `domeCurvature`   | `number`                              | per-shape | Super-ellipse profile exponent (circle `2.2`, pill `2.5`, card `4.0`). Higher = flatter center and sharper rim. |
+| `cornerSmoothing` | `number`                              | `2.6` (`2.8` on Card) | Continuous squircle corner exponent (`>= 2`). `2` = circular arc corners, `2.8`–`3.5` = continuous squircle. |
+| `refractiveIndex` | `number`                              | `1.6`    | Index of refraction of the glass (crown ≈ 1.52, flint ≈ 1.9, diamond ≈ 2.42). |
+| `glassThickness`  | `number`                              | `120`    | Virtual depth of the glass slab in pixels. Increasing this increases maximum ray displacement travel. |
+| `bezelWidth`      | `number`                              | `28`     | Width of the rim transition zone in pixels where refraction ramps up from zero to peak. |
+| `refractionScale` | `number`                              | `1.2`    | Global multiplier applied to `feDisplacementMap` scale. |
+| `specularAlpha`   | `number`                              | `0.75`   | Opacity of the `feComponentTransfer` specular highlight layer (`0`–`1`). |
+| `aberration`      | `number`                              | `0.05`   | Controls the R/G/B channel dispersion spread and directional offset. `0` = clean, `2` = heavy fringing. |
 
 #### Backdrop
 
@@ -271,12 +271,12 @@ backdrop: {
 
 #### Interaction
 
-| Option                | Type      | Default                    | Description                                                                              |
-|-----------------------|-----------|----------------------------|------------------------------------------------------------------------------------------|
-| `maxTilt`             | `number`  | `7`                        | Maximum rotation in degrees on hover. `0` disables tilt entirely.                        |
-| `magneticPull`        | `number`  | `15`                       | Maximum translation in pixels toward the cursor.                                         |
-| `enableOrb`           | `boolean` | `true`                     | Whether to show or hide the radial gradient orb that follows the cursor.                 |
-| `orbColor`            | `string`  | `'rgba(120,130,255,0.13)'` | CSS colour for the pointer orb radial gradient.                                          |
+| Option                | Type      | Default                    | Description |
+|-----------------------|-----------|----------------------------|-------------|
+| `maxTilt`             | `number`  | `7`                        | Maximum rotation in degrees on hover. `0` disables tilt entirely. |
+| `magneticPull`        | `number`  | `15`                       | Maximum translation in pixels toward the cursor. |
+| `enableOrb`           | `boolean` | `true`                     | Whether to show or hide the radial gradient orb that follows the cursor. |
+| `orbColor`            | `string`  | `'rgba(120,130,255,0.13)'` | CSS colour for the pointer orb radial gradient. |
 | `enableMobileSupport` | `boolean` | `true`                     | Enables `deviceorientation` tilt (including iOS 13+ permission prompt on first gesture). |
 
 ### CSS variable overrides
@@ -1042,21 +1042,43 @@ Every frame, the `_loop` method computes the offset between the container's view
 
 ## Playground Demo
 
-Run `npm run dev` (and visit `index.html`) for the full interactive Dev Playground featuring live optical tweaking, real-time FPS telemetry, instant stage backdrop switching (**Dark**, **Light**, **Text**, and **Image/Upload**), a live **CSS `backdrop-filter: blur()` vs Snell Optical Split Comparison Slider**, and **Export Code** generation for every component.
+**[Launch the Live Playground →](https://kennejunior.github.io/liquidglass/)** · **[Browse the Component Gallery →](https://kennejunior.github.io/liquidglass/?tab=gallery)**
 
-The playground spans dedicated tabs including:
+Run `npm run dev` locally or jump straight to any interactive demo below on GitHub Pages. Append `&backdrop=light` (or `&backdrop=dark`) to open any demo on a light or dark stage. *(Deploys automatically from `main` via `.github/workflows/pages.yml` once **Settings → Pages → Source: GitHub Actions** is enabled.)*
 
-- **Surface** — Shape primitives (`initPill`, `initCircle`, `initCard`), Snell optics, frosted micro-grain, geometry lenses, hover glow, orbit glow, Voronoi shatter, custom preset save/tag/search, and an **Alpha Mask (2D EDT)** emblem & bold typography generator showcase.
-- **Slider** — Track/thumb dimensions, min/max/step/ticks, odometer digit drum label controls, and press-squish refraction.
-- **Switch** — Track/thumb geometry, RGBA color spring interpolation, track labels, and icon HTML presets.
-- **Segmented** — Sliding pill tabs with velocity stretch and preset switching.
-- **Dock** — Magnifying macOS dock with proximity wave falloff and magnetic lens snap.
-- **Menu** — Morphing trigger-to-card popover menu with staggered item reveals.
-- **Input** — Refractive search pill with focus lift, shortcut hint, and live query demo.
-- **Knob** — Rotary circular dome dial with radial ticks and unit readouts.
-- **Button** — Multi-variant tactile glass buttons with loading and ripple controls.
-- **Toast** — Stacking notification manager with semantic tones and live copy tester.
-- **Modal** — Scrimmed dialog sheet with size presets and Escape/backdrop dismiss controls.
+### Visual Showcase (Dark & Light)
+
+| Dark / Studio Stage | Light Gallery Stage |
+| :---: | :---: |
+| [![Component Gallery — Dark](docs/screenshots/gallery-dark.png)](https://kennejunior.github.io/liquidglass/?tab=gallery)<br>**[Component Gallery →](https://kennejunior.github.io/liquidglass/?tab=gallery)** | [![Component Gallery — Light](docs/screenshots/gallery-light.png)](https://kennejunior.github.io/liquidglass/?tab=gallery&backdrop=light)<br>**[Component Gallery (Light) →](https://kennejunior.github.io/liquidglass/?tab=gallery&backdrop=light)** |
+| [![Control Center — Dark](docs/screenshots/controlcenter-dark.png)](https://kennejunior.github.io/liquidglass/?tab=controlcenter)<br>**[Control Center →](https://kennejunior.github.io/liquidglass/?tab=controlcenter)** | [![Control Center — Light](docs/screenshots/controlcenter-light.png)](https://kennejunior.github.io/liquidglass/?tab=controlcenter&backdrop=light)<br>**[Control Center (Light) →](https://kennejunior.github.io/liquidglass/?tab=controlcenter&backdrop=light)** |
+| [![Menus Suite — Dark](docs/screenshots/menus-dark.png)](https://kennejunior.github.io/liquidglass/?tab=menus)<br>**[Menus 2×2 Suite →](https://kennejunior.github.io/liquidglass/?tab=menus)** | [![Menus Suite — Light](docs/screenshots/menus-light.png)](https://kennejunior.github.io/liquidglass/?tab=menus&backdrop=light)<br>**[Menus 2×2 Suite (Light) →](https://kennejunior.github.io/liquidglass/?tab=menus&backdrop=light)** |
+| [![Refraction Compare — Dark](docs/screenshots/compare-dark.png)](https://kennejunior.github.io/liquidglass/?tab=compare)<br>**[Refraction Compare →](https://kennejunior.github.io/liquidglass/?tab=compare)** | [![Liquid Glass Slider — Light](docs/screenshots/slider-light.png)](https://kennejunior.github.io/liquidglass/?tab=slider&backdrop=light)<br>**[Slider (Light) →](https://kennejunior.github.io/liquidglass/?tab=slider&backdrop=light)** |
+| [![Surface Lab — Dark](docs/screenshots/surface-dark.png)](https://kennejunior.github.io/liquidglass/?tab=surface)<br>**[Surface Lab →](https://kennejunior.github.io/liquidglass/?tab=surface)** | [![Expandable Card — Dark](docs/screenshots/expandable-dark.png)](https://kennejunior.github.io/liquidglass/?tab=expandable)<br>**[Expandable Card →](https://kennejunior.github.io/liquidglass/?tab=expandable)** |
+| [![Stocks Watchlist — Dark](docs/screenshots/stocks-dark.png)](https://kennejunior.github.io/liquidglass/?tab=stocks)<br>**[Stocks Workspace →](https://kennejunior.github.io/liquidglass/?tab=stocks)** | [![Primitives — Dark](docs/screenshots/primitives-dark.png)](https://kennejunior.github.io/liquidglass/?tab=primitives)<br>**[Tabs, Tooltips & Sheet →](https://kennejunior.github.io/liquidglass/?tab=primitives)** |
+
+### All Interactive Demos
+
+| Demo | Live Link | What it shows |
+| --- | --- | --- |
+| **Gallery** | [Open](https://kennejunior.github.io/liquidglass/?tab=gallery) | Filterable visual overview of all 17 live demos with dark/light optical miniature previews. |
+| **Surface** | [Open](https://kennejunior.github.io/liquidglass/?tab=surface) | Shape primitives (`initPill`, `initCircle`, `initCard`), Snell optics, frosted grain, hover glow, Voronoi shatter, preset compare, and **Alpha Mask (2D EDT)**. |
+| **Primitives** | [Open](https://kennejunior.github.io/liquidglass/?tab=primitives) | Side-by-side optical showcase of spring tabs, directional tooltips, and draggable bottom sheet. |
+| **Control Center** | [Open](https://kennejunior.github.io/liquidglass/?tab=controlcenter) | Live-wired display preview driven by glass sliders, switches, segmented control, EQ knob, split share, and slide-to-lock. |
+| **Stocks** | [Open](https://kennejunior.github.io/liquidglass/?tab=stocks) | Glass-framed workspace with toolbar controls and interactive chart surface. |
+| **Compare** | [Open](https://kennejunior.github.io/liquidglass/?tab=compare) | Split slider comparing CSS `backdrop-filter: blur()` against Snell optical refraction. |
+| **Slider** | [Open](https://kennejunior.github.io/liquidglass/?tab=slider) | Track/thumb dimensions, ticks, floating value readout, and press-squish refraction. |
+| **Switch** | [Open](https://kennejunior.github.io/liquidglass/?tab=switch) | Track/thumb geometry, RGBA color spring interpolation, labels, and icon presets. |
+| **Segmented** | [Open](https://kennejunior.github.io/liquidglass/?tab=segmented) | Sliding pill tabs with mid-flight velocity stretch and label bending. |
+| **Knob** | [Open](https://kennejunior.github.io/liquidglass/?tab=knob) | Rotary circular dome dial with radial ticks and unit readouts. |
+| **Buttons** | [Open](https://kennejunior.github.io/liquidglass/?tab=button) | Glass button, mergeable split action, and slide-to-confirm control. |
+| **Input** | [Open](https://kennejunior.github.io/liquidglass/?tab=input) | Refractive search pill with focus lift, shortcut hint, and quick-jump presets. |
+| **Dock** | [Open](https://kennejunior.github.io/liquidglass/?tab=dock) | Magnifying dock with proximity wave falloff and magnetic lens snap. |
+| **Menus** | [Open](https://kennejunior.github.io/liquidglass/?tab=menus) | 2×2 suite covering Context, Select, Drop Down, and Popover morphing glass menus. |
+| **Expandable** | [Open](https://kennejunior.github.io/liquidglass/?tab=expandable) | Spring-expanding glass card showcase. |
+| **Navbar & Bar** | [Open](https://kennejunior.github.io/liquidglass/?tab=chrome) | Scroll-reactive sticky navbar and floating glass toolbar. |
+| **Toast** | [Open](https://kennejunior.github.io/liquidglass/?tab=toast) | Stacking refractive notification manager with semantic tones and hover pause. |
+| **Modal** | [Open](https://kennejunior.github.io/liquidglass/?tab=modal) | Scrimmed dialog sheet with size presets and Escape/backdrop dismiss controls. |
 
 All inspector controls are debounced (200–500ms) or applied in-place via `refreshLive()` / `updateOptions()` so continuous dragging stays locked at 60 FPS.
 
@@ -1064,8 +1086,8 @@ All inspector controls are debounced (200–500ms) or applied in-place via `refr
 
 ## Browser support
 
-| Feature                           | Chrome  | Firefox        | Safari                   | Edge    |
-|-----------------------------------|---------|----------------|--------------------------|---------|
+| Feature                           | Chrome | Firefox       | Safari                  | Edge   |
+|-----------------------------------|--------|---------------|-------------------------|--------|
 | Glass refraction (SVG filter)     | ✅ Full | ✅ Full        | ✅ Full                  | ✅ Full |
 | `backdrop-filter: url()` path     | ✅ Yes  | ❌ Clone-world | ❌ Clone-world           | ✅ Yes  |
 | Spring physics loop               | ✅      | ✅             | ✅                       | ✅      |

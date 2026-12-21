@@ -14,6 +14,9 @@
     <link rel="stylesheet" href="/src/playground/styles-sharing.css">
     <link rel="stylesheet" href="/src/playground/styles-milestone.css">
     <link rel="stylesheet" href="/src/playground/styles-ux.css">
+    <link rel="stylesheet" href="/src/playground/styles-light.css">
+    <link rel="stylesheet" href="/src/playground/styles-demos.css">
+    <link rel="stylesheet" href="/src/playground/styles-responsive.css">
 </head>
 
 <body>
@@ -27,6 +30,57 @@
             </svg>
             Liquid Glass
         </div>
+        <div class="gh-pages-wrap" id="gh-pages-wrap">
+            <button
+                type="button"
+                class="gh-pages-badge"
+                id="btn-gh-pages"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-controls="gh-pages-popover"
+                title="Live GitHub Pages demo &amp; copyable Markdown badge"
+            >
+                <span class="gh-pages-dot" aria-hidden="true"></span>
+                <span class="gh-pages-badge-label">Live Demo</span>
+                <svg class="gh-pages-badge-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6.5 9.5l3-3" />
+                    <path d="M7.5 4.5H11v3.5" />
+                    <rect x="2.5" y="2.5" width="11" height="11" rx="2.5" />
+                </svg>
+            </button>
+            <div class="gh-pages-popover" id="gh-pages-popover" role="dialog" aria-label="GitHub Pages live demo link and Markdown snippet" hidden>
+                <div class="gh-pages-pop-head">
+                    <div>
+                        <div class="gh-pages-pop-title">GitHub Pages Live Demo</div>
+                        <a
+                            class="gh-pages-pop-url"
+                            id="gh-pages-direct-link"
+                            href="https://kennejunior.github.io/liquidglass/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >kennejunior.github.io/liquidglass ↗</a>
+                    </div>
+                    <button type="button" class="gh-pages-close" id="btn-gh-pages-close" aria-label="Close share dialog">&times;</button>
+                </div>
+                <div class="gh-pages-scope" role="group" aria-label="Link target">
+                    <button type="button" class="gh-pages-scope-btn active" data-gh-scope="full" aria-pressed="true">Full Playground</button>
+                    <button type="button" class="gh-pages-scope-btn" data-gh-scope="tab" id="gh-pages-scope-tab" aria-pressed="false">Current Demo</button>
+                </div>
+                <label class="gh-pages-snippet-label" for="gh-pages-md-output">Markdown badge snippet</label>
+                <textarea class="gh-pages-snippet" id="gh-pages-md-output" rows="4" readonly spellcheck="false"></textarea>
+                <div class="gh-pages-actions">
+                    <button type="button" class="gh-pages-btn is-primary" id="btn-gh-copy-md">Copy Markdown</button>
+                    <button type="button" class="gh-pages-btn" id="btn-gh-copy-url">Copy URL</button>
+                    <a
+                        class="gh-pages-btn"
+                        id="btn-gh-open-live"
+                        href="https://kennejunior.github.io/liquidglass/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >Open ↗</a>
+                </div>
+            </div>
+        </div>
         <div class="sep"></div>
         <nav class="tab-bar" id="main-tabs" aria-label="Playground sections">
             <div class="nav-group has-active" data-group="showcases">
@@ -39,6 +93,7 @@
                     </svg>
                 </button>
                 <div class="nav-group-menu" id="nav-menu-showcases" role="menu" aria-label="Showcases" hidden>
+                    <button type="button" class="tab-btn" role="menuitemradio" aria-checked="false" data-tab="gallery">Gallery</button>
                     <button type="button" class="tab-btn active" role="menuitemradio" aria-checked="true" data-tab="surface">Surface</button>
                     <button type="button" class="tab-btn" role="menuitemradio" aria-checked="false" data-tab="controlcenter">Control</button>
                     <button type="button" class="tab-btn" role="menuitemradio" aria-checked="false" data-tab="stocks">Stocks</button>
@@ -268,6 +323,129 @@
             <div class="compare-divider-handle"><i class="fa-solid fa-arrows-left-right"></i></div>
             <span class="compare-badge compare-badge-left">CSS backdrop-filter</span>
             <span class="compare-badge compare-badge-right">Snell Liquid Glass</span>
+        </div>
+
+        <!-- Gallery overview tab content -->
+        <div class="tab-content" id="tab-gallery">
+            <div class="gallery-shell">
+                <div class="gallery-hero">
+                    <div class="gallery-hero-copy">
+                        <span class="gallery-kicker">17 Live Interactive Demos</span>
+                        <h2 class="gallery-title">Component Gallery</h2>
+                        <p class="gallery-subtitle">Scan every Snell-refraction glass showcase, control, and overlay at a glance. Click any specimen to open and tune it live.</p>
+                    </div>
+                    <div class="gallery-filters" role="group" aria-label="Filter gallery components">
+                        <button type="button" class="gallery-filter-btn active" data-gallery-filter="all" aria-pressed="true">All 17</button>
+                        <button type="button" class="gallery-filter-btn" data-gallery-filter="showcases" aria-pressed="false">Showcases 4</button>
+                        <button type="button" class="gallery-filter-btn" data-gallery-filter="controls" aria-pressed="false">Controls 7</button>
+                        <button type="button" class="gallery-filter-btn" data-gallery-filter="overlays" aria-pressed="false">Overlays 6</button>
+                    </div>
+                </div>
+
+                <div class="gallery-grid" id="gallery-grid">
+                    <button type="button" class="gallery-card" data-gallery-target="surface" data-gallery-cat="showcases">
+                        <div class="gp-stage"><div class="gp-shapes"><div class="gp-glass gp-pill"></div><div class="gp-glass gp-circle"></div><div class="gp-glass gp-square"></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Surface</span><span class="gallery-card-cat">Showcase</span></div><span class="gallery-card-desc">Snell optics, frosted grain, hover glow, Voronoi shatter, and Alpha Mask EDT.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=surface</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="controlcenter" data-gallery-cat="showcases">
+                        <div class="gp-stage tone-violet"><div class="gp-bento"><div class="gp-glass gp-bento-tall"></div><div class="gp-glass gp-bento-cell"></div><div class="gp-glass gp-bento-cell"></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Control Center</span><span class="gallery-card-cat">Showcase</span></div><span class="gallery-card-desc">Live display stage driven by sliders, switches, segmented control, EQ knob, and confirm bar.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=controlcenter</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="stocks" data-gallery-cat="showcases">
+                        <div class="gp-stage tone-emerald"><div class="gp-glass gp-spark"><div class="gp-spark-val"><span>GLAS</span><span>+4.2%</span></div><svg viewBox="0 0 120 26" fill="none" aria-hidden="true"><path d="M2 22 L20 18 L36 20 L54 12 L74 14 L92 6 L118 3" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Stocks</span><span class="gallery-card-cat">Showcase</span></div><span class="gallery-card-desc">Six glass watchlist cards wired to a live refractive chart workspace.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=stocks</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="compare" data-gallery-cat="showcases">
+                        <div class="gp-stage tone-amber"><div class="gp-glass gp-split"><div class="gp-split-l"></div><div class="gp-split-r"></div><span class="gp-split-line"></span><span class="gp-split-knob"></span></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Compare</span><span class="gallery-card-cat">Showcase</span></div><span class="gallery-card-desc">Interactive split slider pitting Ultra SVG refraction against Eco and CSS blur.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=compare</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="slider" data-gallery-cat="controls">
+                        <div class="gp-stage"><div class="gp-slider"><div class="gp-slider-fill"></div><div class="gp-glass gp-slider-thumb"></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Slider</span><span class="gallery-card-cat">Control</span></div><span class="gallery-card-desc">Velocity-driven glass thumb with tick detents, readout pill, and press squish.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=slider</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="switch" data-gallery-cat="controls">
+                        <div class="gp-stage tone-emerald"><div class="gp-switch"><div class="gp-glass gp-switch-thumb"></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Switch</span><span class="gallery-card-cat">Control</span></div><span class="gallery-card-desc">Tactile glass toggle with spring color interpolation and icon states.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=switch</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="segmented" data-gallery-cat="controls">
+                        <div class="gp-stage tone-violet"><div class="gp-glass gp-seg"><span>Day</span><span class="is-on">Week</span><span>Year</span></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Segmented</span><span class="gallery-card-cat">Control</span></div><span class="gallery-card-desc">Sliding optical pill tabs with mid-flight stretch and label bending.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=segmented</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="input" data-gallery-cat="controls">
+                        <div class="gp-stage"><div class="gp-glass gp-input"><span class="gp-input-dot"></span><span>Search optics…</span><span class="gp-input-kbd">⌘K</span></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Input</span><span class="gallery-card-cat">Control</span></div><span class="gallery-card-desc">Refractive search pill with focus lift, shortcut hint, and quick-jump chips.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=input</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="knob" data-gallery-cat="controls">
+                        <div class="gp-stage tone-amber"><div class="gp-glass gp-knob"><span class="gp-knob-val">68</span></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Knob</span><span class="gallery-card-cat">Control</span></div><span class="gallery-card-desc">Rotary circular dome dial with radial ticks and smooth pointer tracking.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=knob</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="button" data-gallery-cat="controls">
+                        <div class="gp-stage tone-violet"><div class="gp-btns"><div class="gp-glass gp-btn-pill">Action</div><div class="gp-glass gp-btn-split"><span>Share</span><span>▾</span></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Buttons</span><span class="gallery-card-cat">Control</span></div><span class="gallery-card-desc">Press-reactive glass button, mergeable split action, and slide-to-confirm bar.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=button</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="expandable" data-gallery-cat="controls">
+                        <div class="gp-stage"><div class="gp-glass gp-exp"><div class="gp-exp-row"><span>Refraction Report</span><span>▾</span></div><div class="gp-exp-bar"></div><div class="gp-exp-bar short"></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Expandable Card</span><span class="gallery-card-cat">Control</span></div><span class="gallery-card-desc">Spring-disclosing optical cards with KPI grid and keyboard support.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=expandable</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="dock" data-gallery-cat="overlays">
+                        <div class="gp-stage tone-emerald"><div class="gp-glass gp-dock"><i></i><i></i><i class="is-mag"></i><i></i><i></i></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Dock</span><span class="gallery-card-cat">Overlay</span></div><span class="gallery-card-desc">Magnifying dock bar with proximity wave falloff and magnetic lens snap.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=dock</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="menus" data-gallery-cat="overlays">
+                        <div class="gp-stage"><div class="gp-menus"><div class="gp-glass gp-menu-box"><b></b><s></s></div><div class="gp-glass gp-menu-box"><b></b><s></s></div><div class="gp-glass gp-menu-box"><b></b><s></s></div><div class="gp-glass gp-menu-box"><b></b><s></s></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Menus</span><span class="gallery-card-cat">Overlay</span></div><span class="gallery-card-desc">Balanced 2×2 suite for Context, Select, Drop Down, and Popover surfaces.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=menus</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="toast" data-gallery-cat="overlays">
+                        <div class="gp-stage tone-emerald"><div class="gp-toasts"><div class="gp-glass gp-toast-item is-back"><i></i><span>Preset synced</span></div><div class="gp-glass gp-toast-item"><i></i><span>Optics updated</span></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Toast</span><span class="gallery-card-cat">Overlay</span></div><span class="gallery-card-desc">Stacking refractive notifications with semantic tones and hover pause.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=toast</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="modal" data-gallery-cat="overlays">
+                        <div class="gp-stage tone-amber"><div class="gp-glass gp-modal"><b>Optical Sheet</b><span></span><div class="gp-modal-cta"></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Modal</span><span class="gallery-card-cat">Overlay</span></div><span class="gallery-card-desc">Scrimmed refractive dialog with size presets and Escape dismiss.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=modal</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="chrome" data-gallery-cat="overlays">
+                        <div class="gp-stage tone-violet"><div class="gp-chrome"><div class="gp-glass gp-chrome-bar"></div><div class="gp-glass gp-chrome-dock"></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Navbar &amp; Bar</span><span class="gallery-card-cat">Overlay</span></div><span class="gallery-card-desc">Scroll-reactive sticky navbar and floating glass toolbar stage.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=chrome</span><span>Inspect →</span></div>
+                    </button>
+
+                    <button type="button" class="gallery-card" data-gallery-target="primitives" data-gallery-cat="overlays">
+                        <div class="gp-stage"><div class="gp-prims"><div class="gp-glass gp-prims-tabs"><span class="is-on"></span><span></span><span></span></div><div class="gp-glass gp-prims-sheet"><i></i></div></div></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Primitives</span><span class="gallery-card-cat">Overlay</span></div><span class="gallery-card-desc">Spring tabs, directional tooltips, and draggable glass bottom sheet.</span></div>
+                        <div class="gallery-card-foot"><span>?tab=primitives</span><span>Inspect →</span></div>
+                    </button>
+                </div>
+            </div>
         </div>
 
         <!-- Surface tab content -->
@@ -553,15 +731,20 @@
 
         <!-- Slider tab content -->
         <div class="tab-content" id="tab-slider">
-            <div class="section-label" style="margin-bottom:24px;">Liquid Glass Slider</div>
-            <div id="my-container" style="padding:88px 40px 60px;"></div>
+            <div class="section-label">Liquid Glass Slider</div>
+            <div class="demo-pedestal demo-pedestal-slider">
+                <div id="my-container"></div>
+                <p class="component-stage-hint">Drag along the track to bend underlying light through the refractive glass thumb pill.</p>
+            </div>
         </div>
 
         <!-- Switch tab content -->
         <div class="tab-content" id="tab-switch">
             <div class="section-label">Liquid Glass Switch</div>
-            <div id="my-toggle" style="padding:60px 40px;"></div>
-            <p class="component-stage-hint">Solid primary color at rest — hover, click, or drag the button to activate Liquid Glass refraction.</p>
+            <div class="demo-pedestal demo-pedestal-switch">
+                <div id="my-toggle"></div>
+                <p class="component-stage-hint">Solid primary color at rest — hover, click, or drag the button to activate Liquid Glass refraction.</p>
+            </div>
         </div>
 
         <!-- Segmented tab content -->
@@ -1141,6 +1324,19 @@
             </div>
         </div>
         <div id="log-output"></div>
+        <div class="footer-gh-strip" aria-label="Live GitHub Pages demo link">
+            <a
+                class="footer-gh-link"
+                href="https://kennejunior.github.io/liquidglass/"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open live playground on GitHub Pages"
+            >
+                <span class="gh-pages-dot" aria-hidden="true"></span>
+                <span>kennejunior.github.io/liquidglass ↗</span>
+            </a>
+            <button type="button" class="console-action-btn footer-gh-copy" id="btn-footer-copy-md" title="Copy Markdown demo badge snippet">Copy MD</button>
+        </div>
     </div>
     <button type="button" id="console-restore-pill" aria-label="Show events log" hidden>
         <span class="console-restore-dot" aria-hidden="true"></span>
@@ -1169,6 +1365,39 @@
         <div class="inspector-empty-state" id="inspector-empty-state" hidden>
             <span id="inspector-empty-text">No controls match your search.</span>
             <button type="button" class="preset-btn" id="btn-inspector-empty-clear">Clear search</button>
+        </div>
+
+        <!-- ═══ GALLERY PANEL ═══════════════════════════════════════ -->
+        <div class="tab-content" id="panel-gallery">
+            <div class="ps-head">Overview</div>
+            <div class="ps-body">
+                <div class="gallery-panel-box">
+                    <p style="margin:0;">Every specimen renders live optics in the active stage backdrop. Switch backdrops to evaluate dark and light refraction parity across the full library.</p>
+                    <div class="gallery-panel-stats">
+                        <div class="gallery-panel-stat"><strong>4</strong><span>Showcases</span></div>
+                        <div class="gallery-panel-stat"><strong>7</strong><span>Controls</span></div>
+                        <div class="gallery-panel-stat"><strong>6</strong><span>Overlays</span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="ps-head">Stage Backdrop</div>
+            <div class="ps-body">
+                <div class="gallery-panel-actions">
+                    <button type="button" class="gallery-panel-btn" data-gallery-backdrop="studio">Studio</button>
+                    <button type="button" class="gallery-panel-btn" data-gallery-backdrop="dark">Dark</button>
+                    <button type="button" class="gallery-panel-btn" data-gallery-backdrop="light">Light</button>
+                    <button type="button" class="gallery-panel-btn" data-gallery-backdrop="prism">Prism</button>
+                </div>
+            </div>
+            <div class="ps-head">Quick Jump</div>
+            <div class="ps-body">
+                <div class="gallery-panel-actions">
+                    <button type="button" class="gallery-panel-btn" data-gallery-target="surface">Surface Lab</button>
+                    <button type="button" class="gallery-panel-btn" data-gallery-target="compare">Compare</button>
+                    <button type="button" class="gallery-panel-btn" data-gallery-target="controlcenter">Control</button>
+                    <button type="button" class="gallery-panel-btn" data-gallery-target="primitives">Primitives</button>
+                </div>
+            </div>
         </div>
 
         <!-- ═══ SURFACE PANEL ═══════════════════════════════════════ -->
