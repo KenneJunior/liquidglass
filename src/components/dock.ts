@@ -14,7 +14,7 @@ import type {
   FilterCacheResult,
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   DOCK_LIQUID_SPRINGS,
   computeDockPressImpulse,
@@ -585,18 +585,18 @@ export class LiquidGlassDock {
     ]);
 
     if (this.isDestroyed || token !== this.filterBuildToken) {
-      lensRes.svg.remove();
-      trayRes.svg.remove();
+      releaseFilterResult(lensRes);
+      releaseFilterResult(trayRes);
       return;
     }
 
-    this.lensFilter?.svg.remove();
+    releaseFilterResult(this.lensFilter);
     this.lensFilter = lensRes;
     const lensPlaceholder = this.lens.querySelector("svg");
     if (lensPlaceholder) lensPlaceholder.replaceWith(lensRes.svg);
     else this.lens.appendChild(lensRes.svg);
 
-    this.trayFilter?.svg.remove();
+    releaseFilterResult(this.trayFilter);
     this.trayFilter = trayRes;
     const trayPlaceholder = this.trayGlass.querySelector("svg");
     if (trayPlaceholder) trayPlaceholder.replaceWith(trayRes.svg);
@@ -1176,8 +1176,8 @@ export class LiquidGlassDock {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.lensFilter?.svg.remove();
-    this.trayFilter?.svg.remove();
+    releaseFilterResult(this.lensFilter);
+    releaseFilterResult(this.trayFilter);
     this.container.innerHTML = "";
   }
 }

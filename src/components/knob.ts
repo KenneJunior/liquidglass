@@ -11,7 +11,7 @@ import type {
   FilterCacheResult,
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   isLightCssColor,
   resolveContrastForeground,
@@ -574,11 +574,11 @@ export class LiquidGlassKnob {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
-      result.svg.remove();
+      releaseFilterResult(result);
       return;
     }
 
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.filter = result;
 
     const placeholder = this.domeEl.querySelector("svg");
@@ -1090,7 +1090,7 @@ export class LiquidGlassKnob {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.container.innerHTML = "";
   }
 }

@@ -14,7 +14,7 @@ import type {
   FilterCacheResult,
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   MENU_LIQUID_SPRINGS,
   computeMenuHighlightStretch,
@@ -699,11 +699,11 @@ export class LiquidGlassMenu {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
-      result.svg.remove();
+      releaseFilterResult(result);
       return;
     }
 
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.filter = result;
 
     const placeholder = this.shell.querySelector("svg:last-child");
@@ -1330,7 +1330,7 @@ export class LiquidGlassMenu {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.container.innerHTML = "";
   }
 }

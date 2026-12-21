@@ -16,7 +16,7 @@ import type {
   FilterCacheResult,
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   resolveButtonMetrics,
   resolveButtonVariantStyle,
@@ -502,14 +502,14 @@ export class LiquidGlassButton {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
-      result.svg.remove();
+      releaseFilterResult(result);
       return;
     }
 
     // Clamp displacement safely so refracted pixels stay cleanly inside the lens
     result.maxSafeScale = Math.max(6, Math.min(maxSafeScale + 2, H * 0.31));
 
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.filter = result;
 
     if (this.filterSvg && this.filterSvg.parentNode) {
@@ -1015,7 +1015,7 @@ export class LiquidGlassButton {
       cancelAnimationFrame(this.rebuildRafId);
       this.rebuildRafId = null;
     }
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.container.innerHTML = "";
   }
 }

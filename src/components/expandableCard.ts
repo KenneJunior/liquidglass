@@ -2,7 +2,8 @@
  * LiquidGlassExpandableCard — Accessible collapsible glass card primitive.
  *
  * Composes LiquidGlassCard with:
- * - Wall-clock requestAnimationFrame ease-out-expo accordion motion
+ * - Wall-clock requestAnimationFrame damped spring accordion motion
+ *   paired with staggered child element spring reveals
  *   (safe under heavy SVG backdrop-filter compositing where CSS grid/height
  *   transitions can stall)
  * - Safety setTimeout completion guarantee
@@ -16,13 +17,16 @@
 
 import type { CardOptions, ExpandableCardOptions } from "../types/Types.ts";
 import { isReducedMotionActive } from "../core/PerformanceUtils.ts";
+import { sampleDampedSpring, SPRING_PRESETS } from "../core/Spring.ts";
 import { LiquidGlassCard } from "./card.ts";
 
 let _expCardSeq = 0;
 
-function easeOutExpo(t: number): number {
-  return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
-}
+const EXPAND_STAGGER_STEP_MS = 40;
+const EXPAND_STAGGER_MAX_DELAY_MS = 260;
+const EXPAND_STAGGER_OFFSET_PX = 14;
+const EXPAND_STAGGER_SCALE = 0.972;
+const EXPAND_MAX_STAGGER_ITEMS = 14;
 
 export class LiquidGlassExpandableCard {
   readonly el: HTMLDivElement;
@@ -40,6 +44,7 @@ export class LiquidGlassExpandableCard {
   private surface: LiquidGlassCard;
   private opts: ExpandableCardOptions;
   private _expanded = false;
+  private _staggerItems: HTMLElement[] = [];
   private _rafId: number | null = null;
   private _safetyTimer: number | null = null;
   private _isDestroyed = false;
@@ -53,17 +58,19 @@ export class LiquidGlassExpandableCard {
       closeOnEscape: true,
       borderRadius: 22,
       accentColor: "#818cf8",
-      tintOpacity: 0.08,
+      tintOpacity: 0.14,
       maxTilt: 0,
       magneticPull: 0,
-      glassThickness: 96,
-      bezelWidth: 22,
-      refractiveIndex: 1.56,
-      refractionScale: 1.15,
-      specularAlpha: 0.62,
+      glassThickness: 84,
+      bezelWidth: 18,
+      refractiveIndex: 1.52,
+      refractionScale: 0.95,
+      specularAlpha: 0.42,
       aberration: 0.08,
-      blur: 12,
-      saturation: 1.35,
+      hoverGlow: 0.24,
+      caustics: 0.18,
+      blur: 14,
+      saturation: 1.45,
       brightness: 1.0,
       grain: 0,
       ...options,
@@ -205,11 +212,102 @@ export class LiquidGlassExpandableCard {
 
   private _renderSlot(target: HTMLElement, content?: string | HTMLElement): void {
     target.innerHTML = "";
-    if (content === undefined || content === null || content === "") return;
-    if (typeof content === "string") {
-      target.innerHTML = content;
-    } else if (content instanceof HTMLElement) {
-      target.appendChild(content);
+    if (content !== undefined && content !== null && content !== "") {
+      if (typeof content === "string") {
+        target.innerHTML = content;
+      } else if (content instanceof HTMLElement) {
+        target.appendChild(content);
+      }
+    }
+    if (target === this.bodyEl) {
+      this._indexStaggerItems();
+    }
+  }
+
+  private _indexStaggerItems(): void {
+    const items: HTMLElement[] = [];
+    for (const child of Array.from(this.bodyEl.children)) {
+      if (!(child instanceof HTMLElement)) continue;
+      if (
+        (child.classList.contains("exp-kpi-grid") ||
+          child.classList.contains("exp-dist-list")) &&
+        child.children.length > 0
+      ) {
+        if (child.classList.contains("exp-kpi-grid")) {
+          items.push(child);
+        }
+        for (const nested of Array.from(child.children)) {
+          if (nested instanceof HTMLElement) items.push(nested);
+        }
+      } else {
+        items.push(child);
+      }
+    }
+    this._staggerItems = items.slice(0, EXPAND_MAX_STAGGER_ITEMS);
+    this._staggerItems.forEach((item, idx) => {
+      item.classList.add("lg-exp-stagger-item");
+      item.style.setProperty("--lg-exp-stagger-i", String(idx));
+    });
+  }
+
+  private _applyStaggerFinalState(open: boolean): void {
+    for (const item of this._staggerItems) {
+      item.style.opacity = open ? "1" : "0";
+      item.style.transform = open
+        ? ""
+        : `translate3d(0, ${EXPAND_STAGGER_OFFSET_PX}px, 0) scale(${EXPAND_STAGGER_SCALE})`;
+      item.style.willChange = "";
+    }
+  }
+
+  private _applyStaggerFrame(
+    elapsedMs: number,
+    open: boolean,
+    itemDurationMs: number,
+    collapseDurationMs: number
+  ): void {
+    const total = this._staggerItems.length;
+    if (total === 0) return;
+
+    for (let i = 0; i < total; i++) {
+      const item = this._staggerItems[i];
+      if (open) {
+        const delay = Math.min(i * EXPAND_STAGGER_STEP_MS, EXPAND_STAGGER_MAX_DELAY_MS);
+        const localT = Math.max(0, Math.min(1, (elapsedMs - delay) / itemDurationMs));
+        const springP = sampleDampedSpring(
+          localT,
+          SPRING_PRESETS.bouncy.dampingRatio,
+          SPRING_PRESETS.bouncy.naturalFreq
+        );
+        const opacityP = Math.max(
+          0,
+          Math.min(
+            1,
+            sampleDampedSpring(
+              localT,
+              SPRING_PRESETS.crisp.dampingRatio,
+              SPRING_PRESETS.crisp.naturalFreq
+            )
+          )
+        );
+        const y = (1 - springP) * EXPAND_STAGGER_OFFSET_PX;
+        const scale = EXPAND_STAGGER_SCALE + (1 - EXPAND_STAGGER_SCALE) * springP;
+        item.style.opacity = opacityP.toFixed(3);
+        item.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+      } else {
+        const reverseIdx = total - 1 - i;
+        const delay = Math.min(reverseIdx * 18, 80);
+        const localT = Math.max(0, Math.min(1, (elapsedMs - delay) / Math.max(120, collapseDurationMs * 0.72)));
+        const p = sampleDampedSpring(
+          localT,
+          SPRING_PRESETS.crisp.dampingRatio,
+          SPRING_PRESETS.crisp.naturalFreq
+        );
+        const y = p * (EXPAND_STAGGER_OFFSET_PX * 0.65);
+        const scale = 1 - (1 - EXPAND_STAGGER_SCALE) * 0.65 * p;
+        item.style.opacity = Math.max(0, 1 - p).toFixed(3);
+        item.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+      }
     }
   }
 
@@ -218,15 +316,17 @@ export class LiquidGlassExpandableCard {
       borderRadius: this.opts.borderRadius ?? 22,
       maxTilt: this.opts.maxTilt ?? 0,
       magneticPull: this.opts.magneticPull ?? 0,
-      glassThickness: this.opts.glassThickness ?? 96,
-      bezelWidth: this.opts.bezelWidth ?? 22,
-      refractiveIndex: this.opts.refractiveIndex ?? 1.56,
-      refractionScale: this.opts.refractionScale ?? 1.15,
-      specularAlpha: this.opts.specularAlpha ?? 0.62,
+      glassThickness: this.opts.glassThickness ?? 84,
+      bezelWidth: this.opts.bezelWidth ?? 18,
+      refractiveIndex: this.opts.refractiveIndex ?? 1.52,
+      refractionScale: this.opts.refractionScale ?? 0.95,
+      specularAlpha: this.opts.specularAlpha ?? 0.42,
       aberration: this.opts.aberration ?? 0.08,
+      hoverGlow: this.opts.hoverGlow ?? 0.24,
+      caustics: this.opts.caustics ?? 0.18,
       backdrop: {
-        blur: this.opts.blur ?? 12,
-        saturation: this.opts.saturation ?? 1.35,
+        blur: this.opts.blur ?? 14,
+        saturation: this.opts.saturation ?? 1.45,
         brightness: this.opts.brightness ?? 1.0,
         grain: this.opts.grain ?? 0,
       },
@@ -245,7 +345,7 @@ export class LiquidGlassExpandableCard {
       s.width = "";
     }
     const accent = this.opts.accentColor ?? "#818cf8";
-    const tint = Math.max(0, Math.min(0.45, this.opts.tintOpacity ?? 0.08));
+    const tint = Math.max(0, Math.min(0.45, this.opts.tintOpacity ?? 0.14));
     s.setProperty("--lg-exp-accent", accent);
     s.setProperty("--lg-exp-tint", tint.toFixed(3));
 
@@ -273,6 +373,12 @@ export class LiquidGlassExpandableCard {
     }
     if (this.opts.aberration !== undefined) {
       s.setProperty("--lg-aberration", String(this.opts.aberration));
+    }
+    if (this.opts.hoverGlow !== undefined) {
+      s.setProperty("--lg-hover-glow", String(this.opts.hoverGlow));
+    }
+    if (this.opts.caustics !== undefined) {
+      s.setProperty("--lg-caustics", String(this.opts.caustics));
     }
     if (this.opts.blur !== undefined) {
       s.setProperty("--lg-blur", String(this.opts.blur));
@@ -310,10 +416,12 @@ export class LiquidGlassExpandableCard {
       this.paneEl.style.visibility = "visible";
       this.paneEl.style.height = "auto";
       this.paneEl.style.opacity = "1";
+      this._applyStaggerFinalState(true);
     } else {
       this.paneEl.style.height = "0px";
       this.paneEl.style.opacity = "0";
       this.paneEl.style.visibility = "hidden";
+      this._applyStaggerFinalState(false);
     }
   }
 
@@ -371,6 +479,26 @@ export class LiquidGlassExpandableCard {
       void this.paneEl.offsetHeight;
     }
 
+    const itemCount = this._staggerItems.length;
+    for (const item of this._staggerItems) {
+      item.style.willChange = "transform, opacity";
+    }
+
+    const paneDuration = open ? Math.max(duration, 360) : duration;
+    const itemDuration = Math.max(260, paneDuration * 1.12);
+    const maxStaggerDelay =
+      open && itemCount > 1
+        ? Math.min((itemCount - 1) * EXPAND_STAGGER_STEP_MS, EXPAND_STAGGER_MAX_DELAY_MS)
+        : 0;
+    const totalDuration = open
+      ? Math.max(paneDuration, maxStaggerDelay + itemDuration)
+      : paneDuration;
+
+    // Prime initial stagger positions immediately before first paint when opening from closed
+    if (open && startH <= 1) {
+      this._applyStaggerFrame(0, true, itemDuration, paneDuration);
+    }
+
     const startTime = performance.now();
     let finished = false;
 
@@ -382,6 +510,7 @@ export class LiquidGlassExpandableCard {
         this.paneEl.style.height = "auto";
         this.paneEl.style.opacity = "1";
         this.paneEl.style.visibility = "visible";
+        this._applyStaggerFinalState(true);
         if (this.opts.autoScroll) {
           this.el.scrollIntoView({
             behavior: isReducedMotionActive() ? "auto" : "smooth",
@@ -392,6 +521,7 @@ export class LiquidGlassExpandableCard {
         this.paneEl.style.height = "0px";
         this.paneEl.style.opacity = "0";
         this.paneEl.style.visibility = "hidden";
+        this._applyStaggerFinalState(false);
       }
       this.surface.refreshLiveVars();
       this.opts.onComplete?.(this._expanded);
@@ -400,13 +530,40 @@ export class LiquidGlassExpandableCard {
     const tick = (now: number) => {
       if (finished || this._isDestroyed) return;
       const elapsed = Math.max(0, now - startTime);
-      const t = Math.min(1, elapsed / duration);
-      const e = easeOutExpo(t);
-      const curH = startH + (targetH - startH) * e;
-      const curOpacity = startOpacity + ((open ? 1 : 0) - startOpacity) * e;
+      const paneT = Math.min(1, elapsed / paneDuration);
+      const totalT = Math.min(1, elapsed / totalDuration);
+
+      const heightProgress = open
+        ? sampleDampedSpring(
+            paneT,
+            SPRING_PRESETS.sheet.dampingRatio,
+            SPRING_PRESETS.sheet.naturalFreq
+          )
+        : sampleDampedSpring(
+            paneT,
+            SPRING_PRESETS.crisp.dampingRatio,
+            SPRING_PRESETS.crisp.naturalFreq
+          );
+      const opacityProgress = Math.max(
+        0,
+        Math.min(
+          1,
+          sampleDampedSpring(
+            paneT,
+            SPRING_PRESETS.crisp.dampingRatio,
+            SPRING_PRESETS.crisp.naturalFreq
+          )
+        )
+      );
+
+      const curH = startH + (targetH - startH) * heightProgress;
+      const curOpacity = startOpacity + ((open ? 1 : 0) - startOpacity) * opacityProgress;
       this.paneEl.style.height = `${Math.max(0, curH).toFixed(2)}px`;
       this.paneEl.style.opacity = curOpacity.toFixed(3);
-      if (t >= 1) {
+
+      this._applyStaggerFrame(elapsed, open, itemDuration, paneDuration);
+
+      if (totalT >= 1) {
         finish();
       } else {
         this._rafId = requestAnimationFrame(tick);
@@ -414,12 +571,13 @@ export class LiquidGlassExpandableCard {
     };
 
     this._rafId = requestAnimationFrame(tick);
-    this._safetyTimer = window.setTimeout(finish, duration + 60);
+    this._safetyTimer = window.setTimeout(finish, totalDuration + 80);
   }
 
   setContent(content: string | HTMLElement): void {
     this.opts.content = content;
     this._renderSlot(this.bodyEl, content);
+    this._applyStaggerFinalState(this._expanded);
     if (this._expanded) {
       this.paneEl.style.height = "auto";
       this.surface.refreshLiveVars();
@@ -452,6 +610,7 @@ export class LiquidGlassExpandableCard {
     }
     if (next.content !== undefined) {
       this._renderSlot(this.bodyEl, next.content);
+      this._applyStaggerFinalState(this._expanded);
     }
     if (next.ariaLabel !== undefined) {
       if (next.ariaLabel) {
