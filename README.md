@@ -47,7 +47,7 @@ A physically accurate glass UI component library. Every surface bends light usin
   - [Spring internals](#spring-internals)
   - [Geometry calculations](#geometry-calculations)
   - [Clone-world fallback](#clone-world-fallback)
-- [Playground & Glass OS Demo](#playground--glass-os-demo)
+- [Playground Demo](#playground-demo)
 - [Browser support](#browser-support)
 - [Design constraints and known limits](#design-constraints-and-known-limits)
 
@@ -102,13 +102,13 @@ This is Hooke's Law with damping — the standard equation for a damped harmonic
 
 Unified `SPRING_PRESETS` shared across components (`import { SPRING_PRESETS, resolveSpringPreset, sampleDampedSpring } from '@kennejunior/liquidglass'`):
 
-| Preset   | Stiffness | Damping | `dampingRatio` | `naturalFreq` | Duration | Character |
-|----------|-----------|---------|----------------|---------------|----------|-----------|
+| Preset   | Stiffness | Damping | `dampingRatio` | `naturalFreq` | Duration | Character                                    |
+|----------|-----------|---------|----------------|---------------|----------|----------------------------------------------|
 | `snappy` | `460`     | `32`    | `0.82`         | `14.0`        | `220ms`  | Crisp tabs, tooltips, and toolbar highlights |
-| `gentle` | `300`     | `28`    | `0.88`         | `10.5`        | `320ms`  | Soft opacity & ambient reveals |
-| `bouncy` | `380`     | `22`    | `0.68`         | `12.2`        | `420ms`  | Staggered child entrances & playful lifts |
-| `sheet`  | `340`     | `30`    | `0.82`         | `11.4`        | `380ms`  | Bottom sheets & accordion expansions |
-| `crisp`  | `520`     | `42`    | `0.96`         | `11.0`        | `200ms`  | Near-critical dismissals without wobble |
+| `gentle` | `300`     | `28`    | `0.88`         | `10.5`        | `320ms`  | Soft opacity & ambient reveals               |
+| `bouncy` | `380`     | `22`    | `0.68`         | `12.2`        | `420ms`  | Staggered child entrances & playful lifts    |
+| `sheet`  | `340`     | `30`    | `0.82`         | `11.4`        | `380ms`  | Bottom sheets & accordion expansions         |
+| `crisp`  | `520`     | `42`    | `0.96`         | `11.0`        | `200ms`  | Near-critical dismissals without wobble      |
 
 ### SVG filter pipeline
 
@@ -150,17 +150,16 @@ This is computed once per class and cached as a static field.
 
 ## Getting started
 
-```html
-<!-- 1. Import the module -->
-<script type="module">
-  import { LiquidGlass } from './src/index.ts';
+```js
+// 1. Import styles and library
+import '@kennejunior/liquidglass/styles.css';
+import { LiquidGlass } from '@kennejunior/liquidglass';
 
-  // 2. Apply auto-detected glass or shape-specific primitives
-  LiquidGlass.init('.my-card');
-  LiquidGlass.initCircle('.my-circle');
-  LiquidGlass.initPill('.my-pill');
-  LiquidGlass.initCard('.my-panel');
-</script>
+// 2. Apply auto-detected glass or shape-specific primitives
+LiquidGlass.init('.my-card');
+LiquidGlass.initCircle('.my-circle');
+LiquidGlass.initPill('.my-pill');
+LiquidGlass.initCard('.my-panel');
 ```
 
 ```css
@@ -212,11 +211,11 @@ LiquidGlass.init('.my-glass-card', {
 
 For more accurate optical geometry and interaction physics, you can target specific shapes with dedicated subclasses (`LiquidGlassCircle`, `LiquidGlassPill`, `LiquidGlassCard`) or their static initializers:
 
-| Method / Class | Shape & Curvature | Specialized Behaviour |
-|---|---|---|
-| `LiquidGlass.initCircle(selector, CircleOptions?)` / `LiquidGlassCircle` | Exact radial/ellipse SDF, default `domeCurvature: 2.2` | Enforces `border-radius: 50%`, supports `diameter`, and clamps pointer vectors onto a unit disk for isotropic circular tilt. |
-| `LiquidGlass.initPill(selector, PillOptions?)` / `LiquidGlassPill` | Capsule spine SDF with C¹ end-cap continuity, default `domeCurvature: 2.5` | Enforces `border-radius: 9999px` and supports `axisTiltBalance` (default `true`) so wide/tall pills don't over-pitch on their long axis. |
-| `LiquidGlass.initCard(selector, CardOptions?)` / `LiquidGlassCard` | Rounded-rect / continuous squircle SDF, default `domeCurvature: 4.0` | Supports `borderRadius` and `cornerSmoothing` (default `2.8` squircle) with `perspective(1000px)` architectural depth. |
+| Method / Class                                                           | Shape & Curvature                                                          | Specialized Behaviour                                                                                                                    |
+|--------------------------------------------------------------------------|----------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| `LiquidGlass.initCircle(selector, CircleOptions?)` / `LiquidGlassCircle` | Exact radial/ellipse SDF, default `domeCurvature: 2.2`                     | Enforces `border-radius: 50%`, supports `diameter`, and clamps pointer vectors onto a unit disk for isotropic circular tilt.             |
+| `LiquidGlass.initPill(selector, PillOptions?)` / `LiquidGlassPill`       | Capsule spine SDF with C¹ end-cap continuity, default `domeCurvature: 2.5` | Enforces `border-radius: 9999px` and supports `axisTiltBalance` (default `true`) so wide/tall pills don't over-pitch on their long axis. |
+| `LiquidGlass.initCard(selector, CardOptions?)` / `LiquidGlassCard`       | Rounded-rect / continuous squircle SDF, default `domeCurvature: 4.0`       | Supports `borderRadius` and `cornerSmoothing` (default `2.8` squircle) with `perspective(1000px)` architectural depth.                   |
 
 ### Alpha-Mask & Typography Glass — `data-lg-mask`
 
@@ -246,17 +245,17 @@ LiquidGlass.init('#emblem-icon, #emblem-type', {
 
 #### Shape & glass optics
 
-| Option            | Type                                  | Default  | Description |
-|-------------------|---------------------------------------|----------|-------------|
-| `shape`           | `'auto' \| 'circle' \| 'pill' \| 'card'` | `'auto'` | Optical geometry preset. `'auto'` inspects element dimensions and `border-radius`. |
-| `domeCurvature`   | `number`                              | per-shape | Super-ellipse profile exponent (circle `2.2`, pill `2.5`, card `4.0`). Higher = flatter center and sharper rim. |
-| `cornerSmoothing` | `number`                              | `2.6` (`2.8` on Card) | Continuous squircle corner exponent (`>= 2`). `2` = circular arc corners, `2.8`–`3.5` = continuous squircle. |
-| `refractiveIndex` | `number`                              | `1.6`    | Index of refraction of the glass (crown ≈ 1.52, flint ≈ 1.9, diamond ≈ 2.42). |
-| `glassThickness`  | `number`                              | `120`    | Virtual depth of the glass slab in pixels. Increasing this increases maximum ray displacement travel. |
-| `bezelWidth`      | `number`                              | `28`     | Width of the rim transition zone in pixels where refraction ramps up from zero to peak. |
-| `refractionScale` | `number`                              | `1.2`    | Global multiplier applied to `feDisplacementMap` scale. |
-| `specularAlpha`   | `number`                              | `0.75`   | Opacity of the `feComponentTransfer` specular highlight layer (`0`–`1`). |
-| `aberration`      | `number`                              | `0.05`   | Controls the R/G/B channel dispersion spread and directional offset. `0` = clean, `2` = heavy fringing. |
+| Option            | Type                                     | Default               | Description                                                                                                     |
+|-------------------|------------------------------------------|-----------------------|-----------------------------------------------------------------------------------------------------------------|
+| `shape`           | `'auto' \| 'circle' \| 'pill' \| 'card'` | `'auto'`              | Optical geometry preset. `'auto'` inspects element dimensions and `border-radius`.                              |
+| `domeCurvature`   | `number`                                 | per-shape             | Super-ellipse profile exponent (circle `2.2`, pill `2.5`, card `4.0`). Higher = flatter center and sharper rim. |
+| `cornerSmoothing` | `number`                                 | `2.6` (`2.8` on Card) | Continuous squircle corner exponent (`>= 2`). `2` = circular arc corners, `2.8`–`3.5` = continuous squircle.    |
+| `refractiveIndex` | `number`                                 | `1.6`                 | Index of refraction of the glass (crown ≈ 1.52, flint ≈ 1.9, diamond ≈ 2.42).                                   |
+| `glassThickness`  | `number`                                 | `120`                 | Virtual depth of the glass slab in pixels. Increasing this increases maximum ray displacement travel.           |
+| `bezelWidth`      | `number`                                 | `28`                  | Width of the rim transition zone in pixels where refraction ramps up from zero to peak.                         |
+| `refractionScale` | `number`                                 | `1.2`                 | Global multiplier applied to `feDisplacementMap` scale.                                                         |
+| `specularAlpha`   | `number`                                 | `0.75`                | Opacity of the `feComponentTransfer` specular highlight layer (`0`–`1`).                                        |
+| `aberration`      | `number`                                 | `0.05`                | Controls the R/G/B channel dispersion spread and directional offset. `0` = clean, `2` = heavy fringing.         |
 
 #### Backdrop
 
@@ -272,12 +271,12 @@ backdrop: {
 
 #### Interaction
 
-| Option                | Type      | Default                    | Description |
-|-----------------------|-----------|----------------------------|-------------|
-| `maxTilt`             | `number`  | `7`                        | Maximum rotation in degrees on hover. `0` disables tilt entirely. |
-| `magneticPull`        | `number`  | `15`                       | Maximum translation in pixels toward the cursor. |
-| `enableOrb`           | `boolean` | `true`                     | Whether to show or hide the radial gradient orb that follows the cursor. |
-| `orbColor`            | `string`  | `'rgba(120,130,255,0.13)'` | CSS colour for the pointer orb radial gradient. |
+| Option                | Type      | Default                    | Description                                                                              |
+|-----------------------|-----------|----------------------------|------------------------------------------------------------------------------------------|
+| `maxTilt`             | `number`  | `7`                        | Maximum rotation in degrees on hover. `0` disables tilt entirely.                        |
+| `magneticPull`        | `number`  | `15`                       | Maximum translation in pixels toward the cursor.                                         |
+| `enableOrb`           | `boolean` | `true`                     | Whether to show or hide the radial gradient orb that follows the cursor.                 |
+| `orbColor`            | `string`  | `'rgba(120,130,255,0.13)'` | CSS colour for the pointer orb radial gradient.                                          |
 | `enableMobileSupport` | `boolean` | `true`                     | Enables `deviceorientation` tilt (including iOS 13+ permission prompt on first gesture). |
 
 ### CSS variable overrides
@@ -1041,11 +1040,11 @@ Every frame, the `_loop` method computes the offset between the container's view
 
 ---
 
-## Playground & Glass OS Demo
+## Playground Demo
 
 Run `npm run dev` (and visit `index.html`) for the full interactive Dev Playground featuring live optical tweaking, real-time FPS telemetry, instant stage backdrop switching (**Dark**, **Light**, **Text**, and **Image/Upload**), a live **CSS `backdrop-filter: blur()` vs Snell Optical Split Comparison Slider**, and **Export Code** generation for every component.
 
-The playground spans 12 dedicated tabs:
+The playground spans dedicated tabs including:
 
 - **Surface** — Shape primitives (`initPill`, `initCircle`, `initCard`), Snell optics, frosted micro-grain, geometry lenses, hover glow, orbit glow, Voronoi shatter, custom preset save/tag/search, and an **Alpha Mask (2D EDT)** emblem & bold typography generator showcase.
 - **Slider** — Track/thumb dimensions, min/max/step/ticks, odometer digit drum label controls, and press-squish refraction.
@@ -1058,7 +1057,6 @@ The playground spans 12 dedicated tabs:
 - **Button** — Multi-variant tactile glass buttons with loading and ripple controls.
 - **Toast** — Stacking notification manager with semantic tones and live copy tester.
 - **Modal** — Scrimmed dialog sheet with size presets and Escape/backdrop dismiss controls.
-- **Glass OS** — A live full-composition **Kitchen Sink** desktop uniting Menu, Segmented mode bar, Spotlight search (`⌘/`), Control Center (Rotary Knob, Switches, Slider, Buttons), Toast & System Sheet Modal, Bottom Dock, and an interactive **Liquid Droplet Merge & Metaball Cluster** — complete with a **Full-Screen OS** inspector toggle.
 
 All inspector controls are debounced (200–500ms) or applied in-place via `refreshLive()` / `updateOptions()` so continuous dragging stays locked at 60 FPS.
 
@@ -1066,8 +1064,8 @@ All inspector controls are debounced (200–500ms) or applied in-place via `refr
 
 ## Browser support
 
-| Feature                           | Chrome | Firefox       | Safari                  | Edge   |
-|-----------------------------------|--------|---------------|-------------------------|--------|
+| Feature                           | Chrome  | Firefox        | Safari                   | Edge    |
+|-----------------------------------|---------|----------------|--------------------------|---------|
 | Glass refraction (SVG filter)     | ✅ Full | ✅ Full        | ✅ Full                  | ✅ Full |
 | `backdrop-filter: url()` path     | ✅ Yes  | ❌ Clone-world | ❌ Clone-world           | ✅ Yes  |
 | Spring physics loop               | ✅      | ✅             | ✅                       | ✅      |

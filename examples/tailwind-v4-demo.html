@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liquid Glass — Zero-JS CSS & Tailwind v4 Tokens Demo</title>
+  <link rel="stylesheet" href="../dist/liquid-glass.css" />
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: Inter, system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 18% 22%, #6366f1 0%, transparent 45%),
+        radial-gradient(circle at 82% 76%, #06b6d4 0%, transparent 45%),
+        #f1f5f9;
+      color: #0f172a;
+    }
+    .wrap {
+      display: grid;
+      gap: 16px;
+      width: min(500px, 92vw);
+    }
+  </style>
+</head>
+<body class="lg-light">
+  <main class="wrap">
+    <nav class="lg-navbar-shell">
+      <strong>Liquid Glass</strong>
+      <button class="lg-btn" type="button">Docs</button>
+    </nav>
+    <section class="lg-card lg-frost lg-refract-rim">
+      <h2 style="margin:0 0 6px">Zero-JS Glass Card</h2>
+      <p style="margin:0;color:var(--lg-surface-muted)">Powered purely by CSS custom properties and progressive refraction fallbacks.</p>
+    </section>
+    <input class="lg-input" type="search" placeholder="Search optical presets…" aria-label="Search optical presets" />
+  </main>
+</body>
+</html>

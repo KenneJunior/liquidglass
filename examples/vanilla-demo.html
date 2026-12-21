@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Liquid Glass — Vanilla ESM Demo</title>
+  <link rel="stylesheet" href="../dist/liquid-glass.css" />
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: Inter, system-ui, sans-serif;
+      color: #f8fafc;
+      background:
+        radial-gradient(circle at 20% 20%, #3b82f6 0%, transparent 45%),
+        radial-gradient(circle at 80% 30%, #8b5cf6 0%, transparent 40%),
+        radial-gradient(circle at 50% 85%, #06b6d4 0%, transparent 48%),
+        #070b14;
+    }
+    .demo-grid {
+      display: grid;
+      gap: 20px;
+      width: min(560px, 92vw);
+    }
+    .hero-card {
+      padding: 28px;
+      border-radius: 24px;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="demo-grid">
+    <section id="hero" class="hero-card lg-card lg-refract-rim">
+      <h1 style="margin:0 0 8px">Liquid Glass</h1>
+      <p style="margin:0;opacity:.78">Real-time Snell refraction, damped springs, and optical highlights.</p>
+    </section>
+    <div id="slider-host"></div>
+    <div class="row">
+      <div id="btn-host"></div>
+      <div id="switch-host"></div>
+    </div>
+  </main>
+  <script type="module">
+    import { LiquidGlass } from '../dist/index.js';
+
+    LiquidGlass.initCard('#hero', {
+      refractiveIndex: 1.72,
+      glassThickness: 120,
+      bezelWidth: 28,
+      refractionScale: 1.4,
+      aberration: 0.4,
+    });
+    LiquidGlass.createSlider('#slider-host', {
+      value: 45,
+      trackWidth: 320,
+      labelPosition: 'top',
+      labelSticky: true,
+      labelFormatter: (v) => `${Math.round(v)}%`,
+    });
+    LiquidGlass.createButton('#btn-host', {
+      label: 'Pulse Optics',
+      variant: 'primary',
+      pill: true,
+      ripple: true,
+      onClick: () => LiquidGlass.addGlowPulse('#hero'),
+    });
+    LiquidGlass.createSwitch('#switch-host', {
+      checked: true,
+      trackLabelOff: 'ECO',
+      trackLabelOn: 'PRO',
+    });
+  </script>
+</body>
+</html>

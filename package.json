@@ -1,50 +1,89 @@
 {
   "name": "@kennejunior/liquidglass",
-  "version": "2.3.1",
-  "description": "Lightweight UI library built with TypeScript and Vite.",
+  "version": "2.4.0",
+  "description": "Physically accurate Snell-refraction Liquid Glass UI library with 26 spring-animated components, React 18/19 hooks, Web Components, Tailwind v3/v4 plugin, and pure TypeScript math utilities.",
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "main": "dist/index.cjs",
+  "module": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./core": {
-      "types": "./dist/core/index.d.ts",
-      "import": "./dist/core/index.js",
-      "require": "./dist/core/index.cjs"
+      "import": {
+        "types": "./dist/core/index.d.ts",
+        "default": "./dist/core/index.js"
+      },
+      "require": {
+        "types": "./dist/core/index.d.cts",
+        "default": "./dist/core/index.cjs"
+      }
     },
     "./react": {
-      "types": "./dist/integrations/react.d.ts",
-      "import": "./dist/integrations/react.js",
-      "require": "./dist/integrations/react.cjs"
+      "import": {
+        "types": "./dist/integrations/react.d.ts",
+        "default": "./dist/integrations/react.js"
+      },
+      "require": {
+        "types": "./dist/integrations/react.d.cts",
+        "default": "./dist/integrations/react.cjs"
+      }
     },
     "./elements": {
-      "types": "./dist/integrations/elements.d.ts",
-      "import": "./dist/integrations/elements.js",
-      "require": "./dist/integrations/elements.cjs"
+      "import": {
+        "types": "./dist/integrations/elements.d.ts",
+        "default": "./dist/integrations/elements.js"
+      },
+      "require": {
+        "types": "./dist/integrations/elements.d.cts",
+        "default": "./dist/integrations/elements.cjs"
+      }
     },
     "./tailwind": {
-      "types": "./dist/integrations/tailwind.d.ts",
-      "import": "./dist/integrations/tailwind.js",
-      "require": "./dist/integrations/tailwind.cjs"
+      "import": {
+        "types": "./dist/integrations/tailwind.d.ts",
+        "default": "./dist/integrations/tailwind.js"
+      },
+      "require": {
+        "types": "./dist/integrations/tailwind.d.cts",
+        "default": "./dist/integrations/tailwind.cjs"
+      }
     },
+    "./styles": "./dist/liquid-glass.css",
     "./styles.css": "./dist/liquid-glass.css",
-    "./tailwind-v4.css": "./dist/tailwind-v4.css"
+    "./tailwind-v4.css": "./dist/tailwind-v4.css",
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "docs",
+    "README.md",
+    "LICENSE"
   ],
   "keywords": [
     "@kennejunior/liquidglass",
     "liquidglass",
-    "ui",
-    "components",
+    "glassmorphism",
+    "refraction",
+    "snell-law",
+    "svg-filter",
+    "ui-components",
+    "react",
+    "web-components",
+    "tailwindcss",
     "typescript",
-    "vite",
-    "web",
+    "spring-physics",
     "design-system"
   ],
   "scripts": {
@@ -76,6 +115,5 @@
   },
   "publishConfig": {
     "access": "public"
-  },
-  "module": "dist/index.js"
+  }
 }
