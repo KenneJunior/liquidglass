@@ -20,7 +20,17 @@ export type ToastPosition =
 
 export type ModalSize = "sm" | "md" | "lg";
 
-export type StageBackdropMode = "dark" | "light" | "text" | "image";
+export type StageBackdropMode =
+  | "studio"
+  | "dark"
+  | "light"
+  | "text"
+  | "image"
+  | "aurora"
+  | "neon"
+  | "marble"
+  | "botanical"
+  | "horizon";
 
 export interface ButtonSizeMetrics {
   height: number;
@@ -581,18 +591,39 @@ export interface StageBackdropMeta {
   description: string;
 }
 
+export const DEFAULT_STAGE_BACKDROP_MODE: StageBackdropMode = "studio";
+
+export const STAGE_BACKDROP_ORDER: readonly StageBackdropMode[] = [
+  "studio",
+  "dark",
+  "light",
+  "text",
+  "image",
+  "aurora",
+  "neon",
+  "marble",
+  "botanical",
+  "horizon",
+];
+
 export const STAGE_BACKDROP_PRESETS: Record<StageBackdropMode, StageBackdropMeta> = {
+  studio: {
+    id: "studio",
+    label: "Studio",
+    surfaceScheme: "dark",
+    description: "Classic studio wallpaper default backdrop with crisp contrast",
+  },
   dark: {
     id: "dark",
     label: "Dark",
     surfaceScheme: "dark",
-    description: "Atmospheric wallpaper backdrop for rich nocturnal glass contrast",
+    description: "Nocturnal optical prism ribbons for high-contrast dispersion",
   },
   light: {
     id: "light",
     label: "Light",
     surfaceScheme: "light",
-    description: "Bright daylight mesh with vivid orbs for testing light-mode glass",
+    description: "Bright frosted-glass daylight gallery with pastel caustic rays",
   },
   text: {
     id: "text",
@@ -604,15 +635,45 @@ export const STAGE_BACKDROP_PRESETS: Record<StageBackdropMode, StageBackdropMeta
     id: "image",
     label: "Image",
     surfaceScheme: "dark",
-    description: "Custom uploaded photo or high-detail scenic test artwork",
+    description: "Custom uploaded photo or architectural glass test artwork",
+  },
+  aurora: {
+    id: "aurora",
+    label: "Aurora",
+    surfaceScheme: "dark",
+    description: "Emerald, cyan & violet aurora borealis over dark obsidian water",
+  },
+  neon: {
+    id: "neon",
+    label: "Neon",
+    surfaceScheme: "dark",
+    description: "Rain-slicked slate glass facade with amber & cobalt reflections",
+  },
+  marble: {
+    id: "marble",
+    label: "Marble",
+    surfaceScheme: "dark",
+    description: "Nero Marquina charcoal marble with burnished champagne veins",
+  },
+  botanical: {
+    id: "botanical",
+    label: "Botanical",
+    surfaceScheme: "dark",
+    description: "Sunlit emerald conservatory foliage & misted glasshouse arches",
+  },
+  horizon: {
+    id: "horizon",
+    label: "Horizon",
+    surfaceScheme: "dark",
+    description: "Sculpted twilight desert dunes with warm amber-indigo contrast",
   },
 };
 
 export function normalizeStageBackdropMode(raw: unknown): StageBackdropMode {
-  if (raw === "dark" || raw === "light" || raw === "text" || raw === "image") {
-    return raw;
+  if (typeof raw === "string" && (STAGE_BACKDROP_ORDER as readonly string[]).includes(raw)) {
+    return raw as StageBackdropMode;
   }
-  return "dark";
+  return DEFAULT_STAGE_BACKDROP_MODE;
 }
 
 // ── Split Action Button Kinematics ────────────────────────────────────────────

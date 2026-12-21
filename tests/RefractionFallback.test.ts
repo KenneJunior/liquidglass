@@ -171,3 +171,93 @@ test("computeFallbackLensStyle adapts bevel, meniscus, grain, and bezel size for
   assert.match(firefoxLight.meniscusShadow, /rgba\(15,23,42/);
   assert.ok(firefoxLight.bezelPx <= 12, `Expected small-pill bezel cap <= 12, got ${firefoxLight.bezelPx}`);
 });
+
+test("setSimulatedBackdropEngine overrides engine detection and fallback flag cleanly", async () => {
+  const {
+    describeSimulatedEngine,
+    getSimulatedBackdropEngine,
+    resolveEffectiveBackdropEngine,
+    setSimulatedBackdropEngine,
+    shouldUseFallbackBackdrop,
+  } = await import("../src/core/RefractionFallback.ts");
+
+  const prev = getSimulatedBackdropEngine();
+  try {
+    setSimulatedBackdropEngine("webkit-safari");
+    assert.equal(getSimulatedBackdropEngine(), "webkit-safari");
+    assert.equal(getForceFallbackPreview(), true);
+    assert.equal(shouldUseFallbackBackdrop(true), true);
+    assert.equal(resolveEffectiveBackdropEngine("chromium-svg"), "webkit-safari");
+    assert.match(describeSimulatedEngine("webkit-safari", "chromium-svg").label, /Safari/);
+
+    setSimulatedBackdropEngine("gecko-firefox");
+    assert.equal(getSimulatedBackdropEngine(), "gecko-firefox");
+    assert.equal(shouldUseFallbackBackdrop(true), true);
+    assert.equal(resolveEffectiveBackdropEngine("chromium-svg"), "gecko-firefox");
+    assert.match(describeSimulatedEngine("gecko-firefox", "chromium-svg").hint, /Gecko/);
+
+    setSimulatedBackdropEngine("css-basic");
+    assert.equal(getSimulatedBackdropEngine(), "css-basic");
+    assert.equal(shouldUseFallbackBackdrop(true), true);
+    assert.equal(resolveEffectiveBackdropEngine("chromium-svg"), "css-basic");
+    assert.match(describeSimulatedEngine("css-basic", "chromium-svg").label, /CSS/);
+
+    setSimulatedBackdropEngine("chromium-svg");
+    assert.equal(getForceFallbackPreview(), false);
+    assert.equal(shouldUseFallbackBackdrop(true), false);
+    assert.equal(shouldUseFallbackBackdrop(false), true);
+    assert.equal(resolveEffectiveBackdropEngine("gecko-firefox"), "chromium-svg");
+
+    setSimulatedBackdropEngine(null);
+    assert.equal(getSimulatedBackdropEngine(), null);
+    assert.equal(getForceFallbackPreview(), false);
+    assert.equal(shouldUseFallbackBackdrop(true), false);
+    assert.equal(resolveEffectiveBackdropEngine("chromium-svg"), "chromium-svg");
+  } finally {
+    setSimulatedBackdropEngine(prev);
+  }
+});
+
+test("legacy setForceFallbackPreview(false) clears any simulated fallback engine", async () => {
+  const {
+    getSimulatedBackdropEngine,
+    setSimulatedBackdropEngine,
+  } = await import("../src/core/RefractionFallback.ts");
+  try {
+    setSimulatedBackdropEngine("gecko-firefox");
+    assert.equal(getForceFallbackPreview(), true);
+    setForceFallbackPreview(false);
+    assert.equal(getForceFallbackPreview(), false);
+    assert.equal(getSimulatedBackdropEngine(), null);
+  } finally {
+    setSimulatedBackdropEngine(null);
+  }
+});
+
+test("library components and ShatterEngine honor isReducedMotionActive instead of bypassing via matchMedia", () => {
+  const files = [
+    "src/components/selectMenu.ts",
+    "src/components/button.ts",
+    "src/components/dropdownMenu.ts",
+    "src/components/menu.ts",
+    "src/components/toast.ts",
+    "src/components/modal.ts",
+    "src/components/dock.ts",
+    "src/components/popoverMenu.ts",
+    "src/effects/ShatterEngine.ts",
+  ];
+  for (const rel of files) {
+    const content = fs.readFileSync(path.resolve(rel), "utf8");
+    assert.equal(
+      /matchMedia\??\(["']\(prefers-reduced-motion:\s*reduce\)["']\)\.matches/.test(content),
+      false,
+      `${rel} must use isReducedMotionActive() instead of reading matchMedia directly`
+    );
+    assert.equal(
+      content.includes("isReducedMotionActive()"),
+      true,
+      `${rel} should call isReducedMotionActive()`
+    );
+  }
+});
+

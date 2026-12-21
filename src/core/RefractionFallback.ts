@@ -91,15 +91,123 @@ export interface FallbackLensStyle {
   prefersWebkitMask: boolean;
 }
 
+export type SimulatedBackdropEngine = BackdropEngine | null;
+
 let runtimeForceFallbackPreview = false;
+let runtimeSimulatedEngine: SimulatedBackdropEngine = null;
+
+export function getSimulatedBackdropEngine(): SimulatedBackdropEngine {
+  return runtimeSimulatedEngine;
+}
+
+export function setSimulatedBackdropEngine(
+  engine: SimulatedBackdropEngine
+): SimulatedBackdropEngine {
+  if (
+    engine === "chromium-svg" ||
+    engine === "webkit-safari" ||
+    engine === "gecko-firefox" ||
+    engine === "css-basic"
+  ) {
+    runtimeSimulatedEngine = engine;
+    runtimeForceFallbackPreview = engine !== "chromium-svg";
+  } else {
+    runtimeSimulatedEngine = null;
+    runtimeForceFallbackPreview = false;
+  }
+  return runtimeSimulatedEngine;
+}
 
 export function getForceFallbackPreview(): boolean {
-  return runtimeForceFallbackPreview;
+  return (
+    runtimeForceFallbackPreview ||
+    (runtimeSimulatedEngine !== null && runtimeSimulatedEngine !== "chromium-svg")
+  );
 }
 
 export function setForceFallbackPreview(enabled: boolean): boolean {
-  runtimeForceFallbackPreview = Boolean(enabled);
+  const next = Boolean(enabled);
+  runtimeForceFallbackPreview = next;
+  if (!next) {
+    runtimeSimulatedEngine = null;
+  }
   return runtimeForceFallbackPreview;
+}
+
+export function resolveEffectiveBackdropEngine(
+  detected?: BackdropEngine
+): BackdropEngine {
+  if (runtimeSimulatedEngine !== null) {
+    return runtimeSimulatedEngine;
+  }
+  if (runtimeForceFallbackPreview) {
+    return "css-basic";
+  }
+  return detected ?? detectBackdropEngine();
+}
+
+export function shouldUseFallbackBackdrop(
+  supportsSvgBackdrop: boolean
+): boolean {
+  if (runtimeSimulatedEngine !== null) {
+    if (runtimeSimulatedEngine === "chromium-svg") {
+      return !supportsSvgBackdrop;
+    }
+    return true;
+  }
+  return !supportsSvgBackdrop || runtimeForceFallbackPreview;
+}
+
+export function describeSimulatedEngine(
+  simulated: SimulatedBackdropEngine,
+  detected?: BackdropEngine
+): {
+  label: string;
+  hint: string;
+  isSimulated: boolean;
+  effectiveEngine: BackdropEngine;
+} {
+  const effectiveEngine =
+    simulated !== null ? simulated : detected ?? detectBackdropEngine();
+  const isSimulated = simulated !== null;
+
+  switch (effectiveEngine) {
+    case "webkit-safari": {
+      const p = getFallbackEngineProfile("webkit-safari");
+      return {
+        label: isSimulated ? "Safari (Sim)" : "Safari Lens",
+        hint: `WebKit lens-rim: blur ×${p.blurFactor.toFixed(2)}, sat ×${p.saturationFactor.toFixed(2)}, rim ×${p.rimScaleFactor.toFixed(2)}`,
+        isSimulated,
+        effectiveEngine,
+      };
+    }
+    case "gecko-firefox": {
+      const p = getFallbackEngineProfile("gecko-firefox");
+      return {
+        label: isSimulated ? "Firefox (Sim)" : "Firefox Lens",
+        hint: `Gecko lens-rim: blur ×${p.blurFactor.toFixed(2)}, sat ×${p.saturationFactor.toFixed(2)}, rim ×${p.rimScaleFactor.toFixed(2)}`,
+        isSimulated,
+        effectiveEngine,
+      };
+    }
+    case "css-basic": {
+      const p = getFallbackEngineProfile("css-basic");
+      return {
+        label: isSimulated ? "CSS Basic (Sim)" : "CSS Lens",
+        hint: `No SVG url(): blur ×${p.blurFactor.toFixed(2)}, sat ×${p.saturationFactor.toFixed(2)}, dual-rim fallback`,
+        isSimulated,
+        effectiveEngine,
+      };
+    }
+    case "chromium-svg":
+    default:
+      return {
+        label: isSimulated ? "Chromium (Sim)" : "Chromium SVG",
+        hint: "Native SVG Snell displacement & chromatic split",
+        isSimulated,
+        effectiveEngine: "chromium-svg",
+      };
+  }
 }
 
 /**

@@ -169,16 +169,26 @@ test("resolveModalDimensions applies size presets and clamps custom width and ra
   assert.equal(customMin.radius, 10);
 });
 
-test("normalizeStageBackdropMode validates dark, light, text, and image modes", () => {
+test("normalizeStageBackdropMode validates studio default, dark, light, text, image, and extra backdrops", () => {
+  assert.equal(normalizeStageBackdropMode("studio"), "studio");
   assert.equal(normalizeStageBackdropMode("dark"), "dark");
   assert.equal(normalizeStageBackdropMode("light"), "light");
   assert.equal(normalizeStageBackdropMode("text"), "text");
   assert.equal(normalizeStageBackdropMode("image"), "image");
-  assert.equal(normalizeStageBackdropMode("invalid"), "dark");
-  assert.equal(normalizeStageBackdropMode(undefined), "dark");
+  assert.equal(normalizeStageBackdropMode("aurora"), "aurora");
+  assert.equal(normalizeStageBackdropMode("neon"), "neon");
+  assert.equal(normalizeStageBackdropMode("marble"), "marble");
+  assert.equal(normalizeStageBackdropMode("botanical"), "botanical");
+  assert.equal(normalizeStageBackdropMode("horizon"), "horizon");
+  assert.equal(normalizeStageBackdropMode("invalid"), "studio");
+  assert.equal(normalizeStageBackdropMode(undefined), "studio");
 
+  assert.equal(STAGE_BACKDROP_PRESETS.studio.label, "Studio");
+  assert.equal(STAGE_BACKDROP_PRESETS.dark.surfaceScheme, "dark");
   assert.equal(STAGE_BACKDROP_PRESETS.light.surfaceScheme, "light");
   assert.equal(STAGE_BACKDROP_PRESETS.text.surfaceScheme, "dark");
+  assert.equal(STAGE_BACKDROP_PRESETS.aurora.surfaceScheme, "dark");
+  assert.equal(STAGE_BACKDROP_PRESETS.horizon.surfaceScheme, "dark");
 });
 
 test("computeDockPressImpulse depresses tray and tilts directionally toward pressed side", () => {

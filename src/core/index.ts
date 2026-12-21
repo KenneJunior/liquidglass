@@ -44,13 +44,19 @@ export {
   computeEcoRefractionProfile,
   computeScaledBakeDimensions,
   detectBackdropEngine,
+  describeSimulatedEngine,
   getFallbackEngineProfile,
   computeFallbackLensStyle,
   getForceFallbackPreview,
   setForceFallbackPreview,
+  getSimulatedBackdropEngine,
+  setSimulatedBackdropEngine,
+  resolveEffectiveBackdropEngine,
+  shouldUseFallbackBackdrop,
 } from "./RefractionFallback.ts";
 export type {
   BackdropEngine,
+  SimulatedBackdropEngine,
   EcoRefractionProfile,
   FallbackThemeMode,
   FallbackEngineProfile,
@@ -123,4 +129,42 @@ export {
   isAmbientMotionPaused,
 } from "./RuntimeScheduler.ts";
 export type { TickerCallback } from "./RuntimeScheduler.ts";
-
+export {
+  DEFAULT_PRESET_CATEGORY,
+  PRESET_SHARE_SCHEMA,
+  PRESET_SHARE_PARAM,
+  normalizePresetCategory,
+  parsePresetTags,
+  collectPresetCategoryCounts,
+  collectPresetTagCounts,
+  filterCustomPresetEntries,
+  computeIntensityProfile,
+  encodePresetSharePayload,
+  decodePresetSharePayload,
+  buildPresetShareUrl,
+  extractPresetTokenFromUrl,
+} from "./PresetUtils.ts";
+export type {
+  CustomPresetRecord,
+  PresetFilterOptions,
+  OpticalIntensitySnapshot,
+  SharedPresetPayload,
+} from "./PresetUtils.ts";
+export {
+  cloneStockAssets,
+  computeStockStats7D,
+  computeSmoothSplinePath,
+  computeStockChartScene,
+  findNearestChartIndex,
+  stepSimulatedMarketTick,
+} from "./StockChartUtils.ts";
+export type {
+  StockPricePoint,
+  StockCardAsset,
+  StockStats7D,
+  ChartBounds,
+  ChartCoordinatePoint,
+  ChartGridTick,
+  StockChartSeriesLayout,
+  StockChartScene,
+} from "./StockChartUtils.ts";
