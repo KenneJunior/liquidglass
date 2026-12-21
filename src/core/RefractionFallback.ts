@@ -70,6 +70,8 @@ export interface FallbackLensStyle {
   innerMeniscusFilter: string;
   /** Scale transform applied to the perimeter lens ring to bend edges visibly. */
   rimScale: number;
+  /** Secondary inner meniscus scale bridging magnified rim into frosted core. */
+  meniscusScale: number;
   /** Pointer-tracked parallax translation (px) for the lens ring. */
   parallaxX: number;
   parallaxY: number;
@@ -77,6 +79,8 @@ export interface FallbackLensStyle {
   bezelPx: number;
   /** Specular crescent CSS background gradient string. */
   prismGradient: string;
+  /** Opposite-edge transmitted caustic bounce gradient matching primary light vector. */
+  causticGradient: string;
   /** Directional outer bevel rim gradient for hollow 1-2px glass lip. */
   bevelGradient: string;
   /** Layered inset box-shadow recreating Fresnel edge + gentle chromatic rim. */
@@ -318,20 +322,20 @@ export function getFallbackEngineProfile(
       return {
         engine: "webkit-safari",
         blurFactor: 1.08,
-        saturationFactor: 1.06,
-        rimScaleFactor: 1.08,
+        saturationFactor: 1.1,
+        rimScaleFactor: 1.12,
         prefersWebkitMask: true,
-        rimContrast: 1.07,
+        rimContrast: 1.08,
         dualRimEnabled: true,
       };
     case "gecko-firefox":
       return {
         engine: "gecko-firefox",
         blurFactor: 0.9,
-        saturationFactor: 1.12,
-        rimScaleFactor: 1.12,
+        saturationFactor: 1.15,
+        rimScaleFactor: 1.16,
         prefersWebkitMask: false,
-        rimContrast: 1.09,
+        rimContrast: 1.1,
         dualRimEnabled: true,
       };
     case "chromium-svg":
@@ -435,6 +439,7 @@ export function computeFallbackLensStyle(
     ((ior - 1) * 0.065 + scale * 0.022) * thicknessFactor * profile.rimScaleFactor;
   const bendStrength = clamp(rawBend, 0.03, 0.16);
   const rimScale = Number((1 + bendStrength).toFixed(3));
+  const meniscusScale = Number((1 + bendStrength * 0.45).toFixed(3));
   const parallaxAmp = clamp(scale * 2.1 * thicknessFactor, 1.5, 6.8);
   const parallaxX = Number((aimX * parallaxAmp).toFixed(2));
   const parallaxY = Number((aimY * parallaxAmp).toFixed(2));
@@ -445,30 +450,42 @@ export function computeFallbackLensStyle(
   const baseBackdropFilter = `blur(${baseBlur.toFixed(1)}px) saturate(${(baseSat * 100).toFixed(0)}%) brightness(${(bri * 100).toFixed(0)}%)`;
 
   // Edge ring keeps crisper blur & boosted saturation/contrast to emulate Snell curvature
-  const rimBlur = Math.max(0.4, baseBlur * (engine === "gecko-firefox" ? 0.3 : 0.36));
-  const rimSat = clamp(baseSat * 1.18, 1.0, 4.4);
-  const rimBri = clamp(bri * (isLight ? 1.03 : 1.06), 0.5, 2.2);
+  const rimBlur = Math.max(0.35, baseBlur * (engine === "gecko-firefox" ? 0.26 : 0.32));
+  const rimSat = clamp(baseSat * 1.22, 1.0, 4.4);
+  const rimBri = clamp(bri * (isLight ? 1.02 : 1.07), 0.5, 2.2);
   const rimBackdropFilter = `blur(${rimBlur.toFixed(1)}px) saturate(${(rimSat * 100).toFixed(0)}%) brightness(${(rimBri * 100).toFixed(0)}%) contrast(${profile.rimContrast.toFixed(2)})`;
 
   // Secondary inner meniscus filter provides smooth transition between crisp rim and frosted core
-  const meniscusBlur = Math.max(0.8, baseBlur * 0.62);
-  const innerMeniscusFilter = `blur(${meniscusBlur.toFixed(1)}px) saturate(${(clamp(baseSat * 1.09, 0.8, 4.2) * 100).toFixed(0)}%) brightness(${(bri * 100).toFixed(0)}%)`;
+  const meniscusBlur = Math.max(0.7, baseBlur * 0.58);
+  const innerMeniscusFilter = `blur(${meniscusBlur.toFixed(1)}px) saturate(${(clamp(baseSat * 1.11, 0.8, 4.2) * 100).toFixed(0)}%) brightness(${(bri * 100).toFixed(0)}%)`;
 
   const angleDeg = Number((((Math.atan2(aimY, aimX) * 180) / Math.PI) + 90).toFixed(1));
   const spotX = (50 + aimX * 36).toFixed(1);
   const spotY = (50 + aimY * 36).toFixed(1);
+  const causticX = (50 - aimX * 38).toFixed(1);
+  const causticY = (50 - aimY * 38).toFixed(1);
 
-  const caAlpha = clamp(ab * (isLight ? 0.1 : 0.125), 0, 0.34);
-  const specHi = clamp((isLight ? 0.28 : 0.18) + spec * (isLight ? 0.38 : 0.34), 0.1, 0.72);
-  const specMid = clamp((isLight ? 0.08 : 0.06) + spec * 0.14, 0.04, 0.3);
+  const caAlpha = clamp(ab * (isLight ? 0.115 : 0.14), 0, 0.36);
+  const specHi = clamp((isLight ? 0.2 : 0.16) + spec * (isLight ? 0.28 : 0.26), 0.1, 0.62);
+  const specMid = clamp((isLight ? 0.04 : 0.04) + spec * 0.08, 0.02, 0.18);
 
   const prismGradient = [
-    `radial-gradient(120% 90% at ${spotX}% ${spotY}%, rgba(255,255,255,${specHi.toFixed(3)}) 0%, rgba(255,255,255,${specMid.toFixed(3)}) 28%, transparent 62%)`,
-    `conic-gradient(from ${angleDeg}deg at 50% 50%, rgba(255,255,255,${(spec * (isLight ? 0.32 : 0.26)).toFixed(3)}) 0deg, rgba(125,211,252,${(caAlpha * 0.85).toFixed(3)}) 68deg, transparent 132deg, rgba(255,255,255,${(spec * (isLight ? 0.18 : 0.14)).toFixed(3)}) 185deg, rgba(196,181,253,${(caAlpha * 0.78).toFixed(3)}) 265deg, rgba(253,186,116,${(caAlpha * 0.45).toFixed(3)}) 320deg, rgba(255,255,255,${(spec * (isLight ? 0.32 : 0.26)).toFixed(3)}) 360deg)`,
+    `radial-gradient(78% 58% at ${spotX}% ${spotY}%, rgba(255,255,255,${specHi.toFixed(3)}) 0%, rgba(255,255,255,${specMid.toFixed(3)}) 24%, transparent 50%)`,
+    `conic-gradient(from ${angleDeg}deg at 50% 50%, rgba(255,255,255,${(spec * (isLight ? 0.24 : 0.2)).toFixed(3)}) 0deg, rgba(125,211,252,${(caAlpha * 0.85).toFixed(3)}) 68deg, transparent 132deg, rgba(255,255,255,${(spec * (isLight ? 0.12 : 0.1)).toFixed(3)}) 185deg, rgba(196,181,253,${(caAlpha * 0.78).toFixed(3)}) 265deg, rgba(253,186,116,${(caAlpha * 0.45).toFixed(3)}) 320deg, rgba(255,255,255,${(spec * (isLight ? 0.24 : 0.2)).toFixed(3)}) 360deg)`,
   ].join(", ");
 
-  const bevelLipHi = clamp((isLight ? 0.65 : 0.48) + spec * 0.28, 0.25, 0.92);
-  const bevelLipShade = isLight ? "rgba(15,23,42,0.16)" : "rgba(255,255,255,0.08)";
+  // Opposite-edge internal caustic bounce matching Chromium's directional caustic projection
+  const causticAlpha = clamp((ior - 1) * 0.09 + scale * 0.04, 0.04, 0.22);
+  const causticCool = isLight
+    ? `rgba(99,102,241,${(causticAlpha * 0.42).toFixed(3)})`
+    : `rgba(186,230,253,${(causticAlpha * 0.82).toFixed(3)})`;
+  const causticWarm = isLight
+    ? `rgba(15,23,42,${(causticAlpha * 0.2).toFixed(3)})`
+    : `rgba(255,255,255,${(causticAlpha * 0.56).toFixed(3)})`;
+  const causticGradient = `radial-gradient(64% 52% at ${causticX}% ${causticY}%, ${causticWarm} 0%, ${causticCool} 22%, transparent 52%)`;
+
+  const bevelLipHi = clamp((isLight ? 0.58 : 0.52) + spec * 0.28, 0.25, 0.94);
+  const bevelLipShade = isLight ? "rgba(15,23,42,0.2)" : "rgba(255,255,255,0.09)";
   const bevelGradient = [
     `conic-gradient(from ${angleDeg}deg at 50% 50%`,
     `rgba(255,255,255,${bevelLipHi.toFixed(3)}) 0deg`,
@@ -481,11 +498,11 @@ export function computeFallbackLensStyle(
   ].join(", ");
 
   const rimShadows = [
-    `inset 0 1px 0 rgba(255,255,255,${clamp((isLight ? 0.48 : 0.24) + spec * 0.36, 0.2, 0.85).toFixed(2)})`,
+    `inset 0 1px 0 rgba(255,255,255,${clamp((isLight ? 0.52 : 0.28) + spec * 0.34, 0.2, 0.88).toFixed(2)})`,
     isLight
-      ? `inset 0 -1px 1px rgba(15,23,42,${clamp(0.08 + spec * 0.06, 0.06, 0.16).toFixed(2)})`
+      ? `inset 0 -1px 1.5px rgba(15,23,42,${clamp(0.11 + spec * 0.06, 0.08, 0.19).toFixed(2)})`
       : `inset 0 -1px 1px rgba(255,255,255,${clamp(0.08 + spec * 0.12, 0.06, 0.26).toFixed(2)})`,
-    `inset 0 0 ${Math.round(bezelPx * 0.65)}px rgba(255,255,255,${clamp((isLight ? 0.16 : 0.07) + spec * 0.11, 0.05, 0.28).toFixed(2)})`,
+    `inset 0 0 ${Math.round(bezelPx * 0.65)}px ${isLight ? "rgba(15,23,42," + clamp(0.05 + spec * 0.04, 0.04, 0.11).toFixed(2) + ")" : "rgba(255,255,255," + clamp(0.07 + spec * 0.11, 0.05, 0.28).toFixed(2) + ")"}`,
   ];
   if (caAlpha > 0.01) {
     rimShadows.push(
@@ -496,7 +513,7 @@ export function computeFallbackLensStyle(
 
   const meniscusDepthAlpha = clamp(0.08 + (thickness / 320) * 0.16, 0.08, 0.24);
   const meniscusShadow = isLight
-    ? `inset 0 0 ${Math.max(8, Math.round(bezelPx * 0.9))}px rgba(15,23,42,${(meniscusDepthAlpha * 0.48).toFixed(3)}), inset 0 1.5px 0 rgba(255,255,255,0.68)`
+    ? `inset 0 0 ${Math.max(8, Math.round(bezelPx * 0.9))}px rgba(15,23,42,${(meniscusDepthAlpha * 0.58).toFixed(3)}), inset 0 1.5px 0 rgba(255,255,255,0.72)`
     : `inset 0 0 ${Math.max(8, Math.round(bezelPx * 0.9))}px rgba(255,255,255,${(meniscusDepthAlpha * 0.75).toFixed(3)}), inset 0 -2px ${Math.max(6, Math.round(bezelPx * 0.55))}px rgba(2,6,23,${(meniscusDepthAlpha * 1.15).toFixed(3)})`;
 
   const grainOpacity = Number(clamp(grain * 0.22, 0, 0.22).toFixed(3));
@@ -507,10 +524,12 @@ export function computeFallbackLensStyle(
     rimBackdropFilter,
     innerMeniscusFilter,
     rimScale,
+    meniscusScale,
     parallaxX,
     parallaxY,
     bezelPx,
     prismGradient,
+    causticGradient,
     bevelGradient,
     rimBoxShadow: rimShadows.join(", "),
     meniscusShadow,

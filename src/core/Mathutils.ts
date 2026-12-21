@@ -10,6 +10,8 @@
  *
  * These utilities handle all the optics calculations needed for the glass effects.
  */
+import { opticalKernel } from "./OpticalKernel.ts";
+
 export class MathUtils {
     /**
      * Clamp a value between min and max bounds
@@ -89,100 +91,15 @@ export class MathUtils {
     }
 
     /**
-     * Exact 1D Felzenszwalb-Huttenlocher squared Euclidean distance transform pass.
-     */
-    private static edt1D(
-        f: Float32Array,
-        out: Float32Array,
-        n: number,
-        v: Int32Array,
-        z: Float32Array
-    ): void {
-        const INF = 1e12;
-        let k = 0;
-        v[0] = 0;
-        z[0] = -INF;
-        z[1] = INF;
-
-        for (let q = 1; q < n; q++) {
-            const fq = f[q] + q * q;
-            let vk = v[k];
-            let s = (fq - (f[vk] + vk * vk)) / (2 * q - 2 * vk);
-            while (k > 0 && s <= z[k]) {
-                k--;
-                vk = v[k];
-                s = (fq - (f[vk] + vk * vk)) / (2 * q - 2 * vk);
-            }
-            k++;
-            v[k] = q;
-            z[k] = s;
-            z[k + 1] = INF;
-        }
-
-        k = 0;
-        for (let q = 0; q < n; q++) {
-            while (z[k + 1] < q) k++;
-            const dx = q - v[k];
-            out[q] = dx * dx + f[v[k]];
-        }
-    }
-
-    /**
      * Compute a 2D Euclidean distance field (in px from mask boundary) from an RGBA pixel buffer.
+     * Delegates to the single-source `opticalKernel` with pooled EDT scratch arrays.
      */
     public static computeAlphaDistanceField(
         srcData: Uint8ClampedArray,
         W: number,
         H: number
     ): Float32Array {
-        const INF = 1e12;
-        const size = W * H;
-        const dist = new Float32Array(size);
-
-        for (let i = 0; i < size; i++) {
-            const a = srcData[i * 4 + 3];
-            dist[i] = a >= 128 ? INF : 0;
-        }
-
-        const maxDim = Math.max(W, H);
-        const f = new Float32Array(maxDim);
-        const out = new Float32Array(maxDim);
-        const v = new Int32Array(maxDim);
-        const z = new Float32Array(maxDim + 1);
-
-        // Pass 1: columns
-        for (let x = 0; x < W; x++) {
-            for (let y = 0; y < H; y++) {
-                f[y] = dist[y * W + x];
-            }
-            this.edt1D(f, out, H, v, z);
-            for (let y = 0; y < H; y++) {
-                dist[y * W + x] = out[y];
-            }
-        }
-
-        // Pass 2: rows
-        for (let y = 0; y < H; y++) {
-            const rowOff = y * W;
-            for (let x = 0; x < W; x++) {
-                f[x] = dist[rowOff + x];
-            }
-            this.edt1D(f, out, W, v, z);
-            for (let x = 0; x < W; x++) {
-                const rawDist = Math.sqrt(out[x]);
-                const borderDist = Math.min(
-                    x + 0.5,
-                    W - x - 0.5,
-                    y + 0.5,
-                    H - y - 0.5
-                );
-                const a = srcData[(rowOff + x) * 4 + 3];
-                const subPixelBias = a > 0 && a < 255 ? (a / 255 - 0.5) * 0.65 : 0;
-                dist[rowOff + x] = Math.max(0, Math.min(rawDist, borderDist) + subPixelBias);
-            }
-        }
-
-        return dist;
+        return opticalKernel.computeAlphaDistanceField(srcData, W, H);
     }
 
     private static drawMaskContained(
@@ -338,23 +255,9 @@ export class MathUtils {
     }
 
     /**
-     * Smooth Hermite interpolation between 0 and 1.
-     */
-    private static smoothstep(edge0: number, edge1: number, x: number): number {
-        const t = this.clamp((x - edge0) / (edge1 - edge0), 0, 1);
-        return t * t * (3 - 2 * t);
-    }
-
-    /**
      * Calculate 1D refraction profile using Snell's law with exact analytical
      * surface derivative, Schlick Fresnel attenuation, and smooth TIR roll-off.
-     *
-     * @param gt Glass thickness at peak
-     * @param bw Bezel (edge transition) width
-     * @param ri Refractive index of glass
-     * @param samples Number of sample points. Default: 128
-     * @param curvature Super-ellipse dome exponent. Default: 4
-     * @return Float32Array of displacement values for contiguous memory mapping
+     * Delegates to the single-source `opticalKernel`.
      */
     public static calculateDisplacementMap1D(
         gt: number,
@@ -363,62 +266,7 @@ export class MathUtils {
         samples = 128,
         curvature = 4
     ): Float32Array {
-        const safeRi = Math.max(1, ri);
-        const eta = 1 / safeRi;
-        const etaSq = eta * eta;
-        const p = Math.max(1.2, curvature);
-        const f0 = Math.pow((safeRi - 1) / (safeRi + 1), 2);
-
-        const result = new Float32Array(samples);
-
-        for (let i = 0; i < samples; i++) {
-            const x = i / samples;
-            if (x <= 1e-5) continue;
-
-            const u = 1 - x;
-            const y = Math.pow(1 - Math.pow(u, p), 1 / p);
-            if (y <= 1e-5) continue;
-
-            // Exact analytical derivative of (1 - (1 - x)^p)^(1/p): ((1 - x) / y)^(p - 1)
-            const dy = u <= 1e-6 ? 0 : Math.pow(u / Math.max(y, 1e-4), p - 1);
-            const dySq = dy * dy;
-
-            // cos^2(i) = ny^2 = 1 / (dy^2 + 1)
-            const cosISq = 1 / (dySq + 1);
-
-            // Snell's law discriminant: k = 1 - eta^2 * sin^2(i)
-            const k = 1 - etaSq * (1 - cosISq);
-
-            if (k > 0) {
-                const mag = Math.sqrt(dySq + 1);
-                const nx = -dy / mag;
-                const ny = -1 / mag; // -cos(i)
-
-                const sqrtk = Math.sqrt(k);
-                const c = eta * ny + sqrtk;
-
-                const rf0 = -c * nx;
-                const rf1 = eta - c * ny;
-
-                if (rf1 !== 0) {
-                    const cosI = 1 / mag;
-                    const fresnelReflect = f0 + (1 - f0) * Math.pow(1 - cosI, 5);
-                    const transmission = 1 - fresnelReflect * 0.55;
-                    const tirFade = this.smoothstep(0, 0.085, k);
-                    const boundaryFeather = this.smoothstep(0, 0.035, x);
-
-                    const rawDisp = rf0 * ((y * bw + gt) / rf1);
-                    const maxAllowed = Math.max(gt * 1.5, bw * 1.5);
-                    result[i] =
-                        this.clamp(rawDisp, -maxAllowed, maxAllowed) *
-                        tirFade *
-                        transmission *
-                        boundaryFeather;
-                }
-            }
-        }
-
-        return result;
+        return opticalKernel.calculateDisplacementMap1D(gt, bw, ri, samples, curvature);
     }
 
     /**
@@ -429,24 +277,7 @@ export class MathUtils {
         edgeDist: number,
         bw: number
     ): number {
-        const profileLen = profile.length - 1;
-        const exactIdx = this.clamp(edgeDist / Math.max(1, bw), 0, 1) * profileLen;
-        const idxLow = Math.floor(exactIdx);
-        const idxHigh = Math.min(idxLow + 1, profileLen);
-        const fraction = exactIdx - idxLow;
-        return profile[idxLow] * (1 - fraction) + profile[idxHigh] * fraction;
-    }
-
-    /**
-     * Interleaved Gradient Noise (triangular PDF in [-0.5, +0.5]) to eliminate
-     * 8-bit quantization banding in SVG feDisplacementMap ramps.
-     */
-    private static ignTriangular(x: number, y: number): number {
-        const f1 = (0.06711056 * x + 0.00583715 * y) % 1;
-        const n1 = (52.9829189 * f1) % 1;
-        const f2 = (0.06711056 * (x + 17) + 0.00583715 * (y + 31)) % 1;
-        const n2 = (52.9829189 * f2) % 1;
-        return (n1 + n2 - 1) * 0.5;
+        return opticalKernel.sampleProfile(profile, edgeDist, bw);
     }
 
     /**
@@ -463,23 +294,7 @@ export class MathUtils {
         px = 0,
         py = 0
     ): void {
-        if (Math.abs(dVal) < 1e-4 || op <= 0) {
-            data[idx] = 128;
-            data[idx + 1] = 128;
-            return;
-        }
-        const normDisp = dVal / safeMaxD;
-        const dX = inx * normDisp;
-        const dY = iny * normDisp;
-        const dither = this.ignTriangular(px, py);
-        data[idx] = Math.max(
-            0,
-            Math.min(255, Math.round(128 + dX * 127 * op + dither))
-        );
-        data[idx + 1] = Math.max(
-            0,
-            Math.min(255, Math.round(128 + dY * 127 * op - dither))
-        );
+        opticalKernel.writeDispPixel(data, idx, inx, iny, dVal, safeMaxD, op, px, py);
     }
 
     /**
