@@ -12,7 +12,7 @@ import type {
   FilterCacheResult,
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import { MathUtils } from "../core/Mathutils.ts";
 import {
   isLightCssColor,
@@ -486,7 +486,7 @@ export class LiquidGlassSwitch {
     const result = await buildGlassFilterAsync(fakeEl, opts);
 
     if (this.isDestroyed) {
-      result.svg.remove();
+      releaseFilterResult(result);
       return;
     }
 
@@ -988,7 +988,7 @@ export class LiquidGlassSwitch {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.container.innerHTML = "";
   }
 }

@@ -15,7 +15,8 @@ import type {
   LiquidGlassOptions,
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
+import { serializeOpticalMapKey } from "../core/LruCache.ts";
 import { MathUtils } from "../core/Mathutils.ts";
 import {
   computeCardHoverGlow,
@@ -32,7 +33,9 @@ import {
   isReducedMotionActive,
 } from "../core/PerformanceUtils.ts";
 import {
+  computeEcoRefractionProfile,
   computeFallbackLensStyle,
+  computeScaledBakeDimensions,
   detectBackdropEngine,
   getForceFallbackPreview,
 } from "../core/RefractionFallback.ts";
@@ -72,6 +75,8 @@ export class LiquidGlassSurface {
   private _causticLayer?: HTMLDivElement;
   private _fallbackLens?: HTMLDivElement;
   private _fallbackPrism?: HTMLDivElement;
+  private _fallbackBevel?: HTMLDivElement;
+  private _fallbackGrain?: HTMLDivElement;
   private _filter?: FilterCacheResult;
   private _resizeObserver?: ResizeObserver;
   private _mutationObserver?: MutationObserver;
@@ -491,6 +496,32 @@ export class LiquidGlassSurface {
     this.refreshLiveVars();
   }
 
+  private _resolveFallbackTheme(): "dark" | "light" {
+    const themed = this.el.closest(".lg-light, .lg-dark, [data-lg-theme]");
+    if (themed) {
+      if (
+        themed.classList.contains("lg-light") ||
+        themed.getAttribute("data-lg-theme") === "light"
+      ) {
+        return "light";
+      }
+      if (
+        themed.classList.contains("lg-dark") ||
+        themed.getAttribute("data-lg-theme") === "dark"
+      ) {
+        return "dark";
+      }
+      if (
+        themed.getAttribute("data-lg-theme") === "auto" &&
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-color-scheme: light)").matches
+      ) {
+        return "light";
+      }
+    }
+    return "dark";
+  }
+
   private _removeFallbackLayers(): void {
     if (this._fallbackLens) {
       this._fallbackLens.remove();
@@ -499,6 +530,14 @@ export class LiquidGlassSurface {
     if (this._fallbackPrism) {
       this._fallbackPrism.remove();
       this._fallbackPrism = undefined;
+    }
+    if (this._fallbackBevel) {
+      this._fallbackBevel.remove();
+      this._fallbackBevel = undefined;
+    }
+    if (this._fallbackGrain) {
+      this._fallbackGrain.remove();
+      this._fallbackGrain = undefined;
     }
     this.el.removeAttribute("data-lg-fallback-mode");
     this.el.removeAttribute("data-lg-fallback-engine");
@@ -542,10 +581,54 @@ export class LiquidGlassSurface {
       this.el.insertBefore(prism, this._fallbackLens.nextSibling);
       this._fallbackPrism = prism;
     }
+    if (!this._fallbackBevel || !this._fallbackBevel.isConnected) {
+      const bevel = document.createElement("div");
+      bevel.className = "lg-fallback-bevel";
+      bevel.setAttribute("aria-hidden", "true");
+      bevel.style.cssText = [
+        "position:absolute",
+        "inset:0",
+        "border-radius:inherit",
+        "padding:1.5px",
+        "box-sizing:border-box",
+        "pointer-events:none",
+        "z-index:2",
+        "transform:translateZ(0)",
+        "-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0)",
+        "-webkit-mask-composite:xor",
+        "mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0)",
+        "mask-composite:exclude",
+      ].join(";");
+      this.el.insertBefore(bevel, this._fallbackPrism.nextSibling);
+      this._fallbackBevel = bevel;
+    }
+    if (!this._fallbackGrain || !this._fallbackGrain.isConnected) {
+      const grain = document.createElement("div");
+      grain.className = "lg-fallback-grain";
+      grain.setAttribute("aria-hidden", "true");
+      grain.style.cssText = [
+        "position:absolute",
+        "inset:0",
+        "border-radius:inherit",
+        "pointer-events:none",
+        "z-index:1",
+        "opacity:0",
+        "mix-blend-mode:overlay",
+        "background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+        "background-size:96px 96px",
+      ].join(";");
+      this.el.insertBefore(grain, this._fallbackBevel.nextSibling);
+      this._fallbackGrain = grain;
+    }
   }
 
   private _updateFallbackLensVisuals(aimX = 0, aimY = -0.35): void {
     this._ensureFallbackLayers();
+    const { W, H } = this._getElementBox();
+    const minDim = W > 0 && H > 0 ? Math.min(W, H) : undefined;
+    const theme = this._resolveFallbackTheme();
+    const engine = detectBackdropEngine();
+    const ecoActive = isEcoTierActive();
     const lensStyle = computeFallbackLensStyle({
       blur: Math.max(0, this.opts.backdrop.blur ?? 6),
       saturation: Math.max(0, this.opts.backdrop.saturation ?? 1.35),
@@ -553,11 +636,15 @@ export class LiquidGlassSurface {
       refractiveIndex: this.opts.refractiveIndex ?? 1.5,
       refractionScale: this.opts.refractionScale ?? 1.2,
       bezelWidth: this.opts.bezelWidth ?? 20,
+      glassThickness: this.opts.glassThickness ?? 110,
       specularAlpha: this.opts.specularAlpha ?? 0.65,
-      aberration: this.opts.aberration ?? 0.4,
+      aberration: ecoActive ? 0 : this.opts.aberration ?? 0.4,
+      grain: ecoActive ? 0 : this.opts.backdrop.grain ?? 0,
+      elementMinDim: minDim,
+      theme,
       aimX,
       aimY,
-      engine: detectBackdropEngine(),
+      engine,
     });
 
     if (this._fallbackLens) {
@@ -567,11 +654,19 @@ export class LiquidGlassSurface {
         "-webkit-backdrop-filter",
         lensStyle.rimBackdropFilter
       );
+      this._fallbackLens.style.boxShadow = lensStyle.meniscusShadow;
       this._fallbackLens.style.transform = `translate3d(${lensStyle.parallaxX}px, ${lensStyle.parallaxY}px, 0) scale(${lensStyle.rimScale})`;
     }
     if (this._fallbackPrism) {
       this._fallbackPrism.style.background = lensStyle.prismGradient;
       this._fallbackPrism.style.boxShadow = lensStyle.rimBoxShadow;
+      this._fallbackPrism.style.mixBlendMode = theme === "light" ? "soft-light" : "screen";
+    }
+    if (this._fallbackBevel) {
+      this._fallbackBevel.style.background = lensStyle.bevelGradient;
+    }
+    if (this._fallbackGrain) {
+      this._fallbackGrain.style.opacity = String(lensStyle.grainOpacity);
     }
     this.el.style.backdropFilter = lensStyle.baseBackdropFilter;
     this.el.style.setProperty(
@@ -660,7 +755,9 @@ export class LiquidGlassSurface {
       this.sp ? this.sp.tiltY.getValue() : 0
     );
     if (LiquidGlassSurface._shouldUseFallback()) {
-      this._applyBackdropCss();
+      this._withInternalStyle(() => {
+        this._updateFallbackLensVisuals(this._lastAimNx, this._lastAimNy);
+      });
       return;
     }
     if (!this._filter) return;
@@ -790,12 +887,46 @@ export class LiquidGlassSurface {
    * saturation, brightness, maxTilt, magneticPull) are excluded so they update live in place.
    */
   private _computeSignature(W: number, H: number, R: number): string {
-    const maskUrl = this.el.getAttribute("data-lg-mask") || "";
-    return `${W}_${H}_${R}_${this.opts.shape ?? "auto"}_${
-      this.opts.domeCurvature ?? ""
-    }_${this.opts.cornerSmoothing ?? ""}_${this.opts.refractiveIndex}_${
-      this.opts.glassThickness
-    }_${this.opts.bezelWidth}_${maskUrl}`;
+    const maskUrl = this.el.getAttribute("data-lg-mask");
+    const requested = this.opts.shape;
+    let shape: "circle" | "pill" | "card" = "card";
+    if (requested === "circle" || requested === "pill" || requested === "card") {
+      shape = requested;
+    } else {
+      const minHalf = Math.min(W, H) * 0.5;
+      if (R >= minHalf - 1.5) {
+        shape = Math.abs(W - H) <= 2 ? "circle" : "pill";
+      }
+    }
+    const profile = computeEcoRefractionProfile(getRuntimeResolvedTier());
+    const { bakeW, bakeH, scaleX, scaleY } = computeScaledBakeDimensions(
+      W,
+      H,
+      profile
+    );
+    const avgScale = (scaleX + scaleY) * 0.5;
+    const glassThickness =
+      avgScale < 0.999
+        ? Math.max(8, this.opts.glassThickness * avgScale)
+        : this.opts.glassThickness;
+    const bezelWidth =
+      avgScale < 0.999
+        ? Math.max(4, this.opts.bezelWidth * avgScale)
+        : this.opts.bezelWidth;
+
+    return serializeOpticalMapKey({
+      tier: profile.tier,
+      bakeW,
+      bakeH,
+      radius: R * avgScale,
+      shape,
+      curvature: this.opts.domeCurvature,
+      cornerSmoothing: this.opts.cornerSmoothing,
+      refractiveIndex: this.opts.refractiveIndex,
+      glassThickness,
+      bezelWidth,
+      maskUrl,
+    });
   }
 
   protected _withInternalStyle(fn: () => void): void {
@@ -875,7 +1006,7 @@ export class LiquidGlassSurface {
 
     const filter = await buildGlassFilterAsync(this.el, this.opts);
     if (this._isDestroyed || seq !== this._buildSeq) {
-      filter.svg.remove();
+      releaseFilterResult(filter);
       return;
     }
 
@@ -900,7 +1031,7 @@ export class LiquidGlassSurface {
 
     if (prevFilter && prevFilter !== filter) {
       requestAnimationFrame(() => {
-        prevFilter.svg.remove();
+        releaseFilterResult(prevFilter);
       });
     }
   }
@@ -1043,9 +1174,12 @@ export class LiquidGlassSurface {
       return;
     }
 
-    this.sp.hoverGlow.setTarget(hovered ? 1 : 0);
+    const isTouchOnly =
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(hover: none) and (pointer: coarse)").matches);
+    this.sp.hoverGlow.setTarget(hovered ? (isTouchOnly ? 0.4 : 1) : 0);
     if (!this._isPressed) {
-      this.sp.scale.setTarget(hovered ? 1.028 : 1);
+      this.sp.scale.setTarget(hovered && !isTouchOnly ? 1.028 : 1);
     }
     this._kick();
   }
@@ -1201,7 +1335,7 @@ export class LiquidGlassSurface {
 
       if (LiquidGlassSurface._shouldUseFallback()) {
         if (this._filter) {
-          this._filter.svg.remove();
+          releaseFilterResult(this._filter);
           this._filter = undefined;
           this._lastFilterW = undefined;
           this._lastFilterH = undefined;
@@ -1213,7 +1347,7 @@ export class LiquidGlassSurface {
       const seq = ++this._buildSeq;
       const nextFilter = await buildGlassFilterAsync(this.el, this.opts);
       if (this._isDestroyed || seq !== this._buildSeq) {
-        nextFilter.svg.remove();
+        releaseFilterResult(nextFilter);
         return;
       }
 
@@ -1268,7 +1402,7 @@ export class LiquidGlassSurface {
 
       if (prevFilter && prevFilter !== nextFilter) {
         requestAnimationFrame(() => {
-          prevFilter.svg.remove();
+          releaseFilterResult(prevFilter);
         });
       }
     } finally {
@@ -1696,7 +1830,7 @@ export class LiquidGlassSurface {
 
   adoptPlaceholderFilter(filter: FilterCacheResult): void {
     if (this._isDestroyed) {
-      filter.svg.remove();
+      releaseFilterResult(filter);
       return;
     }
     if (!this._filter) {
@@ -1713,7 +1847,7 @@ export class LiquidGlassSurface {
       });
       this._applyLiveFilterParams();
     } else {
-      filter.svg.remove();
+      releaseFilterResult(filter);
     }
   }
 
@@ -1730,7 +1864,7 @@ export class LiquidGlassSurface {
     if (LiquidGlassSurface._shouldUseFallback()) {
       this._buildSeq++;
       if (this._filter) {
-        this._filter.svg.remove();
+        releaseFilterResult(this._filter);
         this._filter = undefined;
         this._lastFilterW = undefined;
         this._lastFilterH = undefined;
@@ -1764,7 +1898,7 @@ export class LiquidGlassSurface {
     this._resizeObserver?.disconnect();
     this._mutationObserver?.disconnect();
     this._intersectionObserver?.disconnect();
-    this._filter?.svg.remove();
+    releaseFilterResult(this._filter);
     this._filter = undefined;
     this._removeFallbackLayers();
     this._causticLayer?.remove();

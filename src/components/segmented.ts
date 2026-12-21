@@ -12,7 +12,7 @@ import type {
   FilterCacheResult,
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   SEGMENTED_LIQUID_SPRINGS,
   computeSegmentedDragTarget,
@@ -425,11 +425,11 @@ export class LiquidGlassSegmented {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
-      result.svg.remove();
+      releaseFilterResult(result);
       return;
     }
 
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.filter = result;
     this.lastFilterW = W;
     this.lastFilterH = H;
@@ -1040,7 +1040,7 @@ export class LiquidGlassSegmented {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.container.innerHTML = "";
   }
 }

@@ -14,7 +14,7 @@ import type {
   ResolvedSurfaceFilterOptions,
   SplitActionOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   SPLIT_ACTION_LIQUID_SPRINGS,
   computeSplitMergeGeometry,
@@ -474,7 +474,7 @@ export class LiquidGlassSplitAction {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
-      result.svg.remove();
+      releaseFilterResult(result);
       return;
     }
 
@@ -515,7 +515,7 @@ export class LiquidGlassSplitAction {
       "pill",
       token,
       (res) => {
-        this.pillFilter?.svg.remove();
+        releaseFilterResult(this.pillFilter);
         this.pillFilter = res;
       }
     );
@@ -527,7 +527,7 @@ export class LiquidGlassSplitAction {
       "circle",
       token,
       (res) => {
-        this.arrowFilter?.svg.remove();
+        releaseFilterResult(this.arrowFilter);
         this.arrowFilter = res;
       }
     );
@@ -539,7 +539,7 @@ export class LiquidGlassSplitAction {
       "pill",
       token,
       (res) => {
-        this.mergedFilter?.svg.remove();
+        releaseFilterResult(this.mergedFilter);
         this.mergedFilter = res;
       }
     );
@@ -944,9 +944,9 @@ export class LiquidGlassSplitAction {
     this.resizeObserver?.disconnect();
     window.removeEventListener("pointerup", this.onWinPointerUpBound);
     window.removeEventListener("pointercancel", this.onWinPointerUpBound);
-    this.pillFilter?.svg.remove();
-    this.arrowFilter?.svg.remove();
-    this.mergedFilter?.svg.remove();
+    releaseFilterResult(this.pillFilter);
+    releaseFilterResult(this.arrowFilter);
+    releaseFilterResult(this.mergedFilter);
     this.container.innerHTML = "";
   }
 }

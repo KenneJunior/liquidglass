@@ -17,7 +17,7 @@ import type {
   PopoverMenuOptions,
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   MENU_LIQUID_SPRINGS,
   computeFloatingMenuPlacement,
@@ -935,11 +935,11 @@ export class LiquidGlassPopoverMenu {
 
     const res = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
-      res.svg.remove();
+      releaseFilterResult(res);
       return;
     }
 
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.filter = res;
     if (this.filterSvg?.parentElement === this.shell) {
       this.filterSvg.replaceWith(res.svg);
@@ -1543,7 +1543,7 @@ export class LiquidGlassPopoverMenu {
     window.removeEventListener("pointerup", this.onWinPointerUpBound);
     window.removeEventListener("pointercancel", this.onWinPointerUpBound);
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.filterSvg?.remove();
     this.container.innerHTML = "";
   }

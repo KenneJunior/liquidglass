@@ -14,7 +14,7 @@ import type {
   ResolvedSurfaceFilterOptions,
   SlideConfirmOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   SLIDE_CONFIRM_LIQUID_SPRINGS,
   computeSlideConfirmProgress,
@@ -550,11 +550,11 @@ export class LiquidGlassSlideConfirm {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
-      result.svg.remove();
+      releaseFilterResult(result);
       return;
     }
 
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.filter = result;
 
     const prevSvg = this.thumbEl.querySelector("svg[data-lg-filter]");
@@ -994,7 +994,7 @@ export class LiquidGlassSlideConfirm {
     if (this.isDestroyed) return;
     this.isDestroyed = true;
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.container.innerHTML = "";
   }
 }

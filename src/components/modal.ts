@@ -14,7 +14,7 @@ import type {
   ModalSize,
   ResolvedSurfaceFilterOptions,
 } from "../types/Types.ts";
-import { buildGlassFilterAsync } from "./filters.ts";
+import { buildGlassFilterAsync, releaseFilterResult } from "./filters.ts";
 import {
   MODAL_LIQUID_SPRINGS,
   computeModalLockedBounce,
@@ -565,11 +565,11 @@ export class LiquidGlassModal {
 
     const result = await buildGlassFilterAsync(fakeEl, opts);
     if (this.isDestroyed || token !== this.filterBuildToken) {
-      result.svg.remove();
+      releaseFilterResult(result);
       return;
     }
 
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.filter = result;
 
     const placeholder = this.dialogEl.querySelector("svg:last-child");
@@ -1063,7 +1063,7 @@ export class LiquidGlassModal {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.filter?.svg.remove();
+    releaseFilterResult(this.filter);
     this.overlayEl.remove();
   }
 }
