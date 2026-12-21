@@ -85,4 +85,42 @@ export type {
   TooltipPositionResult,
 } from "./PrimitivesUtils.ts";
 export { MathUtils } from "./Mathutils.ts";
+export {
+  resolveShatterMode,
+  buildShapeBoundaryPolygon,
+  computePolygonMetrics,
+  computeSignedArea,
+  pointInConvexPolygon,
+  clampImpactPoint,
+  generateImpactSeeds,
+  computeVoronoiCells,
+  toClipPathPolygon,
+  toSvgPoints,
+  buildCrackLines,
+  computeGlintIntensity,
+  initializeShardStates,
+  stepShardPhysics,
+  generateMicroSplinters,
+  stepMicroSplinters,
+} from "./ShatterUtils.ts";
+export type {
+  Point2D,
+  ShatterMode,
+  VoronoiCell,
+  CrackSegment,
+  MicroSplinter,
+  ShardMotionConfig,
+  ShardPhysicsState,
+} from "./ShatterUtils.ts";
+export {
+  computeOptimalWorkerCount,
+  shouldUseChromaticFilter,
+  shouldPauseAmbientMotion,
+  shouldDisableShardBackdropFilter,
+  sharedRafTicker,
+  sharedResizeObserver,
+  getSharedGrainTextureUrl,
+  isAmbientMotionPaused,
+} from "./RuntimeScheduler.ts";
+export type { TickerCallback } from "./RuntimeScheduler.ts";
 
