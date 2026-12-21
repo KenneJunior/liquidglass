@@ -27,6 +27,7 @@ import {
   computeFluidElasticDeform,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
+import { isReducedMotionActive } from "../core/PerformanceUtils.ts";
 import { Spring } from "../core/Spring.ts";
 
 function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
@@ -192,6 +193,29 @@ export class LiquidGlassMenu {
         height: 1em;
         display: block;
       }
+      body[data-stage-backdrop="light"] .lg-menu-trigger,
+      body[data-stage-backdrop="light"] .lg-menu-item {
+        color: #0f172a;
+        text-shadow: none;
+      }
+      body[data-stage-backdrop="light"] .lg-menu-item:hover,
+      body[data-stage-backdrop="light"] .lg-menu-item:focus-visible {
+        color: #020617;
+      }
+      body[data-stage-backdrop="light"] .lg-menu-item.danger {
+        color: #b91c1c;
+      }
+      body[data-stage-backdrop="light"] .lg-menu-item.danger:hover,
+      body[data-stage-backdrop="light"] .lg-menu-item.danger:focus-visible {
+        color: #991b1b;
+      }
+      body[data-stage-backdrop="light"] .lg-menu-trigger > span:last-child {
+        color: rgba(15, 23, 42, 0.7) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-menu-trigger:focus-visible,
+      body[data-stage-backdrop="light"] .lg-menu-item:focus-visible {
+        outline-color: rgba(79, 70, 229, 0.78);
+      }
     `;
     document.head.appendChild(style);
   }
@@ -252,9 +276,7 @@ export class LiquidGlassMenu {
       onOpenChange: options.onOpenChange ?? (() => {}),
     };
 
-    this.reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    this.reducedMotion = isReducedMotionActive();
     const motionDiv = this.reducedMotion ? 40 : 1;
 
     this.isOpen = this.cfg.open;

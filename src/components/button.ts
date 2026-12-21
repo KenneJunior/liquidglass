@@ -26,6 +26,7 @@ import {
   computeSegmentedOpticsBounds,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
+import { isReducedMotionActive } from "../core/PerformanceUtils.ts";
 import { Spring } from "../core/Spring.ts";
 
 // Tuned liquid-droplet spring profiles (stiffness, damping)
@@ -46,11 +47,7 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+  return isReducedMotionActive();
 }
 
 interface InternalButtonConfig {
@@ -188,6 +185,15 @@ export class LiquidGlassButton {
       }
       body[data-stage-backdrop="light"] .lg-btn-shell.lg-btn-variant-glass .lg-btn-rim {
         box-shadow: inset 0 0 0 0.75px rgba(15, 23, 42, 0.16), inset 0 1px 0.75px rgba(255, 255, 255, 0.72) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-btn-shell.lg-btn-variant-primary {
+        background: linear-gradient(180deg, rgba(79, 70, 229, 0.88) 0%, rgba(67, 56, 202, 0.94) 100%) !important;
+        color: #FFFFFF !important;
+        box-shadow: 0 10px 26px rgba(67, 56, 202, 0.34), inset 0 1px 0.75px rgba(255, 255, 255, 0.42) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-btn-shell.lg-btn-variant-primary .lg-btn-content {
+        color: #FFFFFF !important;
+        text-shadow: 0 1px 2px rgba(15, 23, 42, 0.25) !important;
       }
     `;
     document.head.appendChild(style);

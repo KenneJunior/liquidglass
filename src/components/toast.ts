@@ -30,6 +30,7 @@ import {
   computeFluidElasticDeform,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
+import { isReducedMotionActive } from "../core/PerformanceUtils.ts";
 import { Spring } from "../core/Spring.ts";
 
 function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
@@ -165,6 +166,38 @@ export class LiquidGlassToast {
         height: 15px;
         display: block;
       }
+      body[data-stage-backdrop="light"] .lg-toast-card {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(241, 245, 249, 0.82) 100%) !important;
+        box-shadow:
+          0 16px 38px rgba(15, 23, 42, 0.14),
+          inset 0 1px 1px rgba(255, 255, 255, 0.92),
+          inset 0 -1px 0 rgba(15, 23, 42, 0.06) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-toast-title {
+        color: #0F172A !important;
+        text-shadow: none !important;
+      }
+      body[data-stage-backdrop="light"] .lg-toast-detail {
+        color: rgba(30, 41, 59, 0.84) !important;
+        text-shadow: none !important;
+      }
+      body[data-stage-backdrop="light"] .lg-toast-badge {
+        color: #0F172A !important;
+        background: rgba(15, 23, 42, 0.08) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-toast-action,
+      body[data-stage-backdrop="light"] .lg-toast-close {
+        background: rgba(15, 23, 42, 0.08);
+        color: #0F172A;
+      }
+      body[data-stage-backdrop="light"] .lg-toast-action:hover,
+      body[data-stage-backdrop="light"] .lg-toast-close:hover {
+        background: rgba(15, 23, 42, 0.15);
+      }
+      body[data-stage-backdrop="light"] .lg-toast-action:focus-visible,
+      body[data-stage-backdrop="light"] .lg-toast-close:focus-visible {
+        outline-color: rgba(79, 70, 229, 0.8);
+      }
     `;
     document.head.appendChild(style);
   }
@@ -189,9 +222,7 @@ export class LiquidGlassToast {
       aberration: options.aberration ?? 0.55,
     };
 
-    this.reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    this.reducedMotion = isReducedMotionActive();
 
     LiquidGlassToast._injectStyles();
     this._buildStackContainer();
@@ -347,6 +378,7 @@ export class LiquidGlassToast {
     });
 
     const titleEl = document.createElement("div");
+    titleEl.className = "lg-toast-title";
     titleEl.textContent = item.title;
     css(titleEl, {
       fontSize: "13px",
@@ -359,6 +391,7 @@ export class LiquidGlassToast {
 
     if (item.badge) {
       const badgeEl = document.createElement("span");
+      badgeEl.className = "lg-toast-badge";
       badgeEl.textContent = item.badge;
       css(badgeEl, {
         font: "600 10px/1 'JetBrains Mono', ui-monospace, monospace",
@@ -375,6 +408,7 @@ export class LiquidGlassToast {
 
     if (item.detail) {
       const detailEl = document.createElement("div");
+      detailEl.className = "lg-toast-detail";
       detailEl.textContent = item.detail;
       css(detailEl, {
         fontSize: "12px",

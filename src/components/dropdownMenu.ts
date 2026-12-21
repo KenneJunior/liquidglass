@@ -28,6 +28,7 @@ import {
   computeFluidElasticDeform,
   supportsSvgBackdropFilter,
 } from "../core/OpticsMath.ts";
+import { isReducedMotionActive } from "../core/PerformanceUtils.ts";
 import { Spring } from "../core/Spring.ts";
 
 function css(el: HTMLElement, props: Partial<CSSStyleDeclaration>): void {
@@ -204,6 +205,9 @@ export class LiquidGlassDropdownMenu {
         color: #0f172a;
         text-shadow: none;
       }
+      body[data-stage-backdrop="light"] .lg-dd-trigger > span:last-child {
+        color: rgba(15, 23, 42, 0.72) !important;
+      }
       body[data-stage-backdrop="light"] .lg-dd-item.danger {
         color: #b91c1c;
       }
@@ -267,9 +271,7 @@ export class LiquidGlassDropdownMenu {
       onOpenChange: options.onOpenChange ?? (() => {}),
     };
 
-    this.reducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    this.reducedMotion = isReducedMotionActive();
     const motionDiv = this.reducedMotion ? 40 : 1;
 
     this.isOpen = this.cfg.open;
