@@ -22,7 +22,11 @@ export function initHelpTooltips() {
         popover.style.maxWidth = `${popW}px`;
         const popRect = popover.getBoundingClientRect();
 
-        let left = rect.left - popRect.width - 10;
+        const panel = tipEl.closest?.('#panel');
+        const panelRect = panel ? panel.getBoundingClientRect() : null;
+        let left = (panelRect && panelRect.left >= popRect.width + 20)
+            ? panelRect.left - popRect.width - 10
+            : rect.left - popRect.width - 10;
         if (left < 10) {
             left = Math.min(window.innerWidth - popRect.width - 10, Math.max(10, rect.right + 10));
         }

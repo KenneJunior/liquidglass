@@ -90,7 +90,10 @@ function getCurrentOpticalConfig() {
         return { ...switchOpts, colorOn: [...rgb, 0.5] };
     }
     if (activeTab === 'segmented') return { ...segmentedOpts };
-    if (activeTab === 'dock') return { ...dockOpts };
+    if (activeTab === 'dock') {
+        const navState = _ctx.getState().isNavPillModeActive?.() ? _ctx.getState().getNavPillExportState?.() : null;
+        return navState ? { ...navState } : { ...dockOpts };
+    }
     if (activeTab === 'menu') return { ...menuOpts };
     if (activeTab === 'input') return { ...inputOpts };
     if (activeTab === 'knob') return { ...knobOpts };
@@ -250,6 +253,42 @@ onChange: (value, index) => console.log('segmented:', value, index),
 });`;
     }
     if (activeTab === 'dock') {
+        const state = _ctx.getState();
+        const navState = state.isNavPillModeActive?.() ? state.getNavPillExportState?.() : null;
+        if (navState) {
+            const itemsFormatted = JSON.stringify(navState.items, null, 2)
+                .replace(/"([a-zA-Z_$][a-zA-Z0-9_$]*)":/g, '$1:');
+            return `import { LiquidGlass } from '@kennejunior/liquidglass';
+
+LiquidGlass.createNavPill('#nav-pill', {
+  items: ${itemsFormatted},
+  activeId:            '${navState.activeId}',
+  collapsedItemId:     '${navState.collapsedItemId}',
+  labelMode:           '${navState.labelMode}',
+  align:               '${navState.align}',
+  collapseAlign:       '${navState.collapseAlign}',
+  height:              ${navState.height},
+  duration:            ${navState.duration},
+  springStiffness:     ${navState.springStiffness},
+  springDamping:       ${navState.springDamping},
+  elasticity:          ${navState.elasticity},
+  autoCollapse:        ${navState.autoCollapse},
+  scrollDownThreshold: ${navState.scrollDownThreshold},
+  scrollUpThreshold:   ${navState.scrollUpThreshold},
+  topRevealOffset:     ${navState.topRevealOffset},
+  accentColor:         '${navState.accentColor}',
+  tintOpacity:         ${navState.tintOpacity},
+  refractionScale:     ${navState.refractionScale},
+  specularAlpha:       ${navState.specularAlpha},
+  backdrop: {
+    blur:       ${navState.backdrop.blur},
+    saturation: ${navState.backdrop.saturation},
+    brightness: ${navState.backdrop.brightness},
+  },
+  onSelect: (id, item) => console.log('navPill:', id, item.label),
+  onStateChange: (collapsed, reason) => console.log(collapsed ? 'collapsed' : 'expanded', reason),
+});`;
+        }
         return `import { LiquidGlass } from '@kennejunior/liquidglass';
 
 LiquidGlass.createDock('#dock', {
@@ -635,6 +674,23 @@ ref={${fn}(${formatJsObject(cfg)})}
 }`;
     }
 
+    if (activeTab === 'dock' && _ctx.getState().isNavPillModeActive?.() && _ctx.getState().getNavPillExportState?.()) {
+        return `import { useEffect, useRef } from 'react';
+import { LiquidGlass } from '@kennejunior/liquidglass';
+
+export function GlassBottomNavPill() {
+  const hostRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!hostRef.current) return;
+    const pill = LiquidGlass.createNavPill(hostRef.current, ${formatJsObject(cfg)});
+    return () => pill.destroy();
+  }, []);
+
+  return <div ref={hostRef} />;
+}`;
+    }
+
     const hookMap = {
         switch: 'useLiquidGlassSwitch',
         segmented: 'useLiquidGlassSegmented',
@@ -957,7 +1013,9 @@ corner-smoothing="2.6"
         slider: ['createSlider', 'lg-slider'],
         switch: ['createSwitch', 'lg-switch'],
         segmented: ['createSegmented', 'lg-segmented'],
-        dock: ['createDock', 'lg-dock'],
+        dock: _ctx.getState().isNavPillModeActive?.() && _ctx.getState().getNavPillExportState?.()
+            ? ['createNavPill', 'lg-nav-pill']
+            : ['createDock', 'lg-dock'],
         menu: ['createMenu', 'lg-menu'],
         actions: ['createSplitAction', 'lg-split-action'],
         menus: ['createSelectMenu', 'lg-select-menu'],

@@ -1,4 +1,4 @@
-// Expandable Glass Card Showcase (lazy-loaded on first visit to Expandable tab)
+// Expandable Card Showcase: Height-expanding spring disclosure cards
 import { LiquidGlass } from '../../index.ts';
 
 let expandablePrimaryInstance = null;
@@ -8,7 +8,7 @@ export function initExpandableShowcase(ctx) {
     const { expandableOpts, syncCtrlUI, updateA11yContrastReadout, log } = ctx;
     const mountA = document.getElementById('expandable-mount-primary');
     const mountB = document.getElementById('expandable-mount-secondary');
-    if (!mountA || !mountB || expandablePrimaryInstance) return;
+    if (expandablePrimaryInstance || !mountA || !mountB) return;
 
     expandableOpts.expanded = true;
     const expToggle = document.getElementById('exp-expanded');
@@ -69,7 +69,6 @@ export function initExpandableShowcase(ctx) {
         `,
     });
 
-    // Wire inspector controls
     const syncAll = () => {
         expandablePrimaryInstance?.updateOptions({ ...expandableOpts });
         expandableSecondaryInstance?.updateOptions({
@@ -127,12 +126,11 @@ export function initExpandableShowcase(ctx) {
     wireSlider('exp-saturation', 'saturation', (v) => v.toFixed(2));
     wireSlider('exp-refractionScale', 'refractionScale', (v) => v.toFixed(2));
     wireSlider('exp-tintOpacity', 'tintOpacity', (v) => v.toFixed(2));
-    wireSlider('exp-maxTilt', 'maxTilt', (v) => v % 1 === 0 ? String(v) : v.toFixed(1));
+    wireSlider('exp-maxTilt', 'maxTilt', (v) => (v % 1 === 0 ? String(v) : v.toFixed(1)));
     wireSlider('exp-glassThickness', 'glassThickness', (v) => String(Math.round(v)));
     wireSlider('exp-bezelWidth', 'bezelWidth', (v) => String(Math.round(v)));
     wireSlider('exp-specularAlpha', 'specularAlpha', (v) => v.toFixed(2));
 
-    // Quick glass finish presets
     const finishPresets = {
         clear: { blur: 2, tintOpacity: 0.04, saturation: 1.75, refractionScale: 1.35, specularAlpha: 0.56 },
         frosted: { blur: 22, tintOpacity: 0.14, saturation: 1.45, refractionScale: 0.9, specularAlpha: 0.42 },

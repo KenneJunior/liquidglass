@@ -129,6 +129,8 @@ export const sharedRafTicker = new SharedRafTicker();
 class SharedResizeObserver {
   private observer: ResizeObserver | null = null;
   private listeners = new WeakMap<Element, Set<() => void>>();
+  private pendingTargets = new Set<Element>();
+  private flushRafId: number | null = null;
 
   observe(el: Element, cb: () => void, options?: ResizeObserverOptions): () => void {
     if (typeof ResizeObserver === "undefined") {
@@ -157,18 +159,36 @@ class SharedResizeObserver {
       current.delete(cb);
       if (current.size === 0) {
         this.listeners.delete(el);
+        this.pendingTargets.delete(el);
         this.observer?.unobserve(el);
       }
     };
+  }
+
+  private _flushPending(): void {
+    this.flushRafId = null;
+    if (this.pendingTargets.size === 0) return;
+    const targets = Array.from(this.pendingTargets);
+    this.pendingTargets.clear();
+    for (let i = 0; i < targets.length; i++) {
+      const set = this.listeners.get(targets[i]);
+      if (!set) continue;
+      set.forEach((cb) => cb());
+    }
   }
 
   private _ensureObserver(): void {
     if (this.observer) return;
     this.observer = new ResizeObserver((entries) => {
       for (let i = 0; i < entries.length; i++) {
-        const set = this.listeners.get(entries[i].target);
-        if (!set) continue;
-        set.forEach((cb) => cb());
+        this.pendingTargets.add(entries[i].target);
+      }
+      if (this.flushRafId === null) {
+        if (typeof requestAnimationFrame === "function") {
+          this.flushRafId = requestAnimationFrame(() => this._flushPending());
+        } else {
+          this._flushPending();
+        }
       }
     });
   }

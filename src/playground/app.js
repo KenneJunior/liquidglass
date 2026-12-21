@@ -4460,9 +4460,14 @@
                 case 'segmented':
                     initSegmented();
                     break;
-                case 'dock':
+                case 'dock': {
                     initDock();
+                    const mod = navPillMod || (navPillMod = await import('./modules/navPillShowcase.js'));
+                    if (!mod.isNavPillShowcaseInitialized()) {
+                        mod.initNavPillShowcase({ syncCtrlUI, log });
+                    }
                     break;
+                }
                 case 'input':
                     initInput();
                     break;
@@ -4543,6 +4548,9 @@
             }
             if (tabId === 'stocks') {
                 LiquidGlass.refreshLive('#stocks-cards-grid .stock-card, #stocks-chart-card');
+            } else if (tabId === 'dock') {
+                LiquidGlass.refreshLive('#dock-mount [data-lg-surface]');
+                navPillMod?.refreshNavPillSurface?.();
             } else if (tabId === 'expandable') {
                 expandableMod?.refreshExpandableSurfaces?.();
             } else {
@@ -5349,6 +5357,7 @@
         let stocksMod = null;
         let ccMod = null;
         let expandableMod = null;
+        let navPillMod = null;
         let milestoneMod = null;
         let primitivesMod = null;
         let activeExportFormat = 'js';
@@ -5441,6 +5450,8 @@
                     alphaMaskEnabled,
                     buttonOpts,
                     dockOpts,
+                    getNavPillExportState: () => navPillMod?.getNavPillExportState?.() || null,
+                    isNavPillModeActive: () => Boolean(navPillMod?.isNavPillModeActive?.()),
                     elasticityEnabled,
                     expandableOpts,
                     geometryLensEnabled,
