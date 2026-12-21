@@ -31,6 +31,7 @@
             getTailwindRecipeCode,
             setTailwindRecipeBarVisible,
         } from './milestoneExtras.ts';
+        import { initPrimitivesShowcase } from './primitivesShowcase.ts';
         document.documentElement.style.setProperty('--lg-wallpaper', `url("${wallpaperUrl}")`);
 
 
@@ -58,12 +59,16 @@
             duration: 320,
             borderRadius: 22,
             accentColor: '#818cf8',
-            blur: 12,
-            tintOpacity: 0.09,
+            blur: 14,
+            saturation: 1.45,
+            refractionScale: 0.95,
+            tintOpacity: 0.14,
             maxTilt: 0,
-            glassThickness: 96,
-            bezelWidth: 22,
-            specularAlpha: 0.62,
+            glassThickness: 84,
+            bezelWidth: 18,
+            specularAlpha: 0.42,
+            hoverGlow: 0.24,
+            caustics: 0.18,
         };
         let stageBackdropMode = 'dark';
         let customBackdropObjectUrl = null;
@@ -5701,6 +5706,10 @@
                     requestAnimationFrame(() => {
                         initChromeShowcase((msg, level) => log(msg, level));
                     });
+                } else if (activeTab === 'primitives') {
+                    requestAnimationFrame(() => {
+                        initPrimitivesShowcase((msg, level) => log(msg, level));
+                    });
                 }
                 if (typeof updateA11yContrastReadout === 'function') {
                     updateA11yContrastReadout();
@@ -7787,6 +7796,10 @@ ${attrs}
             const mountB = document.getElementById('expandable-mount-secondary');
             if (!mountA || !mountB || expandablePrimaryInstance) return;
 
+            expandableOpts.expanded = true;
+            const expToggle = document.getElementById('exp-expanded');
+            if (expToggle) expToggle.classList.add('on');
+
             expandablePrimaryInstance = LiquidGlass.createExpandableCard(mountA, {
                 title: 'Optical Engine Diagnostics',
                 subtitle: 'Snell displacement cache & GPU compositor metrics',
@@ -7824,16 +7837,20 @@ ${attrs}
                 borderRadius: expandableOpts.borderRadius,
                 accentColor: '#38bdf8',
                 blur: expandableOpts.blur,
+                saturation: expandableOpts.saturation,
+                refractionScale: expandableOpts.refractionScale,
                 tintOpacity: expandableOpts.tintOpacity,
                 maxTilt: expandableOpts.maxTilt,
                 glassThickness: expandableOpts.glassThickness,
                 bezelWidth: expandableOpts.bezelWidth,
                 specularAlpha: expandableOpts.specularAlpha,
+                hoverGlow: expandableOpts.hoverGlow,
+                caustics: expandableOpts.caustics,
                 content: `
-                    <div class="exp-dist-list">
-                        <div class="exp-dist-row"><span>Enter / Space</span><span style="opacity:.78">Toggle disclosure pane</span><span class="exp-dist-num">Key</span></div>
-                        <div class="exp-dist-row"><span>Escape</span><span style="opacity:.78">Collapse &amp; restore focus</span><span class="exp-dist-num">Key</span></div>
-                        <div class="exp-dist-row"><span>Reduced Motion</span><span style="opacity:.78">Instant snap, zero bounce</span><span class="exp-dist-num">Auto</span></div>
+                    <div class="exp-dist-list exp-spec-list">
+                        <div class="exp-dist-row exp-spec-row"><span>Enter / Space</span><span class="exp-spec-desc">Toggle disclosure pane</span><span class="exp-dist-num">Key</span></div>
+                        <div class="exp-dist-row exp-spec-row"><span>Escape</span><span class="exp-spec-desc">Collapse &amp; restore focus</span><span class="exp-dist-num">Key</span></div>
+                        <div class="exp-dist-row exp-spec-row"><span>Reduced Motion</span><span class="exp-spec-desc">Instant snap, zero bounce</span><span class="exp-dist-num">Auto</span></div>
                     </div>
                 `,
             });
@@ -7846,11 +7863,15 @@ ${attrs}
                     closeOnEscape: expandableOpts.closeOnEscape,
                     borderRadius: expandableOpts.borderRadius,
                     blur: expandableOpts.blur,
+                    saturation: expandableOpts.saturation,
+                    refractionScale: expandableOpts.refractionScale,
                     tintOpacity: expandableOpts.tintOpacity,
                     maxTilt: expandableOpts.maxTilt,
                     glassThickness: expandableOpts.glassThickness,
                     bezelWidth: expandableOpts.bezelWidth,
                     specularAlpha: expandableOpts.specularAlpha,
+                    hoverGlow: expandableOpts.hoverGlow,
+                    caustics: expandableOpts.caustics,
                 });
                 updateA11yContrastReadout();
             };
@@ -7875,23 +7896,53 @@ ${attrs}
             const wireSlider = (id, key, fmt = (v) => String(v)) => {
                 const wrap = document.getElementById(id);
                 const input = wrap?.querySelector('input[type="range"]');
-                const valEl = wrap?.querySelector('.ctrl-val');
-                if (!input || !valEl) return;
-                input.addEventListener('input', () => {
-                    const v = parseFloat(input.value);
+                if (!wrap || !input) return;
+                const applyVal = (v) => {
+                    if (!Number.isFinite(v)) return;
                     expandableOpts[key] = v;
-                    valEl.textContent = fmt(v);
+                    const valEl = wrap.querySelector('.ctrl-val');
+                    if (valEl) valEl.textContent = fmt(v);
                     syncAll();
-                });
+                };
+                input.addEventListener('input', () => applyVal(parseFloat(input.value)));
+                input.addEventListener('change', () => applyVal(parseFloat(input.value)));
             };
             wireSlider('exp-duration', 'duration', (v) => String(Math.round(v)));
             wireSlider('exp-borderRadius', 'borderRadius', (v) => String(Math.round(v)));
             wireSlider('exp-blur', 'blur', (v) => String(Math.round(v)));
+            wireSlider('exp-saturation', 'saturation', (v) => v.toFixed(2));
+            wireSlider('exp-refractionScale', 'refractionScale', (v) => v.toFixed(2));
             wireSlider('exp-tintOpacity', 'tintOpacity', (v) => v.toFixed(2));
             wireSlider('exp-maxTilt', 'maxTilt', (v) => v % 1 === 0 ? String(v) : v.toFixed(1));
             wireSlider('exp-glassThickness', 'glassThickness', (v) => String(Math.round(v)));
             wireSlider('exp-bezelWidth', 'bezelWidth', (v) => String(Math.round(v)));
             wireSlider('exp-specularAlpha', 'specularAlpha', (v) => v.toFixed(2));
+
+            // Quick glass finish presets
+            const finishPresets = {
+                clear: { blur: 2, tintOpacity: 0.04, saturation: 1.75, refractionScale: 1.35, specularAlpha: 0.56 },
+                frosted: { blur: 22, tintOpacity: 0.14, saturation: 1.45, refractionScale: 0.9, specularAlpha: 0.42 },
+                tinted: { blur: 14, tintOpacity: 0.34, saturation: 1.2, refractionScale: 0.65, specularAlpha: 0.34 },
+            };
+            document.querySelectorAll('[data-exp-finish]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const key = btn.getAttribute('data-exp-finish');
+                    const preset = finishPresets[key];
+                    if (!preset) return;
+                    document.querySelectorAll('[data-exp-finish]').forEach((b) => {
+                        const active = b === btn;
+                        b.classList.toggle('active', active);
+                        b.setAttribute('aria-pressed', String(active));
+                    });
+                    Object.entries(preset).forEach(([k, val]) => {
+                        expandableOpts[k] = val;
+                        const ctrl = document.getElementById(`exp-${k}`);
+                        if (ctrl) syncCtrlUI(ctrl, val, true);
+                    });
+                    syncAll();
+                    log(`expandable finish → ${key}`, 'commit');
+                });
+            });
 
             document.getElementById('exp-accentColor')?.addEventListener('input', (e) => {
                 expandableOpts.accentColor = e.target.value;

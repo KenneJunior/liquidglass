@@ -13,6 +13,7 @@ import {
   computeFallbackLensStyle,
   DEFAULT_LIGHT_SOURCE,
   MathUtils,
+  sharedFilterBuilder,
 } from "../index.ts";
 import {
   LIQUID_GLASS_RECIPES,
@@ -222,8 +223,8 @@ export function initCompareShowcase(): void {
 
   const updateCacheStats = () => {
     if (!cacheStatsEl) return;
-    const st = LiquidGlass.getFilterCacheStats();
-    cacheStatsEl.textContent = `${st.size}/${st.maxEntries} · ${st.hits} hits · ${st.evictions} evict`;
+    const st = sharedFilterBuilder.getDetailedCacheStats();
+    cacheStatsEl.textContent = `${st.size}/${st.maxEntries} · ${st.activeRefs} live · ${st.hits} hit · ${st.evictions} ev`;
   };
 
   if (compareInitialized) {
@@ -363,14 +364,21 @@ export function initChromeShowcase(onLog?: (msg: string, level?: string) => void
     ctaLabel: "Export",
     scrollTarget: scrollViewport,
     collapseDistance: 140,
-    baseHeight: 64,
+    baseHeight: 60,
     compactHeight: 48,
-    scrolledBlur: 14,
+    scrolledBlur: 18,
+    scrolledTintAlpha: 0.44,
     sticky: false,
+    backdrop: {
+      blur: 10,
+      saturation: 1.55,
+      brightness: 1.0,
+      grain: 0,
+    },
     links: [
       { id: "optics", label: "Optics" },
       { id: "caustics", label: "Caustics" },
-      { id: "cache", label: "LRU Cache" },
+      { id: "cache", label: "Cache" },
       { id: "recipes", label: "Recipes" },
     ],
     onNavigate: (id) => {
@@ -387,6 +395,12 @@ export function initChromeShowcase(onLog?: (msg: string, level?: string) => void
     activeId: "lens",
     compact: false,
     position: "floating",
+    backdrop: {
+      blur: 16,
+      saturation: 1.55,
+      brightness: 0.96,
+      grain: 0,
+    },
     items: [
       { id: "select", label: "Select", iconClass: "fa-solid fa-arrow-pointer" },
       { id: "lens", label: "Lens", iconClass: "fa-solid fa-magnifying-glass" },
@@ -415,36 +429,57 @@ export function initChromeShowcase(onLog?: (msg: string, level?: string) => void
     }
   });
 
-  const collapseInput = document.querySelector<HTMLInputElement>("#chrome-collapse-dist input");
-  const collapseVal = document.querySelector<HTMLElement>("#chrome-collapse-dist .ctrl-val");
-  collapseInput?.addEventListener("input", () => {
-    const v = Number(collapseInput.value);
-    if (collapseVal) collapseVal.textContent = `${v}px`;
+  const wireChromeSlider = (
+    id: string,
+    onValue: (v: number) => void,
+    fmt: (v: number) => string = (v) => String(v)
+  ) => {
+    const wrap = document.getElementById(id);
+    const input = wrap?.querySelector<HTMLInputElement>('input[type="range"]');
+    if (!wrap || !input) return;
+    const handle = () => {
+      const v = Number(input.value);
+      if (!Number.isFinite(v)) return;
+      const valEl = wrap.querySelector<HTMLElement>(".ctrl-val");
+      if (valEl) valEl.textContent = fmt(v);
+      const numEl = wrap.querySelector<HTMLInputElement>(".ctrl-num");
+      if (numEl && document.activeElement !== numEl) numEl.value = fmt(v);
+      onValue(v);
+    };
+    input.addEventListener("input", handle);
+    input.addEventListener("change", handle);
+  };
+
+  wireChromeSlider("chrome-collapse-dist", (v) => {
     navbarInstance?.updateOptions({ collapseDistance: v });
-  });
+  }, (v) => String(Math.round(v)));
 
-  const blurInput = document.querySelector<HTMLInputElement>("#chrome-scrolled-blur input");
-  const blurVal = document.querySelector<HTMLElement>("#chrome-scrolled-blur .ctrl-val");
-  blurInput?.addEventListener("input", () => {
-    const v = Number(blurInput.value);
-    if (blurVal) blurVal.textContent = String(v);
+  wireChromeSlider("chrome-base-blur", (v) => {
+    navbarInstance?.updateOptions({ backdrop: { blur: v } });
+  }, (v) => String(Math.round(v)));
+
+  wireChromeSlider("chrome-scrolled-blur", (v) => {
     navbarInstance?.updateOptions({ scrolledBlur: v });
-  });
+  }, (v) => String(Math.round(v)));
 
-  const causticsInput = document.querySelector<HTMLInputElement>("#chrome-caustics input");
-  const causticsVal = document.querySelector<HTMLElement>("#chrome-caustics .ctrl-val");
-  causticsInput?.addEventListener("input", () => {
-    const v = Number(causticsInput.value);
-    if (causticsVal) causticsVal.textContent = v.toFixed(2);
+  wireChromeSlider("chrome-scrolled-tint", (v) => {
+    navbarInstance?.updateOptions({ scrolledTintAlpha: v });
+  }, (v) => v.toFixed(2));
+
+  wireChromeSlider("chrome-toolbar-blur", (v) => {
+    toolbarInstance?.updateOptions({ backdrop: { blur: v } });
+  }, (v) => String(Math.round(v)));
+
+  wireChromeSlider("chrome-caustics", (v) => {
     navbarInstance?.updateOptions({ caustics: v });
     toolbarInstance?.updateOptions({ caustics: v });
-  });
+  }, (v) => v.toFixed(2));
 
   const scrollDemoBtn = document.getElementById("chrome-scroll-toggle");
   scrollDemoBtn?.addEventListener("click", () => {
-    const next = scrollViewport.scrollTop > 40 ? 0 : 180;
+    const next = scrollViewport.scrollTop > 40 ? 0 : 220;
     scrollViewport.scrollTo({ top: next, behavior: "smooth" });
-    setTimeout(() => navbarInstance?.applyScrollState(next), 280);
+    setTimeout(() => navbarInstance?.applyScrollState(next), 320);
   });
 }
 

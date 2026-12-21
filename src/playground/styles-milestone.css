@@ -258,82 +258,224 @@
 
 /* ── Sticky Scroll-Reactive Navbar & Floating Toolbar Stage ────── */
 .chrome-stage-wrap {
-    width: min(860px, 100%);
+    width: min(880px, 100%);
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
+}
+
+#tab-chrome > .section-label {
+    display: block;
+    width: fit-content;
+    margin: 0 auto 14px;
+    align-self: center;
+}
+
+.chrome-viewport-frame {
+    position: relative;
+    border-radius: 24px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow:
+        0 26px 64px rgba(0, 0, 0, 0.44),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .chrome-scroll-viewport {
     position: relative;
-    height: 440px;
+    height: 456px;
     overflow-y: auto;
-    border-radius: 22px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    overflow-x: hidden;
     background:
-        radial-gradient(circle at 18% 12%, rgba(99, 102, 241, 0.45) 0%, transparent 42%),
-        radial-gradient(circle at 82% 30%, rgba(56, 189, 248, 0.36) 0%, transparent 40%),
-        radial-gradient(circle at 50% 78%, rgba(244, 114, 182, 0.34) 0%, transparent 46%),
-        linear-gradient(180deg, #0b1120 0%, #111b32 52%, #090d18 100%);
-    padding: 0 20px 88px;
-    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+        radial-gradient(circle at 16% 18%, rgba(99, 102, 241, 0.48) 0%, transparent 40%),
+        radial-gradient(circle at 84% 26%, rgba(56, 189, 248, 0.42) 0%, transparent 38%),
+        radial-gradient(circle at 50% 82%, rgba(244, 114, 182, 0.36) 0%, transparent 44%),
+        radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(180deg, #0a0f1d 0%, #10192f 52%, #090d19 100%);
+    background-size: auto, auto, auto, 28px 28px, auto;
+    padding: 0 22px 96px;
+    scroll-behavior: smooth;
+}
+
+.chrome-scroll-viewport::-webkit-scrollbar {
+    width: 8px;
+}
+
+.chrome-scroll-viewport::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
 }
 
 .chrome-navbar-mount {
     position: sticky;
     top: 0;
-    padding-top: 14px;
+    padding: 14px 0 8px;
     z-index: 25;
-    background: linear-gradient(180deg, rgba(11, 17, 32, 0.88) 0%, rgba(11, 17, 32, 0.48) 58%, transparent 100%);
 }
 
 .chrome-scroll-content {
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    padding-top: 18px;
+    gap: 16px;
+    padding-top: 10px;
+}
+
+.chrome-story-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
 }
 
 .chrome-story-band {
     border-radius: 18px;
-    padding: 24px 26px;
+    padding: 22px 24px;
     border: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(255, 255, 255, 0.055);
     color: #f8fafc;
+    min-width: 0;
+    overflow-wrap: break-word;
+}
+
+.chrome-story-band.band-hero {
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.28) 0%, rgba(14, 165, 233, 0.22) 100%);
+    border-color: rgba(165, 180, 252, 0.26);
+    padding: 28px 28px;
 }
 
 .chrome-story-band.band-accent {
-    background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(129, 140, 248, 0.2));
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.26), rgba(99, 102, 241, 0.2));
 }
 
 .chrome-story-band.band-warm {
-    background: linear-gradient(135deg, rgba(251, 146, 60, 0.24), rgba(244, 114, 182, 0.18));
+    background: linear-gradient(135deg, rgba(251, 146, 60, 0.24), rgba(244, 114, 182, 0.22));
+}
+
+.chrome-story-band.band-prism {
+    background: linear-gradient(135deg, rgba(52, 211, 153, 0.2), rgba(56, 189, 248, 0.22));
+}
+
+.chrome-band-kicker {
+    display: block;
+    font: 600 10.5px/1 'JetBrains Mono', ui-monospace, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(199, 210, 254, 0.88);
+    margin-bottom: 8px;
 }
 
 .chrome-story-band h4 {
-    margin: 0 0 6px;
+    margin: 0 0 8px;
     font: 700 17px/1.25 'Inter', system-ui, sans-serif;
     letter-spacing: -0.02em;
 }
 
+.chrome-story-band.band-hero h4 {
+    font-size: 21px;
+}
+
 .chrome-story-band p {
     margin: 0;
-    font: 400 13.5px/1.55 'Inter', system-ui, sans-serif;
-    color: rgba(226, 232, 240, 0.82);
+    font: 400 13.5px/1.58 'Inter', system-ui, sans-serif;
+    color: rgba(226, 232, 240, 0.84);
+}
+
+.chrome-story-band code {
+    font: 500 11.5px/1.45 'JetBrains Mono', ui-monospace, monospace;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 1.5px 5.5px;
+    border-radius: 5px;
+    color: #e0e7ff;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+.chrome-bottom-scrim {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 82px;
+    background: linear-gradient(180deg, rgba(9, 13, 25, 0) 0%, rgba(9, 13, 25, 0.62) 68%, rgba(9, 13, 25, 0.84) 100%);
+    pointer-events: none;
+    z-index: 22;
 }
 
 .chrome-toolbar-dock {
-    position: relative;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 18px;
+    padding: 0 12px;
     display: flex;
     justify-content: center;
-    margin-top: -54px;
     z-index: 26;
     pointer-events: none;
+    box-sizing: border-box;
 }
 
 .chrome-toolbar-dock > * {
     pointer-events: auto;
+    max-width: 100%;
+}
+
+@media (max-width: 720px) {
+    .chrome-story-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .chrome-stage-wrap {
+        gap: 10px;
+    }
+    .chrome-viewport-frame {
+        border-radius: 18px;
+    }
+    .chrome-scroll-viewport {
+        height: 430px;
+        padding: 0 12px 86px;
+    }
+    .chrome-navbar-mount {
+        padding: 10px 0 6px;
+    }
+    .chrome-scroll-content {
+        gap: 12px;
+        padding-top: 6px;
+    }
+    .chrome-story-band {
+        padding: 16px 16px;
+        border-radius: 14px;
+    }
+    .chrome-story-band.band-hero {
+        padding: 18px 18px;
+    }
+    .chrome-story-band h4 {
+        font-size: 15.5px;
+    }
+    .chrome-story-band.band-hero h4 {
+        font-size: 18px;
+    }
+    .chrome-story-band p {
+        font-size: 12.5px;
+        line-height: 1.55;
+    }
+    .chrome-story-band code {
+        font-size: 11px;
+    }
+    .chrome-toolbar-dock {
+        padding: 0 10px;
+        bottom: 12px;
+    }
+    #chrome-stage-wrap .chrome-bottom-scrim,
+    .chrome-bottom-scrim {
+        height: 74px;
+    }
 }
 
 /* ── Tailwind v4 Live Recipes Bar inside Export Code Modal ────── */
@@ -405,3 +547,219 @@
         height: 360px;
     }
 }
+
+/* ── Primitives Showcase (Tabs / Tooltip / Bottom Sheet) ───── */
+#canvas .tab-content#tab-primitives > .section-label {
+    text-align: center;
+    width: 100%;
+    max-width: 820px;
+    margin-inline: auto;
+}
+
+.primitives-stage-wrap {
+    width: 100%;
+    max-width: 820px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.primitives-card {
+    border-radius: 22px;
+    padding: 18px 20px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: linear-gradient(155deg, rgba(16, 22, 40, 0.72), rgba(10, 14, 26, 0.62));
+    box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.34),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.primitives-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.primitives-card-head h3 {
+    margin: 0;
+    font: 650 15px/1.25 'Inter', system-ui, sans-serif;
+    color: #f8fafc;
+}
+
+.primitives-card-head p {
+    margin: 4px 0 0;
+    font: 400 12.5px/1.45 'Inter', system-ui, sans-serif;
+    color: rgba(226, 232, 240, 0.72);
+    max-width: 460px;
+}
+
+.primitives-spec-pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(165, 180, 252, 0.35);
+    background: rgba(129, 140, 248, 0.16);
+    color: #e0e7ff;
+    font: 600 10.5px/1.2 'JetBrains Mono', monospace;
+    white-space: nowrap;
+}
+
+.primitives-chip-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.prim-chip {
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: rgba(226, 232, 240, 0.82);
+    font: 600 11.5px/1 'Inter', system-ui, sans-serif;
+    padding: 7px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.prim-chip:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+}
+
+.prim-chip.active {
+    background: rgba(129, 140, 248, 0.34);
+    border-color: rgba(165, 180, 252, 0.75);
+    color: #ffffff;
+}
+
+.prim-btn {
+    border-radius: 999px;
+    padding: 7px 13px;
+    font: 600 11.5px/1 'Inter', system-ui, sans-serif;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.prim-btn-primary {
+    background: rgba(129, 140, 248, 0.38);
+    border: 1px solid rgba(165, 180, 252, 0.68);
+    color: #ffffff;
+}
+
+.prim-btn-primary:hover {
+    background: rgba(129, 140, 248, 0.52);
+}
+
+.prim-btn-ghost {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: rgba(248, 250, 252, 0.9);
+}
+
+.prim-btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.primitives-tooltip-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.primitives-sheet-stage {
+    position: relative;
+    height: 360px;
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background:
+        radial-gradient(circle at 18% 24%, rgba(56, 189, 248, 0.32), transparent 52%),
+        radial-gradient(circle at 82% 76%, rgba(167, 139, 250, 0.34), transparent 55%),
+        radial-gradient(circle at 52% 92%, rgba(251, 146, 60, 0.2), transparent 48%),
+        rgba(9, 13, 24, 0.85);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.primitives-stage-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+    color: rgba(226, 232, 240, 0.78);
+    font: 450 13px/1.45 'Inter', system-ui, sans-serif;
+    max-width: 300px;
+}
+
+.primitives-stage-placeholder i {
+    font-size: 26px;
+    color: rgba(165, 180, 252, 0.85);
+}
+
+.primitives-sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.primitives-sheet-stat {
+    border-radius: 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.primitives-sheet-stat .k {
+    font: 600 10px/1.1 'Inter', system-ui, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(203, 213, 225, 0.7);
+}
+
+.primitives-sheet-stat .v {
+    font: 650 13.5px/1.2 'JetBrains Mono', monospace;
+    color: #ffffff;
+}
+
+.primitives-sheet-copy {
+    margin: 0;
+    font: 400 12.5px/1.55 'Inter', system-ui, sans-serif;
+    color: rgba(226, 232, 240, 0.84);
+}
+
+.primitives-sheet-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+@media (max-width: 640px) {
+    .primitives-card {
+        padding: 14px 14px;
+        border-radius: 18px;
+    }
+    .primitives-sheet-stage {
+        height: 390px;
+    }
+    .primitives-sheet-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
