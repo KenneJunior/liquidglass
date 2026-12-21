@@ -1,0 +1,284 @@
+/* ── Responsive Layout, Tabular Readouts & Mobile Touch Ergonomics ──────── */
+
+/* Prevent layout jitter on numeric readouts across desktop & mobile */
+#fps-value,
+.sth-readout,
+.preset-compare-count,
+.pc-specs,
+.p-val,
+.cc-card-value,
+.cc-meta-value,
+.cc-preview-clock,
+.stocks-selection-note,
+.inspector-search-count {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Keep stage strictly free of accidental horizontal overflow */
+#canvas,
+.tab-content {
+    max-width: 100%;
+}
+
+/* Smooth momentum scrolling and clean bottom clearance on touch devices */
+#panel,
+.props-table-wrap,
+.backdrop-dropdown-menu,
+.nav-group-menu {
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Tablet breakpoint: give the stage breathing room while keeping controls clear */
+@media (max-width: 1024px) {
+    .surface-morph-bar {
+        max-width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .actions-showcase-grid,
+    .menus-showcase-grid {
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+}
+
+/* Mobile & narrow viewport layout (<= 960px) */
+@media (max-width: 960px) {
+    html,
+    body {
+        max-width: 100vw;
+        overflow-x: clip;
+    }
+
+    #topbar {
+        height: 52px;
+        min-height: 52px;
+        padding: 0 10px;
+        gap: 6px;
+    }
+
+    #topbar .logo {
+        gap: 7px;
+    }
+
+    #topbar .perf-mode-group {
+        display: none;
+    }
+
+    #topbar .sep {
+        display: none;
+    }
+
+    #topbar .tab-bar {
+        flex: 1 1 auto;
+        justify-content: center;
+        overflow: visible;
+    }
+
+    #topbar .nav-group-trigger {
+        padding: 6px 8px;
+        font-size: 11px;
+        white-space: nowrap;
+    }
+
+    #topbar .topbar-btn:not(.topbar-more-item) .topbar-btn-text {
+        display: none;
+    }
+
+    #topbar #btn-code,
+    #topbar #btn-hide,
+    #topbar #btn-topbar-more {
+        min-width: 36px;
+        min-height: 36px;
+        padding: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #canvas {
+        padding: 12px 12px calc(72px + env(safe-area-inset-bottom, 0px)) 12px;
+        gap: 14px;
+    }
+
+    .glass-row {
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        padding: 12px 0;
+    }
+
+    .surface-morph-bar {
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px;
+        max-width: 100%;
+    }
+
+    .shape-transform-hud {
+        max-width: calc(100vw - 16px);
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+        padding: 6px 8px;
+    }
+
+    .panel-mobile-close {
+        width: 40px;
+        height: 40px;
+        font-size: 20px;
+    }
+
+    /* Ensure dropdown menus stay fully inside viewport on narrow screens */
+    .stage-backdrop-bar {
+        max-width: 100%;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+        padding: 5px 6px;
+    }
+
+    .backdrop-dropdown-menu {
+        max-width: calc(100vw - 24px);
+    }
+
+    .topbar-more-menu {
+        right: 0;
+        max-width: calc(100vw - 16px);
+    }
+}
+
+/* Mobile 2-row sticky topbar (<= 640px): auto height prevents wrapped tab-bar from overlapping stage */
+@media (max-width: 640px) {
+    #topbar {
+        height: auto;
+        min-height: 52px;
+        flex-wrap: wrap;
+        padding: 8px 10px 6px;
+        gap: 6px 8px;
+    }
+
+    #topbar .logo {
+        flex: 1 1 auto;
+        min-width: 0;
+        font-size: 13px;
+        gap: 7px;
+    }
+
+    #topbar .logo svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    #topbar .tab-bar {
+        order: 3;
+        width: 100%;
+        flex: 1 1 100%;
+        justify-content: space-between;
+        padding: 3px;
+        gap: 2px;
+    }
+
+    #topbar .nav-group {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    #topbar .nav-group-trigger {
+        width: 100%;
+        justify-content: center;
+        padding: 6px 6px;
+        font-size: 11.5px;
+    }
+
+    #canvas {
+        padding-top: 14px;
+    }
+}
+
+/* Coarse-pointer touch target sizing (>= 44px effective tap height) */
+@media (pointer: coarse) {
+    #topbar .nav-group-trigger,
+    #topbar #btn-code,
+    #topbar #btn-hide,
+    #topbar #btn-topbar-more,
+    .stage-backdrop-bar .backdrop-btn,
+    .surface-morph-bar .morph-btn,
+    .pc-shape-btn,
+    .pc-action-btn,
+    .topbar-more-menu .topbar-more-item,
+    .nav-group-menu .tab-btn,
+    .backdrop-dropdown-item,
+    .panel-mobile-close,
+    .sth-btn {
+        min-height: 44px;
+    }
+
+    #topbar #btn-code,
+    #topbar #btn-hide,
+    #topbar #btn-topbar-more,
+    .panel-mobile-close {
+        min-width: 44px;
+    }
+
+    .topbar-more-menu .topbar-more-item,
+    .nav-group-menu .tab-btn,
+    .backdrop-dropdown-item {
+        display: flex;
+        align-items: center;
+    }
+
+    #panel input[type="range"] {
+        min-height: 36px;
+        touch-action: pan-y;
+    }
+
+    .my-glass-card,
+    .my-glass-card--circle,
+    .my-glass-card--square {
+        touch-action: none;
+    }
+}
+
+/* Compact phones (<= 430px) */
+@media (max-width: 430px) {
+    #topbar {
+        padding: 0 6px;
+        gap: 4px;
+    }
+
+    #topbar .tab-bar {
+        padding: 2px;
+        gap: 1px;
+    }
+
+    #topbar .nav-group-trigger {
+        padding: 5px 6px;
+        font-size: 10.5px;
+    }
+
+    .stage-backdrop-label {
+        display: none;
+    }
+
+    .preset-compare-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .preset-compare-controls {
+        flex-wrap: wrap;
+        justify-content: space-between;
+    }
+
+    .my-glass-card {
+        width: min(280px, calc(100vw - 40px));
+    }
+
+    .my-glass-card--square {
+        width: min(220px, calc(100vw - 40px));
+        height: min(220px, calc(100vw - 40px));
+    }
+}

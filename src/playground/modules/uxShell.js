@@ -271,10 +271,227 @@ export function initUxShell(ctx) {
         refreshInspectorQuickJump();
     }
 
+    function initGitHubPagesShare() {
+        const GH_PAGES_BASE = 'https://kennejunior.github.io/liquidglass/';
+        const wrap = document.getElementById('gh-pages-wrap');
+        const trigger = document.getElementById('btn-gh-pages');
+        const popover = document.getElementById('gh-pages-popover');
+        const closeBtn = document.getElementById('btn-gh-pages-close');
+        const snippetEl = document.getElementById('gh-pages-md-output');
+        const directLink = document.getElementById('gh-pages-direct-link');
+        const openLive = document.getElementById('btn-gh-open-live');
+        const scopeBtns = Array.from(document.querySelectorAll('#gh-pages-popover .gh-pages-scope-btn'));
+        const scopeTabBtn = document.getElementById('gh-pages-scope-tab');
+        const copyMdBtn = document.getElementById('btn-gh-copy-md');
+        const copyUrlBtn = document.getElementById('btn-gh-copy-url');
+        const footerCopyBtn = document.getElementById('btn-footer-copy-md');
+        if (!trigger || !popover || !snippetEl) return;
+
+        let activeScope = 'full';
+
+        const getActiveTabMeta = () => {
+            const btn = document.querySelector('#main-tabs .tab-btn.active');
+            const id = (btn?.getAttribute('data-tab') || 'surface').trim();
+            const label = (btn?.textContent || 'Surface').trim();
+            return { id, label };
+        };
+
+        const buildPayload = (scopeOverride) => {
+            const scope = scopeOverride || activeScope;
+            const { id, label } = getActiveTabMeta();
+            const isTab = scope === 'tab' && id !== 'surface';
+            const url = isTab ? `${GH_PAGES_BASE}?tab=${encodeURIComponent(id)}` : GH_PAGES_BASE;
+            const badgeText = isTab ? `demo-${encodeURIComponent(label)}` : 'demo-live';
+            const altText = isTab ? `Liquid Glass — ${label} Demo` : 'Liquid Glass — Live Demo';
+            const markdown = `[![${altText}](https://img.shields.io/badge/${badgeText}-6366f1?logo=githubpages&logoColor=white)](${url})`;
+            return { url, markdown, id, label, isTab };
+        };
+
+        const renderPayload = () => {
+            const { label, id } = getActiveTabMeta();
+            if (scopeTabBtn) {
+                scopeTabBtn.textContent = id === 'surface' ? 'Surface Demo' : `${label} Demo`;
+            }
+            const payload = buildPayload();
+            snippetEl.value = payload.markdown;
+            if (directLink) {
+                directLink.href = payload.url;
+                directLink.textContent = `${payload.url.replace('https://', '')} ↗`;
+            }
+            if (openLive) {
+                openLive.href = payload.url;
+            }
+            scopeBtns.forEach((btn) => {
+                const isActive = btn.dataset.ghScope === activeScope;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-pressed', String(isActive));
+            });
+        };
+
+        const copyText = async (text) => {
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                }
+            } catch { /* fallback below */ }
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(ta);
+                return ok;
+            } catch {
+                return false;
+            }
+        };
+
+        const flashCopied = (btn, doneLabel, resetLabel) => {
+            if (!btn) return;
+            const prev = resetLabel || btn.dataset.defaultLabel || btn.textContent;
+            btn.dataset.defaultLabel = prev;
+            btn.textContent = doneLabel;
+            btn.classList.add('is-copied');
+            window.clearTimeout(btn._copyTimer);
+            btn._copyTimer = window.setTimeout(() => {
+                btn.textContent = btn.dataset.defaultLabel || prev;
+                btn.classList.remove('is-copied');
+            }, 1600);
+        };
+
+        const setOpen = (open) => {
+            popover.hidden = !open;
+            trigger.setAttribute('aria-expanded', String(open));
+            if (open) {
+                setTopbarMoreOpen?.(false);
+                renderPayload();
+            }
+        };
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setOpen(popover.hidden);
+        });
+
+        closeBtn?.addEventListener('click', () => {
+            setOpen(false);
+            trigger.focus();
+        });
+
+        scopeBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                activeScope = btn.dataset.ghScope === 'tab' ? 'tab' : 'full';
+                renderPayload();
+            });
+        });
+
+        snippetEl.addEventListener('focus', () => snippetEl.select());
+
+        copyMdBtn?.addEventListener('click', async () => {
+            const { markdown, label, isTab } = buildPayload();
+            if (await copyText(markdown)) {
+                flashCopied(copyMdBtn, 'Copied!', 'Copy Markdown');
+                log?.(`copied Markdown badge (${isTab ? label : 'Full Playground'})`, 'live');
+            }
+        });
+
+        copyUrlBtn?.addEventListener('click', async () => {
+            const { url } = buildPayload();
+            if (await copyText(url)) {
+                flashCopied(copyUrlBtn, 'Copied!', 'Copy URL');
+                log?.(`copied GitHub Pages URL`, 'live');
+            }
+        });
+
+        footerCopyBtn?.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const { markdown } = buildPayload('full');
+            if (await copyText(markdown)) {
+                flashCopied(footerCopyBtn, 'Copied!', 'Copy MD');
+                log?.('copied GitHub Pages Markdown badge', 'live');
+            }
+        });
+
+        document.getElementById('main-tabs')?.addEventListener('click', () => {
+            if (!popover.hidden) {
+                requestAnimationFrame(renderPayload);
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!popover.hidden && !wrap?.contains(e.target)) {
+                setOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (!popover.hidden && e.key === 'Escape') {
+                e.preventDefault();
+                setOpen(false);
+                trigger.focus();
+            }
+        });
+
+        renderPayload();
+    }
+
+    function initComponentGallery() {
+        const filterBtns = Array.from(document.querySelectorAll('#tab-gallery .gallery-filter-btn'));
+        const cards = Array.from(document.querySelectorAll('#gallery-grid .gallery-card'));
+        const jumpTriggers = Array.from(document.querySelectorAll('[data-gallery-target]'));
+        const backdropBtns = Array.from(document.querySelectorAll('#panel-gallery [data-gallery-backdrop]'));
+        if (!cards.length && !jumpTriggers.length) return;
+
+        filterBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const filter = btn.dataset.galleryFilter || 'all';
+                filterBtns.forEach((b) => {
+                    const active = b === btn;
+                    b.classList.toggle('active', active);
+                    b.setAttribute('aria-pressed', String(active));
+                });
+                cards.forEach((card) => {
+                    const cat = card.dataset.galleryCat || '';
+                    card.hidden = filter !== 'all' && cat !== filter;
+                });
+            });
+        });
+
+        jumpTriggers.forEach((el) => {
+            el.addEventListener('click', () => {
+                const target = el.dataset.galleryTarget;
+                if (!target) return;
+                const navBtn = document.querySelector(`#main-tabs .tab-btn[data-tab="${target}"]`);
+                if (navBtn) {
+                    navBtn.click();
+                    const canvas = document.getElementById('canvas');
+                    if (canvas) canvas.scrollTop = 0;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            });
+        });
+
+        backdropBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.galleryBackdrop;
+                if (!mode) return;
+                const item = document.querySelector(`#backdrop-dropdown-menu [data-backdrop="${mode}"]`);
+                item?.click();
+            });
+        });
+    }
+
     initPresetManageDisclosure();
     initTopbarOverflowMenu();
     initCollapsibleConsoleBar();
     initInspectorSearchAndJump();
+    initGitHubPagesShare();
+    initComponentGallery();
 
     return {
         setTopbarMoreOpen: (open) => setTopbarMoreOpen?.(open),

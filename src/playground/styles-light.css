@@ -1,0 +1,243 @@
+/* ── Light Mode Design Tokens & Parity Refinements ─────────────────────── */
+/* Centralizes semantic light-gallery surfaces, borders, text, and shadows  */
+/* so chrome stays crisp (AA >= 4.5:1) without double-white rim washout.    */
+
+body[data-stage-backdrop="light"] {
+    --lg-ui-bg: rgba(248, 250, 252, 0.88);
+    --lg-ui-surface: rgba(255, 255, 255, 0.82);
+    --lg-ui-surface-elevated: rgba(255, 255, 255, 0.96);
+    --lg-ui-hover: rgba(15, 23, 42, 0.08);
+    --lg-ui-border: rgba(15, 23, 42, 0.14);
+    --lg-ui-border-hi: rgba(15, 23, 42, 0.24);
+    --lg-ui-text: #0f172a;
+    --lg-ui-muted: #475569;
+    --lg-ui-accent: #4338ca;
+    --lg-ui-accent-soft: rgba(79, 70, 229, 0.13);
+    --lg-ui-shadow-soft: 0 2px 10px rgba(15, 23, 42, 0.08);
+    --lg-ui-shadow: 0 18px 42px rgba(15, 23, 42, 0.16), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+    color: var(--lg-ui-text);
+}
+
+/* Topbar & grouped nav chrome */
+body[data-stage-backdrop="light"] #topbar {
+    background: var(--lg-ui-bg);
+    border-bottom-color: var(--lg-ui-border);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.72) inset, 0 8px 28px rgba(15, 23, 42, 0.06);
+}
+
+body[data-stage-backdrop="light"] #topbar .logo {
+    color: var(--lg-ui-text);
+}
+
+body[data-stage-backdrop="light"] #topbar .logo svg {
+    stroke: var(--lg-ui-accent);
+}
+
+body[data-stage-backdrop="light"] #topbar .sep {
+    background: rgba(15, 23, 42, 0.12);
+}
+
+body[data-stage-backdrop="light"] .tab-bar {
+    background: rgba(15, 23, 42, 0.055);
+    border-color: var(--lg-ui-border);
+}
+
+body[data-stage-backdrop="light"] .nav-group-trigger {
+    color: var(--lg-ui-muted);
+}
+
+body[data-stage-backdrop="light"] .nav-group-trigger:hover {
+    color: var(--lg-ui-text);
+    background: var(--lg-ui-hover);
+}
+
+body[data-stage-backdrop="light"] .nav-group.has-active .nav-group-trigger,
+body[data-stage-backdrop="light"] .nav-group-trigger[aria-expanded="true"] {
+    background: var(--lg-ui-surface-elevated);
+    border-color: var(--lg-ui-border);
+    color: var(--lg-ui-text);
+    box-shadow: var(--lg-ui-shadow-soft);
+}
+
+body[data-stage-backdrop="light"] .nav-group-active-label {
+    color: var(--lg-ui-accent);
+}
+
+body[data-stage-backdrop="light"] .nav-group-menu,
+body[data-stage-backdrop="light"] .backdrop-dropdown-menu,
+body[data-stage-backdrop="light"] .topbar-more-menu {
+    background: var(--lg-ui-surface-elevated);
+    border-color: var(--lg-ui-border);
+    box-shadow: var(--lg-ui-shadow);
+    color: var(--lg-ui-text);
+}
+
+body[data-stage-backdrop="light"] .backdrop-dropdown-item {
+    color: var(--lg-ui-text);
+}
+
+body[data-stage-backdrop="light"] .backdrop-dropdown-item .bd-item-meta {
+    color: var(--lg-ui-muted);
+}
+
+body[data-stage-backdrop="light"] .backdrop-dropdown-item:hover,
+body[data-stage-backdrop="light"] .backdrop-dropdown-item:focus-visible {
+    background: var(--lg-ui-hover);
+}
+
+body[data-stage-backdrop="light"] .backdrop-dropdown-item.active {
+    background: var(--lg-ui-accent-soft);
+    color: #1e1b4b;
+}
+
+body[data-stage-backdrop="light"] .backdrop-dropdown-sep {
+    background: rgba(15, 23, 42, 0.1);
+}
+
+/* Stage backdrop bar & hints */
+body[data-stage-backdrop="light"] .stage-backdrop-bar {
+    background: var(--lg-ui-surface);
+    border-color: var(--lg-ui-border);
+    box-shadow: var(--lg-ui-shadow-soft);
+}
+
+body[data-stage-backdrop="light"] .stage-backdrop-label,
+body[data-stage-backdrop="light"] .component-stage-hint,
+body[data-stage-backdrop="light"] .section-label {
+    color: var(--lg-ui-muted);
+}
+
+body[data-stage-backdrop="light"] .stage-bar-sep {
+    background: rgba(15, 23, 42, 0.14);
+}
+
+body[data-stage-backdrop="light"] .backdrop-btn {
+    color: var(--lg-ui-text);
+}
+
+body[data-stage-backdrop="light"] .backdrop-btn:hover {
+    background: var(--lg-ui-hover);
+}
+
+body[data-stage-backdrop="light"] .backdrop-btn[aria-pressed="true"],
+body[data-stage-backdrop="light"] .backdrop-btn.active {
+    background: var(--lg-ui-accent-soft);
+    color: var(--lg-ui-accent);
+    border-color: rgba(79, 70, 229, 0.28);
+}
+
+/* Surface morph bar & transform HUD */
+body[data-stage-backdrop="light"] .surface-morph-bar {
+    background: var(--lg-ui-surface);
+    border-color: var(--lg-ui-border);
+    box-shadow: var(--lg-ui-shadow-soft);
+}
+
+body[data-stage-backdrop="light"] .morph-label {
+    color: var(--lg-ui-muted);
+}
+
+body[data-stage-backdrop="light"] .morph-sep {
+    background: rgba(15, 23, 42, 0.14);
+}
+
+body[data-stage-backdrop="light"] .morph-btn {
+    color: var(--lg-ui-text);
+}
+
+body[data-stage-backdrop="light"] .morph-btn:hover:not(:disabled) {
+    background: var(--lg-ui-hover);
+}
+
+body[data-stage-backdrop="light"] .morph-btn.active,
+body[data-stage-backdrop="light"] .morph-btn[aria-pressed="true"] {
+    background: var(--lg-ui-accent-soft);
+    border-color: rgba(79, 70, 229, 0.34);
+    color: #1e1b4b;
+}
+
+body[data-stage-backdrop="light"] .morph-btn:disabled {
+    color: rgba(71, 85, 105, 0.45);
+}
+
+body[data-stage-backdrop="light"] .shape-transform-hud {
+    background: var(--lg-ui-surface-elevated);
+    border-color: var(--lg-ui-border);
+    box-shadow: var(--lg-ui-shadow);
+    color: var(--lg-ui-text);
+}
+
+body[data-stage-backdrop="light"] .sth-readout {
+    color: var(--lg-ui-muted);
+}
+
+body[data-stage-backdrop="light"] .sth-btn {
+    color: var(--lg-ui-text);
+}
+
+body[data-stage-backdrop="light"] .sth-btn:hover {
+    background: var(--lg-ui-hover);
+}
+
+body[data-stage-backdrop="light"] .sth-btn.active {
+    background: var(--lg-ui-accent-soft);
+    color: var(--lg-ui-accent);
+}
+
+/* Primary stage glass cards: prevent washed-out double-white rims */
+body[data-stage-backdrop="light"] .my-glass-card,
+body[data-stage-backdrop="light"] .my-glass-card--circle,
+body[data-stage-backdrop="light"] .my-glass-card--square {
+    color: #0f172a;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+    border-color: rgba(15, 23, 42, 0.14);
+}
+
+body[data-stage-backdrop="light"] .showcase-station {
+    background: rgba(255, 255, 255, 0.62);
+    border-color: var(--lg-ui-border);
+    box-shadow: var(--lg-ui-shadow-soft);
+}
+
+body[data-stage-backdrop="light"] .showcase-station-title {
+    color: var(--lg-ui-text);
+}
+
+body[data-stage-backdrop="light"] .showcase-station-sub,
+body[data-stage-backdrop="light"] .showcase-status-line {
+    color: var(--lg-ui-muted);
+}
+
+body[data-stage-backdrop="light"] .stage-chip-btn {
+    background: var(--lg-ui-surface);
+    border-color: var(--lg-ui-border);
+    color: var(--lg-ui-text);
+}
+
+body[data-stage-backdrop="light"] .stage-chip-btn:hover {
+    background: var(--lg-ui-surface-elevated);
+    border-color: var(--lg-ui-border-hi);
+}
+
+/* Quality buttons & FPS badge */
+body[data-stage-backdrop="light"] .perf-mode-btn:focus-visible,
+body[data-stage-backdrop="light"] .topbar-btn:focus-visible,
+body[data-stage-backdrop="light"] .backdrop-btn:focus-visible,
+body[data-stage-backdrop="light"] .morph-btn:focus-visible {
+    outline: 2px solid var(--lg-ui-accent);
+    outline-offset: 2px;
+}
+
+/* Keep simulator badges crisp over light backdrops */
+body[data-stage-backdrop="light"] .compare-badge {
+    background: rgba(15, 23, 42, 0.84);
+    color: #f8fafc;
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+/* Inspector Panel: keep cohesive dark frosted chrome with clean separation */
+body[data-stage-backdrop="light"] #panel {
+    background: rgba(12, 14, 22, 0.94);
+    border-left-color: rgba(15, 23, 42, 0.18);
+    box-shadow: -8px 0 32px rgba(15, 23, 42, 0.14);
+}
