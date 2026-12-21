@@ -146,13 +146,83 @@
     <!-- ── Canvas ─────────────────────────────────────────────── -->
     <main id="canvas">
         <div class="stage-backdrop-bar" id="stage-backdrop-bar" role="group" aria-label="Stage backdrop switcher">
-            <span class="stage-backdrop-label">Backdrop</span>
-            <button type="button" class="backdrop-btn active" data-backdrop="dark">Dark</button>
-            <button type="button" class="backdrop-btn" data-backdrop="light">Light</button>
-            <button type="button" class="backdrop-btn" data-backdrop="text">Text</button>
-            <button type="button" class="backdrop-btn" data-backdrop="image">Image</button>
-            <button type="button" class="backdrop-btn backdrop-upload-btn" id="btn-backdrop-upload" title="Upload custom background image">Upload</button>
+            <div class="backdrop-dropdown" id="backdrop-dropdown">
+                <button
+                    type="button"
+                    class="backdrop-btn backdrop-dropdown-trigger"
+                    id="btn-backdrop-dropdown"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="backdrop-dropdown-menu"
+                    aria-label="Choose backdrop"
+                >
+                    <span class="backdrop-swatch-dot" id="backdrop-dropdown-swatch" style="background:linear-gradient(135deg,#0b1020 0%,#0ea5e9 45%,#f59e0b 100%)" aria-hidden="true"></span>
+                    <span id="backdrop-dropdown-label">Studio</span>
+                    <svg class="backdrop-dropdown-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="4 6 8 10 12 6" />
+                    </svg>
+                </button>
+                <div class="backdrop-dropdown-menu" id="backdrop-dropdown-menu" role="menu" aria-label="Backdrop options" hidden>
+                    <div class="backdrop-dropdown-heading" role="presentation">Classics &amp; Modes</div>
+                    <button type="button" class="backdrop-dropdown-item active" role="menuitemradio" aria-checked="true" data-backdrop="studio">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#0b1020 0%,#0ea5e9 45%,#f59e0b 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Studio</span>
+                        <span class="backdrop-item-badge">Default</span>
+                    </button>
+                    <button type="button" class="backdrop-dropdown-item" role="menuitemradio" aria-checked="false" data-backdrop="dark">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#0f172a 0%,#312e81 55%,#1e293b 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Dark</span>
+                    </button>
+                    <button type="button" class="backdrop-dropdown-item" role="menuitemradio" aria-checked="false" data-backdrop="light">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#f8fafc 0%,#bae6fd 50%,#fecdd3 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Light</span>
+                    </button>
+                    <button type="button" class="backdrop-dropdown-item" role="menuitemradio" aria-checked="false" data-backdrop="text">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#1e1b4b 0%,#38bdf8 55%,#f472b6 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Text</span>
+                    </button>
+                    <button type="button" class="backdrop-dropdown-item" role="menuitemradio" aria-checked="false" data-backdrop="image">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#0e4a6f 0%,#ea580c 55%,#facc15 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Image</span>
+                    </button>
+                    <div class="backdrop-dropdown-sep" role="separator"></div>
+                    <div class="backdrop-dropdown-heading" role="presentation">Studio Scenes</div>
+                    <button type="button" class="backdrop-dropdown-item" role="menuitemradio" aria-checked="false" data-backdrop="neon">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#090624 0%,#22d3ee 50%,#e879f9 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Neon Grid</span>
+                    </button>
+                    <button type="button" class="backdrop-dropdown-item" role="menuitemradio" aria-checked="false" data-backdrop="aurora">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#020617 0%,#10b981 48%,#8b5cf6 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Aurora</span>
+                    </button>
+                    <button type="button" class="backdrop-dropdown-item" role="menuitemradio" aria-checked="false" data-backdrop="chrome">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#1f2937 0%,#e2e8f0 48%,#38bdf8 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Chrome</span>
+                    </button>
+                    <button type="button" class="backdrop-dropdown-item" role="menuitemradio" aria-checked="false" data-backdrop="botanical">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#064e3b 0%,#10b981 55%,#fbbf24 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Botanical</span>
+                    </button>
+                    <button type="button" class="backdrop-dropdown-item" role="menuitemradio" aria-checked="false" data-backdrop="dune">
+                        <span class="backdrop-item-swatch" style="background:linear-gradient(135deg,#0369a1 0%,#ea580c 55%,#fde68a 100%)" aria-hidden="true"></span>
+                        <span class="backdrop-item-label">Warm Dune</span>
+                    </button>
+                    <div class="backdrop-dropdown-sep" role="separator"></div>
+                    <button type="button" class="backdrop-dropdown-item backdrop-dropdown-upload" role="menuitem" id="btn-backdrop-upload-menu">
+                        <svg class="backdrop-upload-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M8 10V3m0 0L5 6m3-3l3 3M2.5 11.5v1a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-1" />
+                        </svg>
+                        <span class="backdrop-item-label">Upload image…</span>
+                    </button>
+                </div>
+            </div>
             <input type="file" id="backdrop-image-file" accept="image/*" hidden>
+            <span class="stage-bar-sep" aria-hidden="true"></span>
+            <button type="button" class="backdrop-btn" id="btn-bg-play-toggle" aria-pressed="false" title="Pause or resume background movement">
+                <span id="bg-play-icon" aria-hidden="true">❚❚</span>
+                <span id="bg-play-label">Pause</span>
+            </button>
+            <button type="button" class="backdrop-btn" id="btn-bg-motion" aria-haspopup="dialog" aria-expanded="false" aria-controls="bg-motion-popover" title="Customize background speed, style, and direction">Motion</button>
             <span class="stage-bar-sep" aria-hidden="true"></span>
             <button type="button" class="backdrop-btn stage-chip-toggle" id="btn-split-compare" aria-pressed="false" title="Compare standard CSS backdrop-filter: blur() vs Snell Optical Pipeline"><i class="fa-solid fa-columns"></i> Compare</button>
         </div>
@@ -168,7 +238,6 @@
         <!-- Surface tab content -->
         <div class="tab-content active" id="tab-surface">
             <div class="section-label">Glass Surfaces</div>
-            <div class="surface-quick-presets" id="surface-quick-presets" role="toolbar" aria-label="Quick-access optical presets"></div>
             <div class="glass-row">
                 <button class="my-glass-card" id="card-rect">Pill Rect</button>
                 <button class="my-glass-card--circle" id="card-circle">Circle</button>
@@ -188,7 +257,7 @@
                 <button class="morph-btn" id="btn-alpha-mask" aria-pressed="false" title="Toggle 2D Euclidean Distance Transform Alpha-Mask Emblem Mode">Alpha Mask</button>
                 <button class="morph-btn" id="btn-reset-positions" disabled title="Return dragged glass cards to their resting row">Reset Layout</button>
             </div>
-            <p class="component-stage-hint" id="surface-drag-hint">Drag any glass card freely over text or image backdrops to inspect refraction · Arrow keys nudge focused cards</p>
+            <p class="component-stage-hint" id="surface-drag-hint">Drag to move · Press &amp; hold any shape to rotate &amp; unlock wild effects · Arrow keys nudge</p>
         </div>
 
         <!-- Glass OS Full Composition tab content -->
@@ -969,6 +1038,73 @@
         </div>
     </div>
 
+    <!-- ── Background Motion Popover ──────────────────────────── -->
+    <div id="bg-motion-popover" role="dialog" aria-label="Background motion settings">
+        <div class="a11y-head">
+            <div>
+                <div class="a11y-title">Background Motion</div>
+                <div class="a11y-sub">Applies to Dark, Light, Text &amp; Image backdrops</div>
+            </div>
+            <button type="button" class="a11y-close" id="btn-bg-motion-close" aria-label="Close background motion settings">&times;</button>
+        </div>
+
+        <div class="a11y-toggle-row">
+            <div>
+                <strong>Animate Background</strong>
+                <span class="a11y-hint" id="bg-motion-status-hint">Playing smoothly</span>
+            </div>
+            <div class="ctrl-toggle on" id="bg-motion-play-toggle" role="switch" tabindex="0" aria-checked="true" aria-label="Animate background"></div>
+        </div>
+
+        <div class="a11y-section">
+            <div class="a11y-section-label">Movement Style</div>
+            <div class="bg-motion-chips" role="group" aria-label="Background movement style">
+                <button type="button" class="bg-motion-chip active" data-bg-style="drift">Drift</button>
+                <button type="button" class="bg-motion-chip" data-bg-style="pan">Pan</button>
+                <button type="button" class="bg-motion-chip" data-bg-style="zoom">Zoom</button>
+                <button type="button" class="bg-motion-chip" data-bg-style="orbit">Orbit</button>
+                <button type="button" class="bg-motion-chip" data-bg-style="sway">Sway</button>
+            </div>
+        </div>
+
+        <div class="bg-motion-slider-row">
+            <div class="bg-motion-slider-head">
+                <label for="bg-motion-speed">Speed</label>
+                <span class="bg-motion-slider-val" id="bg-motion-speed-val">1.0×</span>
+            </div>
+            <input type="range" class="bg-motion-range" id="bg-motion-speed" min="0.2" max="4" step="0.1" value="1">
+        </div>
+
+        <div class="bg-motion-slider-row">
+            <div class="bg-motion-slider-head">
+                <label for="bg-motion-intensity">Motion Range</label>
+                <span class="bg-motion-slider-val" id="bg-motion-intensity-val">100%</span>
+            </div>
+            <input type="range" class="bg-motion-range" id="bg-motion-intensity" min="0" max="2" step="0.1" value="1">
+        </div>
+
+        <div class="a11y-section">
+            <div class="a11y-section-label">Direction</div>
+            <div class="bg-motion-chips bg-motion-chips--3" role="group" aria-label="Background movement direction">
+                <button type="button" class="bg-motion-chip active" data-bg-dir="normal">Normal</button>
+                <button type="button" class="bg-motion-chip" data-bg-dir="reverse">Reverse</button>
+                <button type="button" class="bg-motion-chip" data-bg-dir="alternate">Ping-Pong</button>
+            </div>
+        </div>
+
+        <div class="a11y-toggle-row">
+            <div>
+                <strong>Auto-pause when idle</strong>
+                <span class="a11y-hint">Save battery after 4s of inactivity</span>
+            </div>
+            <div class="ctrl-toggle" id="bg-motion-idle-toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Auto-pause background when idle"></div>
+        </div>
+
+        <div class="bg-motion-foot">
+            <button type="button" class="a11y-reset-btn" id="btn-bg-motion-reset">Reset Motion</button>
+        </div>
+    </div>
+
     <!-- ── Log console ───────────────────────────────────────── -->
     <div id="console-bar">
         <span style="color:var(--muted);font-weight:700;flex-shrink:0">EVENTS</span>
@@ -997,27 +1133,47 @@
                         <button type="button" id="btn-dismiss-shared-banner" aria-label="Dismiss shared preset banner">×</button>
                     </div>
                 </div>
-                <div class="ctrl">
+                <div class="ctrl ctrl--preset-picker">
                     <div class="ctrl-row">
                         <span class="ctrl-label">Style Preset</span>
+                        <span class="preset-picker-count" id="preset-picker-count">24 built-in</span>
                     </div>
-                    <select id="surface-preset" aria-label="Optical style preset">
-                        <optgroup label="Built-in">
-                            <option value="default">Default Studio</option>
-                            <option value="diamond">Diamond Crystal</option>
-                            <option value="ocean">Deep Ocean</option>
-                            <option value="amber">Frosted Amber</option>
-                            <option value="mercury">Liquid Mercury</option>
-                            <option value="emerald">Misty Jade</option>
-                            <option value="rose">Rose Quartz</option>
-                            <option value="aurora">Aurora Prism</option>
-                            <option value="obsidian">Smoked Obsidian</option>
-                            <option value="glacier">Arctic Frost</option>
-                            <option value="ruby">Velvet Crimson</option>
-                        </optgroup>
-                        <optgroup label="Saved Presets" id="custom-presets-group" hidden></optgroup>
-                        <option value="custom" disabled hidden>Custom (Unsaved)</option>
-                    </select>
+                    <div class="preset-picker" id="preset-picker">
+                        <input type="hidden" id="surface-preset" value="default">
+                        <button
+                            type="button"
+                            class="preset-picker-trigger"
+                            id="preset-picker-trigger"
+                            aria-haspopup="listbox"
+                            aria-expanded="false"
+                            aria-controls="preset-picker-menu"
+                            aria-label="Optical style preset"
+                        >
+                            <span class="preset-picker-trigger-main">
+                                <span class="preset-picker-swatch" id="preset-picker-trigger-swatch" aria-hidden="true"></span>
+                                <span class="preset-picker-label" id="preset-picker-trigger-label">Default Studio</span>
+                            </span>
+                            <span class="preset-picker-trigger-meta">
+                                <span class="preset-picker-live-pill" id="preset-picker-live-pill" hidden>Preview</span>
+                                <svg class="preset-picker-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="4 6 8 10 12 6" />
+                                </svg>
+                            </span>
+                        </button>
+                        <div
+                            class="preset-picker-menu"
+                            id="preset-picker-menu"
+                            role="listbox"
+                            aria-label="Choose an optical style preset"
+                            hidden
+                        >
+                            <div class="preset-picker-head">
+                                <span class="preset-picker-hint" id="preset-picker-hint">Rest on a preset to preview · Click to apply</span>
+                                <button type="button" class="preset-picker-close" id="preset-picker-close" aria-label="Close preset menu and revert preview">Close</button>
+                            </div>
+                            <div class="preset-picker-list" id="preset-picker-list"></div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="intensity-card" aria-label="Effect intensity and master feature controls">
@@ -1590,10 +1746,45 @@
                 <div class="ctrl-row" style="margin-top:4px">
                     <span class="ctrl-label">
                         Shatter on Click
-                        <span class="tip" data-tip="Breaks the glass into animated shards that scatter apart when clicked.">?</span>
+                        <span class="tip" data-tip="Breaks the glass into exact Voronoi shards that crack, tumble in 3D, and scatter apart when clicked.">?</span>
                     </span>
                     <button type="button" class="ctrl-toggle" id="toggle-shatter" role="switch"
                         aria-checked="false" aria-label="Toggle Shatter on Click"></button>
+                </div>
+
+                <div id="shatter-options" class="ctrl-subpanel is-disabled">
+                    <div class="btn-group" id="shatter-mode-group" role="group" aria-label="Shatter style">
+                        <button type="button" class="seg-btn active" data-shatter-mode="scattered">Scattered</button>
+                        <button type="button" class="seg-btn" data-shatter-mode="crumble">Crumble</button>
+                        <button type="button" class="seg-btn" data-shatter-mode="explosive">Explosive</button>
+                    </div>
+                    <div class="ctrl" id="shatter-count-ctrl" data-min="6" data-max="32" data-step="1"
+                        data-default="16">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Shards <span class="tip"
+                                    data-tip="Number of exact convex Voronoi glass fragments created on impact.">?</span></span>
+                            <span class="ctrl-val">16</span>
+                        </div>
+                        <input type="range" min="6" max="32" step="1" value="16">
+                    </div>
+                    <div class="ctrl" id="shatter-velocity-ctrl" data-min="220" data-max="900" data-step="20"
+                        data-default="560">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Launch Force <span class="tip"
+                                    data-tip="Initial radial burst velocity propelling shards outward from the click point.">?</span></span>
+                            <span class="ctrl-val">560</span>
+                        </div>
+                        <input type="range" min="220" max="900" step="20" value="560">
+                    </div>
+                    <div class="ctrl" id="shatter-gravity-ctrl" data-min="0" data-max="1600" data-step="40"
+                        data-default="840">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Gravity <span class="tip"
+                                    data-tip="Downward acceleration pulling fractured glass shards as they tumble.">?</span></span>
+                            <span class="ctrl-val">840</span>
+                        </div>
+                        <input type="range" min="0" max="1600" step="40" value="840">
+                    </div>
                 </div>
 
                 <div class="ctrl-row" style="margin-top:4px">
@@ -3155,6 +3346,81 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script type="module" src="/src/playground/app.js"></script>
     <div id="lg-tip-popover" role="tooltip" hidden></div>
+    <!-- ── Long-Press Hold Ring & Shape Studio ──────────────────── -->
+    <div id="shape-hold-ring" aria-hidden="true" hidden>
+        <svg viewBox="0 0 56 56">
+            <circle class="shape-hold-track" cx="28" cy="28" r="22" />
+            <circle class="shape-hold-fill" id="shape-hold-fill" cx="28" cy="28" r="22" />
+        </svg>
+    </div>
+    <div id="shape-rotate-ring" aria-hidden="true" hidden>
+        <button type="button" id="shape-rotate-handle" aria-label="Drag to rotate shape" title="Drag to spin shape">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M13 8a5 5 0 1 1-1.5-3.5" />
+                <polyline points="13 2.5 13 5.5 10 5.5" />
+            </svg>
+        </button>
+    </div>
+    <div id="shape-studio-popover" role="dialog" aria-label="Shape transform and effects studio" hidden>
+        <div class="ss-head">
+            <span class="ss-title" id="ss-title">Shape Studio</span>
+            <span class="ss-angle-pill" id="ss-angle-readout">0°</span>
+            <button type="button" class="ss-close" id="ss-close" aria-label="Close Shape Studio">×</button>
+        </div>
+        <div class="ss-section">
+            <div class="ss-row-head">
+                <label for="ss-rotate-slider">Rotate</label>
+                <div class="ss-quick-group">
+                    <button type="button" class="ss-mini-btn" data-ss-rot-delta="-45" title="Rotate -45 degrees">−45°</button>
+                    <button type="button" class="ss-mini-btn" id="ss-rot-zero" title="Reset rotation to 0">0°</button>
+                    <button type="button" class="ss-mini-btn" data-ss-rot-delta="45" title="Rotate +45 degrees">+45°</button>
+                </div>
+            </div>
+            <input type="range" id="ss-rotate-slider" class="ss-slider" min="-180" max="180" step="1" value="0">
+        </div>
+        <div class="ss-section">
+            <div class="ss-row-head">
+                <label for="ss-scale-slider">Scale</label>
+                <span class="ss-val" id="ss-scale-readout">1.00×</span>
+            </div>
+            <input type="range" id="ss-scale-slider" class="ss-slider" min="0.55" max="1.65" step="0.01" value="1">
+        </div>
+        <div class="ss-section">
+            <div class="ss-row-head">
+                <span>Wild Effects</span>
+            </div>
+            <div class="ss-fx-grid">
+                <button type="button" class="ss-fx-chip" data-ss-fx="spin" aria-pressed="false">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.5"/><polyline points="13 2 13 5.5 9.5 5.5"/></svg>
+                    <span>Spin</span>
+                </button>
+                <button type="button" class="ss-fx-chip" data-ss-fx="flipY" aria-pressed="false">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="2" x2="8" y2="14" stroke-dasharray="2 2"/><path d="M2.5 5.5L6 8l-3.5 2.5zM13.5 5.5L10 8l3.5 2.5z"/></svg>
+                    <span>Flip 3D</span>
+                </button>
+                <button type="button" class="ss-fx-chip" data-ss-fx="jelly" aria-pressed="false">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12c0-5 2-8 5-8s5 3 5 8c-2 1-3.5-1-5-1s-3 2-5 1z"/></svg>
+                    <span>Jelly</span>
+                </button>
+                <button type="button" class="ss-fx-chip" data-ss-fx="orbit" aria-pressed="false">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="8" rx="6" ry="2.8" transform="rotate(-24 8 8)"/><circle cx="12.6" cy="6.1" r="1.3" fill="currentColor" stroke="none"/></svg>
+                    <span>Orbit</span>
+                </button>
+                <button type="button" class="ss-fx-chip" data-ss-fx="breathe" aria-pressed="false">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.5"/><circle cx="8" cy="8" r="5.8" stroke-dasharray="2.5 2.5"/></svg>
+                    <span>Breathe</span>
+                </button>
+                <button type="button" class="ss-fx-chip" data-ss-fx="prism" aria-pressed="false">
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="8 2 14 13 2 13"/><line x1="11" y1="8" x2="14.5" y2="9.5"/></svg>
+                    <span>Prism</span>
+                </button>
+            </div>
+        </div>
+        <div class="ss-footer">
+            <button type="button" class="ss-btn-secondary" id="ss-reset-shape">Reset Shape</button>
+            <button type="button" class="ss-btn-primary" id="ss-done">Done</button>
+        </div>
+    </div>
 </body>
 
 </html>

@@ -21,7 +21,41 @@
             stepSimulatedMarketTick,
             normalizePerformanceMode,
         } from '../index.ts';
-        import wallpaperUrl from '../wallpaper.jpg';
+        import classicDarkWallpaperUrl from '../wallpaper.jpg';
+        import studioDefaultBgUrl from '../assets/images/optical_default_bg_1797818533668.jpg';
+        import opticalLightBgUrl from '../assets/images/optical_light_bg_1797819153378.jpg';
+        import opticalImageBgUrl from '../assets/images/optical_image_bg_1797818534054.jpg';
+        import studioNeonBgUrl from '../assets/images/studio_neon_grid_1797819155281.jpg';
+        import studioAuroraBgUrl from '../assets/images/studio_aurora_1797819154787.jpg';
+        import studioChromeBgUrl from '../assets/images/studio_chrome_1797819153629.jpg';
+        import studioBotanicalBgUrl from '../assets/images/studio_botanical_1797819155797.jpg';
+        import studioDuneBgUrl from '../assets/images/studio_dune_1797819157200.jpg';
+        import {
+            DEFAULT_BACKDROP_ID,
+            getBackdropMeta,
+            getNextBackdropId,
+            isLightBackdrop,
+            normalizePlaygroundBackdropId,
+            toCoreBackdropMode,
+        } from './backdropCatalog.ts';
+        import {
+            HOLD_MOVE_CANCEL_PX,
+            HOLD_RING_DELAY_MS,
+            HOLD_TRIGGER_MS,
+            SHAPE_STUDIO_STORAGE_KEY,
+            buildTransformCssClasses,
+            clampScale,
+            clampStudioPopoverPos,
+            computeAngleDeltaDeg,
+            computeHoldProgress,
+            computePointerAngleDeg,
+            computeStaticTransformCss,
+            createDefaultCardTransform,
+            isDefaultCardTransform,
+            normalizeAngleDeg,
+            sanitizeCardTransform,
+            sanitizeSavedTransforms,
+        } from './shapeStudio.ts';
         import { createA11yAuditController } from './a11yAudit.ts';
         import { createPresetShareController } from './presetShare.ts';
         import {
@@ -32,7 +66,32 @@
             setTailwindRecipeBarVisible,
         } from './milestoneExtras.ts';
         import { initPrimitivesShowcase } from './primitivesShowcase.ts';
-        document.documentElement.style.setProperty('--lg-wallpaper', `url("${wallpaperUrl}")`);
+        import {
+            DEFAULT_BG_MOTION,
+            computeBgMotionCssVars,
+            normalizeBgMotion,
+        } from './bgMotion.ts';
+        import {
+            OPTICAL_PRESETS,
+            PRESET_DWELL_MS_DESKTOP,
+            PRESET_DWELL_MS_TOUCH,
+            createPresetPreviewState,
+            openPresetPreview,
+            applyPresetHotSwap,
+            commitPresetPreview,
+            closePresetPreview,
+        } from './presetCatalog.ts';
+        const _rootStyle = document.documentElement.style;
+        _rootStyle.setProperty('--lg-wallpaper', `url("${classicDarkWallpaperUrl}")`);
+        _rootStyle.setProperty('--lg-studio-wallpaper', `url("${studioDefaultBgUrl}")`);
+        _rootStyle.setProperty('--lg-light-wallpaper', `url("${opticalLightBgUrl}")`);
+        _rootStyle.setProperty('--lg-default-image-wallpaper', `url("${opticalImageBgUrl}")`);
+        _rootStyle.setProperty('--lg-neon-wallpaper', `url("${studioNeonBgUrl}")`);
+        _rootStyle.setProperty('--lg-aurora-wallpaper', `url("${studioAuroraBgUrl}")`);
+        _rootStyle.setProperty('--lg-chrome-wallpaper', `url("${studioChromeBgUrl}")`);
+        _rootStyle.setProperty('--lg-botanical-wallpaper', `url("${studioBotanicalBgUrl}")`);
+        _rootStyle.setProperty('--lg-dune-wallpaper', `url("${studioDuneBgUrl}")`);
+        document.body.setAttribute('data-stage-backdrop', DEFAULT_BACKDROP_ID);
 
 
         // ═══════════════════════════════════════════════════════════════
@@ -70,7 +129,7 @@
             hoverGlow: 0.24,
             caustics: 0.18,
         };
-        let stageBackdropMode = 'dark';
+        let stageBackdropMode = DEFAULT_BACKDROP_ID;
         let customBackdropObjectUrl = null;
         let activeTab = 'surface';
         let refractionEnabled = true;
@@ -86,6 +145,12 @@
         let hoverGlowEnabled = true;
         let rippleEnabled = true;
         let shatterEnabled = false;
+        const shatterOpts = {
+            mode: 'scattered',
+            shardCount: 16,
+            velocity: 560,
+            gravity: 840,
+        };
         let glowPulseEnabled = false;
         let glowPulseHandles = [];
         const glowPulseOpts = { intensity: 1.05, period: 4.5 };
@@ -459,7 +524,14 @@
                         }
                         if (shatterEnabled) {
                             LiquidGlass.addShatter(card, e, {
+                                mode: shatterOpts.mode,
+                                shardCount: shatterOpts.shardCount,
+                                velocity: shatterOpts.velocity,
+                                gravity: shatterOpts.gravity,
                                 edgeShimmer: true,
+                                chromaticEdge: true,
+                                splinters: true,
+                                preserveContent: true,
                                 hideOrigin: false,
                             });
                             triggered.push('shatter');
@@ -469,41 +541,388 @@
                 });
         }
 
-        // Draggable stage surface cards over text & image backdrops
+        // Draggable stage surface cards + Long-Press Shape Studio
+        const CARD_POSITIONS_STORAGE_KEY = 'lg_card_positions_v1';
+        const HOLD_RING_CIRCUMFERENCE = 2 * Math.PI * 22;
         const cardDragOffsets = new Map();
+        const cardTransforms = new Map();
         let topDraggedCardZ = 3;
+        let activeStudioCard = null;
+        let holdState = null;
         const resetPositionsBtn = document.getElementById('btn-reset-positions');
+        const holdRingEl = document.getElementById('shape-hold-ring');
+        const holdFillEl = document.getElementById('shape-hold-fill');
+        const rotateRingEl = document.getElementById('shape-rotate-ring');
+        const rotateHandleEl = document.getElementById('shape-rotate-handle');
+        const studioPopoverEl = document.getElementById('shape-studio-popover');
+        const studioTitleEl = document.getElementById('ss-title');
+        const studioAngleEl = document.getElementById('ss-angle-readout');
+        const studioScaleEl = document.getElementById('ss-scale-readout');
+        const studioRotateSlider = document.getElementById('ss-rotate-slider');
+        const studioScaleSlider = document.getElementById('ss-scale-slider');
+
+        function getCardTransform(id) {
+            if (!cardTransforms.has(id)) {
+                cardTransforms.set(id, createDefaultCardTransform());
+            }
+            return cardTransforms.get(id);
+        }
+
+        function persistCardPositions() {
+            const payload = {};
+            cardDragOffsets.forEach((pos, id) => {
+                if (!id) return;
+                const x = Math.round(pos.x * 10) / 10;
+                const y = Math.round(pos.y * 10) / 10;
+                if (Math.abs(x) > 0.5 || Math.abs(y) > 0.5) {
+                    payload[id] = { x, y };
+                }
+            });
+            try {
+                if (Object.keys(payload).length === 0) {
+                    localStorage.removeItem(CARD_POSITIONS_STORAGE_KEY);
+                } else {
+                    localStorage.setItem(CARD_POSITIONS_STORAGE_KEY, JSON.stringify(payload));
+                }
+            } catch {
+                // ignore storage failures in private mode
+            }
+        }
+
+        function persistCardTransforms() {
+            const payload = {};
+            cardTransforms.forEach((state, id) => {
+                if (!id || isDefaultCardTransform(state)) return;
+                payload[id] = state;
+            });
+            try {
+                if (Object.keys(payload).length === 0) {
+                    localStorage.removeItem(SHAPE_STUDIO_STORAGE_KEY);
+                } else {
+                    localStorage.setItem(SHAPE_STUDIO_STORAGE_KEY, JSON.stringify(payload));
+                }
+            } catch {
+                // ignore storage failures in private mode
+            }
+        }
+
+        function loadSavedCardPositions() {
+            try {
+                const raw = localStorage.getItem(CARD_POSITIONS_STORAGE_KEY);
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                return parsed && typeof parsed === 'object' ? parsed : {};
+            } catch {
+                return {};
+            }
+        }
+
+        function loadSavedCardTransforms() {
+            try {
+                const raw = localStorage.getItem(SHAPE_STUDIO_STORAGE_KEY);
+                if (!raw) return {};
+                return sanitizeSavedTransforms(JSON.parse(raw));
+            } catch {
+                return {};
+            }
+        }
+
+        function applyCardTransform(card, { persist = false } = {}) {
+            if (!card) return;
+            const state = getCardTransform(card.id);
+            const staticCss = computeStaticTransformCss(state);
+            const fxClasses = buildTransformCssClasses(state);
+            card.classList.remove('lg-fx-flip', 'lg-fx-spin', 'lg-fx-breathe', 'lg-fx-jelly', 'lg-fx-orbit', 'lg-fx-prism');
+            fxClasses.forEach((cls) => card.classList.add(cls));
+
+            if (state.flipY) {
+                card.style.rotate = '';
+            } else {
+                card.style.rotate = staticCss.rotate;
+            }
+            card.style.scale = staticCss.scale;
+
+            const anims = [];
+            if (state.spin) anims.push('lg-card-spin 7.5s linear infinite');
+            if (state.jelly) anims.push('lg-card-jelly 1.5s ease-in-out infinite');
+            else if (state.breathe) anims.push('lg-card-breathe 3.2s ease-in-out infinite');
+            if (state.orbit) anims.push('lg-card-orbit 6.4s ease-in-out infinite');
+            if (state.prism) anims.push('lg-card-prism 3.6s linear infinite');
+            card.style.animation = anims.length ? anims.join(', ') : '';
+
+            if (activeStudioCard === card) {
+                positionShapeStudioUI();
+            }
+            syncResetPositionsButton();
+            if (persist) persistCardTransforms();
+        }
 
         function syncResetPositionsButton() {
             if (!resetPositionsBtn) return;
-            let moved = false;
+            let dirty = false;
             cardDragOffsets.forEach((pos) => {
-                if (Math.abs(pos.x) > 0.5 || Math.abs(pos.y) > 0.5) moved = true;
+                if (Math.abs(pos.x) > 0.5 || Math.abs(pos.y) > 0.5) dirty = true;
             });
-            resetPositionsBtn.disabled = !moved;
+            if (!dirty) {
+                cardTransforms.forEach((t) => {
+                    if (!isDefaultCardTransform(t)) dirty = true;
+                });
+            }
+            resetPositionsBtn.disabled = !dirty;
         }
 
-        function setCardOffset(card, x, y) {
+        function setCardOffset(card, x, y, { persist = false } = {}) {
             cardDragOffsets.set(card.id, { x, y });
             card.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+            if (activeStudioCard === card) positionShapeStudioUI();
             syncResetPositionsButton();
+            if (persist) persistCardPositions();
+        }
+
+        function cancelHoldGesture() {
+            if (!holdState) return;
+            if (holdState.rafId) cancelAnimationFrame(holdState.rafId);
+            holdState = null;
+            if (holdRingEl) holdRingEl.hidden = true;
+            if (holdFillEl) holdFillEl.style.strokeDashoffset = String(HOLD_RING_CIRCUMFERENCE);
+        }
+
+        function positionShapeStudioUI() {
+            if (!activeStudioCard || !studioPopoverEl || studioPopoverEl.hidden) return;
+            const rect = activeStudioCard.getBoundingClientRect();
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            if (rotateRingEl) {
+                const diam = Math.round(Math.max(rect.width, rect.height) + 34);
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                rotateRingEl.style.width = `${diam}px`;
+                rotateRingEl.style.height = `${diam}px`;
+                rotateRingEl.style.left = `${Math.round(cx - diam / 2)}px`;
+                rotateRingEl.style.top = `${Math.round(cy - diam / 2)}px`;
+                const state = getCardTransform(activeStudioCard.id);
+                rotateRingEl.style.transform = `rotate(${state.rotateDeg}deg)`;
+                rotateRingEl.hidden = state.spin || state.flipY || state.orbit;
+            }
+            const popW = studioPopoverEl.offsetWidth || 278;
+            const popH = studioPopoverEl.offsetHeight || 290;
+            const pos = clampStudioPopoverPos(rect, popW, popH, vw, vh, 24);
+            studioPopoverEl.style.left = `${pos.left}px`;
+            studioPopoverEl.style.top = `${pos.top}px`;
+        }
+
+        function syncShapeStudioControls() {
+            if (!activeStudioCard) return;
+            const state = getCardTransform(activeStudioCard.id);
+            const labelMap = {
+                'card-rect': 'Pill Rect',
+                'card-circle': 'Circle',
+                'card-square': 'Square',
+            };
+            if (studioTitleEl) {
+                studioTitleEl.textContent = labelMap[activeStudioCard.id] || 'Shape Studio';
+            }
+            const roundedDeg = Math.round(state.rotateDeg);
+            if (studioAngleEl) studioAngleEl.textContent = `${roundedDeg}°`;
+            if (studioRotateSlider) studioRotateSlider.value = String(roundedDeg);
+            if (studioScaleEl) studioScaleEl.textContent = `${state.scale.toFixed(2)}×`;
+            if (studioScaleSlider) studioScaleSlider.value = String(state.scale);
+            studioPopoverEl?.querySelectorAll('[data-ss-fx]').forEach((chip) => {
+                const key = chip.getAttribute('data-ss-fx');
+                chip.setAttribute('aria-pressed', String(Boolean(state[key])));
+            });
+        }
+
+        function openShapeStudio(card) {
+            if (!card || !studioPopoverEl) return;
+            activeStudioCard = card;
+            card.style.zIndex = String(++topDraggedCardZ);
+            card.classList.add('is-hold-pop');
+            setTimeout(() => card.classList.remove('is-hold-pop'), 280);
+            try {
+                navigator.vibrate?.(12);
+            } catch {}
+            studioPopoverEl.hidden = false;
+            syncShapeStudioControls();
+            positionShapeStudioUI();
+            log(`shape studio opened → ${card.id}`, 'commit');
+        }
+
+        function closeShapeStudio() {
+            activeStudioCard = null;
+            if (studioPopoverEl) studioPopoverEl.hidden = true;
+            if (rotateRingEl) rotateRingEl.hidden = true;
+        }
+
+        function resetSingleShape(card) {
+            if (!card) return;
+            cardTransforms.set(card.id, createDefaultCardTransform());
+            applyCardTransform(card, { persist: true });
+            setCardOffset(card, 0, 0, { persist: true });
+            if (activeStudioCard === card) {
+                syncShapeStudioControls();
+                positionShapeStudioUI();
+            }
+            log(`shape reset → ${card.id}`, 'commit');
         }
 
         function resetSurfaceCardPositions() {
+            closeShapeStudio();
             document.querySelectorAll('#card-rect, #card-circle, #card-square').forEach((card) => {
                 card.classList.remove('is-dragging');
+                cardTransforms.set(card.id, createDefaultCardTransform());
+                applyCardTransform(card);
                 setCardOffset(card, 0, 0);
             });
+            persistCardPositions();
+            persistCardTransforms();
             log('surface card layout → reset', 'commit');
+        }
+
+        function initShapeStudioBindings() {
+            document.getElementById('ss-close')?.addEventListener('click', closeShapeStudio);
+            document.getElementById('ss-done')?.addEventListener('click', closeShapeStudio);
+            document.getElementById('ss-reset-shape')?.addEventListener('click', () => {
+                if (activeStudioCard) resetSingleShape(activeStudioCard);
+            });
+            document.getElementById('ss-rot-zero')?.addEventListener('click', () => {
+                if (!activeStudioCard) return;
+                const state = getCardTransform(activeStudioCard.id);
+                state.rotateDeg = 0;
+                state.spin = false;
+                applyCardTransform(activeStudioCard, { persist: true });
+                syncShapeStudioControls();
+            });
+            studioPopoverEl?.querySelectorAll('[data-ss-rot-delta]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    if (!activeStudioCard) return;
+                    const delta = parseFloat(btn.getAttribute('data-ss-rot-delta') || '0');
+                    const state = getCardTransform(activeStudioCard.id);
+                    state.spin = false;
+                    state.flipY = false;
+                    state.rotateDeg = normalizeAngleDeg(state.rotateDeg + delta);
+                    applyCardTransform(activeStudioCard, { persist: true });
+                    syncShapeStudioControls();
+                });
+            });
+            studioRotateSlider?.addEventListener('input', () => {
+                if (!activeStudioCard) return;
+                const state = getCardTransform(activeStudioCard.id);
+                state.spin = false;
+                state.flipY = false;
+                state.rotateDeg = normalizeAngleDeg(parseFloat(studioRotateSlider.value));
+                applyCardTransform(activeStudioCard);
+                syncShapeStudioControls();
+            });
+            studioRotateSlider?.addEventListener('change', () => {
+                if (activeStudioCard) persistCardTransforms();
+            });
+            studioScaleSlider?.addEventListener('input', () => {
+                if (!activeStudioCard) return;
+                const state = getCardTransform(activeStudioCard.id);
+                state.breathe = false;
+                state.jelly = false;
+                state.scale = clampScale(parseFloat(studioScaleSlider.value));
+                applyCardTransform(activeStudioCard);
+                syncShapeStudioControls();
+            });
+            studioScaleSlider?.addEventListener('change', () => {
+                if (activeStudioCard) persistCardTransforms();
+            });
+            studioPopoverEl?.querySelectorAll('[data-ss-fx]').forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    if (!activeStudioCard) return;
+                    const key = chip.getAttribute('data-ss-fx');
+                    const state = getCardTransform(activeStudioCard.id);
+                    state[key] = !state[key];
+                    if (key === 'jelly' && state.jelly) state.breathe = false;
+                    if (key === 'breathe' && state.breathe) state.jelly = false;
+                    if (key === 'flipY' && state.flipY) state.spin = false;
+                    if (key === 'spin' && state.spin) state.flipY = false;
+                    applyCardTransform(activeStudioCard, { persist: true });
+                    syncShapeStudioControls();
+                    log(`${activeStudioCard.id} fx ${key} → ${state[key] ? 'on' : 'off'}`, 'live');
+                });
+            });
+
+            // Direct turntable drag-to-rotate handle around active shape
+            rotateHandleEl?.addEventListener('pointerdown', (e) => {
+                if (!activeStudioCard) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const card = activeStudioCard;
+                const state = getCardTransform(card.id);
+                state.spin = false;
+                state.flipY = false;
+                const rect = card.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                let lastAngle = computePointerAngleDeg(cx, cy, e.clientX, e.clientY);
+                const onMove = (me) => {
+                    const curAngle = computePointerAngleDeg(cx, cy, me.clientX, me.clientY);
+                    const delta = computeAngleDeltaDeg(lastAngle, curAngle);
+                    lastAngle = curAngle;
+                    state.rotateDeg = normalizeAngleDeg(state.rotateDeg + delta);
+                    applyCardTransform(card);
+                    syncShapeStudioControls();
+                };
+                const onUp = () => {
+                    window.removeEventListener('pointermove', onMove);
+                    window.removeEventListener('pointerup', onUp);
+                    window.removeEventListener('pointercancel', onUp);
+                    persistCardTransforms();
+                };
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+                window.addEventListener('pointercancel', onUp);
+            });
+
+            document.addEventListener('pointerdown', (e) => {
+                if (!studioPopoverEl || studioPopoverEl.hidden) return;
+                if (e.target.closest?.('#shape-studio-popover') || e.target.closest?.('#shape-rotate-ring')) return;
+                if (activeStudioCard && e.target.closest?.(`#${activeStudioCard.id}`)) return;
+                closeShapeStudio();
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && studioPopoverEl && !studioPopoverEl.hidden) {
+                    closeShapeStudio();
+                }
+            });
+            window.addEventListener('resize', () => {
+                if (activeStudioCard) positionShapeStudioUI();
+            });
         }
 
         function initDraggableSurfaceCards() {
             const stageEl = document.getElementById('canvas');
+            const savedPositions = loadSavedCardPositions();
+            const savedTransforms = loadSavedCardTransforms();
             const cards = document.querySelectorAll('#card-rect, #card-circle, #card-square');
             cards.forEach((card) => {
-                if (!cardDragOffsets.has(card.id)) {
+                const savedT = savedTransforms[card.id];
+                cardTransforms.set(card.id, savedT ? sanitizeCardTransform(savedT) : createDefaultCardTransform());
+                applyCardTransform(card);
+
+                const saved = savedPositions[card.id];
+                if (
+                    saved &&
+                    typeof saved.x === 'number' &&
+                    typeof saved.y === 'number' &&
+                    Number.isFinite(saved.x) &&
+                    Number.isFinite(saved.y)
+                ) {
+                    const cx = Math.max(-720, Math.min(720, saved.x));
+                    const cy = Math.max(-480, Math.min(480, saved.y));
+                    setCardOffset(card, cx, cy);
+                } else if (!cardDragOffsets.has(card.id)) {
                     cardDragOffsets.set(card.id, { x: 0, y: 0 });
                 }
+
+                card.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    cancelHoldGesture();
+                    openShapeStudio(card);
+                });
 
                 card.addEventListener('pointerdown', (e) => {
                     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -513,6 +932,35 @@
                     const cardRect = card.getBoundingClientRect();
                     const stageRect = stageEl?.getBoundingClientRect();
                     let moved = false;
+                    let heldTriggered = false;
+
+                    cancelHoldGesture();
+                    const startMs = performance.now();
+                    if (holdRingEl && holdFillEl) {
+                        holdRingEl.style.left = `${startClientX}px`;
+                        holdRingEl.style.top = `${startClientY}px`;
+                        holdFillEl.style.strokeDashoffset = String(HOLD_RING_CIRCUMFERENCE);
+                    }
+                    const currentHold = { rafId: 0 };
+                    holdState = currentHold;
+                    const tickHold = () => {
+                        if (holdState !== currentHold || moved || heldTriggered) return;
+                        const elapsed = performance.now() - startMs;
+                        const progress = computeHoldProgress(elapsed, HOLD_RING_DELAY_MS, HOLD_TRIGGER_MS);
+                        if (holdRingEl && holdFillEl) {
+                            holdRingEl.hidden = elapsed < HOLD_RING_DELAY_MS;
+                            holdFillEl.style.strokeDashoffset = String(HOLD_RING_CIRCUMFERENCE * (1 - progress));
+                        }
+                        if (elapsed >= HOLD_TRIGGER_MS) {
+                            heldTriggered = true;
+                            cancelHoldGesture();
+                            card.dataset.lgSuppressClickUntil = String(performance.now() + 280);
+                            openShapeStudio(card);
+                            return;
+                        }
+                        currentHold.rafId = requestAnimationFrame(tickHold);
+                    };
+                    currentHold.rafId = requestAnimationFrame(tickHold);
 
                     const minDx = stageRect ? (stageRect.left + 16) - cardRect.left : -480;
                     const maxDx = stageRect ? (stageRect.right - 16) - cardRect.right : 480;
@@ -520,9 +968,15 @@
                     const maxDy = stageRect ? (stageRect.bottom - 56) - cardRect.bottom : 320;
 
                     const onMove = (moveEv) => {
+                        if (heldTriggered) return;
                         const rawDx = moveEv.clientX - startClientX;
                         const rawDy = moveEv.clientY - startClientY;
-                        if (!moved && Math.hypot(rawDx, rawDy) > 4) {
+                        const dist = Math.hypot(rawDx, rawDy);
+                        if (dist > HOLD_MOVE_CANCEL_PX) {
+                            cancelHoldGesture();
+                        }
+                        if (!moved && dist > 4) {
+                            if (activeStudioCard === card) closeShapeStudio();
                             moved = true;
                             card.classList.add('is-dragging');
                             card.style.zIndex = String(++topDraggedCardZ);
@@ -537,13 +991,15 @@
                     };
 
                     const onEnd = () => {
+                        cancelHoldGesture();
                         window.removeEventListener('pointermove', onMove);
                         window.removeEventListener('pointerup', onEnd);
                         window.removeEventListener('pointercancel', onEnd);
                         card.classList.remove('is-dragging');
-                        if (moved) {
+                        if (moved && !heldTriggered) {
                             card.dataset.lgSuppressClickUntil = String(performance.now() + 140);
                             const finalPos = cardDragOffsets.get(card.id) || startPos;
+                            persistCardPositions();
                             log(`moved ${card.id} → (${Math.round(finalPos.x)}, ${Math.round(finalPos.y)})`, 'live');
                         }
                     };
@@ -570,11 +1026,12 @@
                     }
                     e.preventDefault();
                     card.style.zIndex = String(++topDraggedCardZ);
-                    setCardOffset(card, nx, ny);
+                    setCardOffset(card, nx, ny, { persist: true });
                 });
             });
 
             resetPositionsBtn?.addEventListener('click', resetSurfaceCardPositions);
+            initShapeStudioBindings();
             syncResetPositionsButton();
         }
         initDraggableSurfaceCards();
@@ -952,7 +1409,8 @@
         }
 
         function setStageBackdrop(mode, { silent = false } = {}) {
-            const next = normalizeStageBackdropMode(mode);
+            const next = normalizePlaygroundBackdropId(mode);
+            const meta = getBackdropMeta(next);
             stageBackdropMode = next;
             document.body.classList.add('is-switching-backdrop');
             if (next === 'dark') {
@@ -966,9 +1424,15 @@
                     document.body.classList.remove('is-switching-backdrop');
                 });
             });
-            document.querySelectorAll('#stage-backdrop-bar .backdrop-btn[data-backdrop]').forEach((btn) => {
-                btn.classList.toggle('active', btn.dataset.backdrop === next);
+            document.querySelectorAll('#backdrop-dropdown-menu .backdrop-dropdown-item[data-backdrop]').forEach((item) => {
+                const isActive = item.dataset.backdrop === next;
+                item.classList.toggle('active', isActive);
+                item.setAttribute('aria-checked', String(isActive));
             });
+            const bdLabelEl = document.getElementById('backdrop-dropdown-label');
+            if (bdLabelEl) bdLabelEl.textContent = meta.label;
+            const bdSwatchEl = document.getElementById('backdrop-dropdown-swatch');
+            if (bdSwatchEl) bdSwatchEl.style.background = meta.swatch;
             if (typeof stocksState !== 'undefined' && stocksState.initialized) {
                 renderStocksChart();
             }
@@ -986,7 +1450,6 @@
                 updateA11yContrastReadout();
             }
             if (!silent) {
-                const meta = STAGE_BACKDROP_PRESETS[next];
                 log(`backdrop → ${meta.label}`, 'commit');
             }
         }
@@ -1073,222 +1536,18 @@
             rebuildTimers[key] = setTimeout(fn, delay);
         }
 
-        // Optical style presets
-        const OPTICAL_PRESETS = {
-            default: {
-                label: 'Default Studio',
-                swatch: 'linear-gradient(135deg, #e2e8f0 0%, #94a3b8 100%)',
-                vars: {
-                    '--lg-refractive-index': '1.9',
-                    '--lg-glass-thickness': '120',
-                    '--lg-bezel-width': '40',
-                    '--lg-refraction-scale': '1.6',
-                    '--lg-aberration': '0.8',
-                    '--lg-specular-alpha': '0.75',
-                    '--lg-corner-smoothing': '2.8',
-                    '--lg-blur': '0',
-                    '--lg-saturation': '2.0',
-                    '--lg-brightness': '1.0',
-                    '--lg-grain': '0',
-                },
-                surfaceBg: 'rgba(255, 255, 255, 0.03)',
-                surfaceBorder: 'rgba(255, 255, 255, 0.15)',
-            },
-            diamond: {
-                label: 'Diamond Crystal',
-                swatch: 'linear-gradient(135deg, #ffffff 0%, #bae6fd 55%, #e0e7ff 100%)',
-                vars: {
-                    '--lg-refractive-index': '2.42',
-                    '--lg-glass-thickness': '165',
-                    '--lg-bezel-width': '34',
-                    '--lg-refraction-scale': '2.15',
-                    '--lg-aberration': '1.45',
-                    '--lg-specular-alpha': '0.95',
-                    '--lg-corner-smoothing': '3.0',
-                    '--lg-blur': '0',
-                    '--lg-saturation': '2.4',
-                    '--lg-brightness': '0.85',
-                    '--lg-grain': '0',
-                },
-                surfaceBg: 'rgba(235, 245, 255, 0.04)',
-                surfaceBorder: 'rgba(220, 238, 255, 0.28)',
-            },
-            ocean: {
-                label: 'Deep Ocean',
-                swatch: 'linear-gradient(135deg, #38bdf8 0%, #1d4ed8 100%)',
-                vars: {
-                    '--lg-refractive-index': '1.65',
-                    '--lg-glass-thickness': '210',
-                    '--lg-bezel-width': '58',
-                    '--lg-refraction-scale': '1.85',
-                    '--lg-aberration': '0.35',
-                    '--lg-specular-alpha': '0.65',
-                    '--lg-corner-smoothing': '2.8',
-                    '--lg-blur': '3.5',
-                    '--lg-saturation': '2.65',
-                    '--lg-brightness': '0.72',
-                    '--lg-grain': '0.16',
-                },
-                surfaceBg: 'rgba(38, 120, 215, 0.11)',
-                surfaceBorder: 'rgba(110, 195, 255, 0.26)',
-            },
-            amber: {
-                label: 'Frosted Amber',
-                swatch: 'linear-gradient(135deg, #fde68a 0%, #d97706 100%)',
-                vars: {
-                    '--lg-refractive-index': '1.48',
-                    '--lg-glass-thickness': '95',
-                    '--lg-bezel-width': '44',
-                    '--lg-refraction-scale': '1.25',
-                    '--lg-aberration': '0.15',
-                    '--lg-specular-alpha': '0.45',
-                    '--lg-corner-smoothing': '2.8',
-                    '--lg-blur': '14',
-                    '--lg-saturation': '1.65',
-                    '--lg-brightness': '0.92',
-                    '--lg-grain': '0.52',
-                },
-                surfaceBg: 'rgba(245, 165, 55, 0.12)',
-                surfaceBorder: 'rgba(255, 205, 120, 0.28)',
-            },
-            mercury: {
-                label: 'Liquid Mercury',
-                swatch: 'linear-gradient(135deg, #f8fafc 0%, #64748b 52%, #e2e8f0 100%)',
-                vars: {
-                    '--lg-refractive-index': '2.15',
-                    '--lg-glass-thickness': '140',
-                    '--lg-bezel-width': '26',
-                    '--lg-refraction-scale': '2.4',
-                    '--lg-aberration': '0.6',
-                    '--lg-specular-alpha': '0.95',
-                    '--lg-corner-smoothing': '2.4',
-                    '--lg-blur': '0',
-                    '--lg-saturation': '0.45',
-                    '--lg-brightness': '1.15',
-                    '--lg-grain': '0',
-                },
-                surfaceBg: 'rgba(225, 230, 240, 0.08)',
-                surfaceBorder: 'rgba(255, 255, 255, 0.34)',
-            },
-            emerald: {
-                label: 'Misty Jade',
-                swatch: 'linear-gradient(135deg, #6ee7b7 0%, #059669 100%)',
-                vars: {
-                    '--lg-refractive-index': '1.58',
-                    '--lg-glass-thickness': '135',
-                    '--lg-bezel-width': '46',
-                    '--lg-refraction-scale': '1.45',
-                    '--lg-aberration': '0.25',
-                    '--lg-specular-alpha': '0.62',
-                    '--lg-corner-smoothing': '2.9',
-                    '--lg-blur': '7.5',
-                    '--lg-saturation': '2.1',
-                    '--lg-brightness': '0.78',
-                    '--lg-grain': '0.24',
-                },
-                surfaceBg: 'rgba(34, 197, 134, 0.11)',
-                surfaceBorder: 'rgba(110, 231, 183, 0.28)',
-            },
-            rose: {
-                label: 'Rose Quartz',
-                swatch: 'linear-gradient(135deg, #fbcfe8 0%, #e11d48 100%)',
-                vars: {
-                    '--lg-refractive-index': '1.72',
-                    '--lg-glass-thickness': '115',
-                    '--lg-bezel-width': '38',
-                    '--lg-refraction-scale': '1.55',
-                    '--lg-aberration': '0.55',
-                    '--lg-specular-alpha': '0.78',
-                    '--lg-corner-smoothing': '3.0',
-                    '--lg-blur': '4',
-                    '--lg-saturation': '1.95',
-                    '--lg-brightness': '0.88',
-                    '--lg-grain': '0.1',
-                },
-                surfaceBg: 'rgba(244, 114, 182, 0.11)',
-                surfaceBorder: 'rgba(251, 207, 232, 0.30)',
-            },
-            aurora: {
-                label: 'Aurora Prism',
-                swatch: 'linear-gradient(135deg, #22d3ee 0%, #818cf8 50%, #e879f9 100%)',
-                vars: {
-                    '--lg-refractive-index': '2.28',
-                    '--lg-glass-thickness': '155',
-                    '--lg-bezel-width': '48',
-                    '--lg-refraction-scale': '2.25',
-                    '--lg-aberration': '1.85',
-                    '--lg-specular-alpha': '0.92',
-                    '--lg-corner-smoothing': '3.1',
-                    '--lg-blur': '1',
-                    '--lg-saturation': '2.8',
-                    '--lg-brightness': '0.86',
-                    '--lg-grain': '0',
-                },
-                surfaceBg: 'rgba(129, 140, 248, 0.08)',
-                surfaceBorder: 'rgba(165, 180, 252, 0.34)',
-            },
-            obsidian: {
-                label: 'Smoked Obsidian',
-                swatch: 'linear-gradient(135deg, #475569 0%, #090d16 100%)',
-                vars: {
-                    '--lg-refractive-index': '1.85',
-                    '--lg-glass-thickness': '180',
-                    '--lg-bezel-width': '24',
-                    '--lg-refraction-scale': '1.75',
-                    '--lg-aberration': '0.3',
-                    '--lg-specular-alpha': '0.88',
-                    '--lg-corner-smoothing': '2.5',
-                    '--lg-blur': '2',
-                    '--lg-saturation': '1.15',
-                    '--lg-brightness': '0.36',
-                    '--lg-grain': '0.08',
-                },
-                surfaceBg: 'rgba(8, 10, 18, 0.42)',
-                surfaceBorder: 'rgba(255, 255, 255, 0.22)',
-            },
-            glacier: {
-                label: 'Arctic Frost',
-                swatch: 'linear-gradient(135deg, #f0f9ff 0%, #7dd3fc 100%)',
-                vars: {
-                    '--lg-refractive-index': '1.42',
-                    '--lg-glass-thickness': '110',
-                    '--lg-bezel-width': '52',
-                    '--lg-refraction-scale': '1.35',
-                    '--lg-aberration': '0.2',
-                    '--lg-specular-alpha': '0.55',
-                    '--lg-corner-smoothing': '2.8',
-                    '--lg-blur': '18',
-                    '--lg-saturation': '1.35',
-                    '--lg-brightness': '1.08',
-                    '--lg-grain': '0.42',
-                },
-                surfaceBg: 'rgba(200, 236, 255, 0.14)',
-                surfaceBorder: 'rgba(224, 242, 254, 0.36)',
-            },
-            ruby: {
-                label: 'Velvet Crimson',
-                swatch: 'linear-gradient(135deg, #fb7185 0%, #9f1239 100%)',
-                vars: {
-                    '--lg-refractive-index': '2.05',
-                    '--lg-glass-thickness': '175',
-                    '--lg-bezel-width': '42',
-                    '--lg-refraction-scale': '1.9',
-                    '--lg-aberration': '0.65',
-                    '--lg-specular-alpha': '0.82',
-                    '--lg-corner-smoothing': '2.8',
-                    '--lg-blur': '2.5',
-                    '--lg-saturation': '2.3',
-                    '--lg-brightness': '0.68',
-                    '--lg-grain': '0.06',
-                },
-                surfaceBg: 'rgba(190, 24, 65, 0.14)',
-                surfaceBorder: 'rgba(253, 164, 175, 0.28)',
-            },
-        };
-
+        // Optical style presets are loaded from ./presetCatalog.ts (24 curated styles)
         const presetSelect = document.getElementById('surface-preset');
-        const quickPresetsBar = document.getElementById('surface-quick-presets');
-        const customPresetsGroup = document.getElementById('custom-presets-group');
+        const presetPickerEl = document.getElementById('preset-picker');
+        const presetPickerTrigger = document.getElementById('preset-picker-trigger');
+        const presetPickerTriggerSwatch = document.getElementById('preset-picker-trigger-swatch');
+        const presetPickerTriggerLabel = document.getElementById('preset-picker-trigger-label');
+        const presetPickerLivePill = document.getElementById('preset-picker-live-pill');
+        const presetPickerCountEl = document.getElementById('preset-picker-count');
+        const presetPickerMenu = document.getElementById('preset-picker-menu');
+        const presetPickerHintEl = document.getElementById('preset-picker-hint');
+        const presetPickerCloseBtn = document.getElementById('preset-picker-close');
+        const presetPickerListEl = document.getElementById('preset-picker-list');
         const presetNameInput = document.getElementById('preset-name-input');
         const presetCategoryInput = document.getElementById('preset-category-input');
         const presetTagsInput = document.getElementById('preset-tags-input');
@@ -1714,59 +1973,497 @@
             return chip;
         }
 
-        function renderQuickPresetsBar() {
-            if (!quickPresetsBar) return;
-            quickPresetsBar.innerHTML = '';
+        let presetPreviewState = createPresetPreviewState();
+        let presetRevertSnapshot = null;
+        let activeDwellRowEl = null;
+        let activeTouchPointerId = null;
+        let touchDownPos = null;
+        let touchPreviewActivated = false;
+        let touchSuppressClick = false;
+        let focusedPresetOptionIdx = -1;
 
-            const label = document.createElement('span');
-            label.className = 'quick-preset-label';
-            label.textContent = 'Presets';
-            quickPresetsBar.appendChild(label);
+        function resolvePresetMeta(key) {
+            if (!key || key === 'custom') {
+                return {
+                    label: 'Custom (Unsaved)',
+                    swatch: 'linear-gradient(135deg, #94a3b8 0%, #475569 100%)',
+                };
+            }
+            if (key.startsWith('user:')) {
+                const customKey = key.slice(5);
+                const preset = customPresets[customKey];
+                if (preset) {
+                    return {
+                        label: preset.label,
+                        swatch: preset.surfaceBg || 'linear-gradient(135deg, #a5b4fc 0%, #6366f1 100%)',
+                    };
+                }
+            }
+            const builtIn = OPTICAL_PRESETS[key];
+            if (builtIn) {
+                return { label: builtIn.label, swatch: builtIn.swatch };
+            }
+            return {
+                label: 'Default Studio',
+                swatch: OPTICAL_PRESETS.default.swatch,
+            };
+        }
 
-            const makeQuickBtn = (presetKey, presetLabel, swatchBg) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'quick-preset-btn';
-                btn.dataset.preset = presetKey;
-                const isActive = presetSelect.value === presetKey;
-                btn.classList.toggle('active', isActive);
-                btn.setAttribute('aria-pressed', String(isActive));
+        function capturePresetRevertSnapshot() {
+            const rootStyle = document.documentElement.style;
+            const computed = getComputedStyle(document.documentElement);
+            const trackedVars = new Set([
+                '--lg-refractive-index',
+                '--lg-glass-thickness',
+                '--lg-bezel-width',
+                '--lg-refraction-scale',
+                '--lg-aberration',
+                '--lg-specular-alpha',
+                '--lg-corner-smoothing',
+                '--lg-dome-curvature',
+                '--lg-blur',
+                '--lg-saturation',
+                '--lg-brightness',
+                '--lg-grain',
+                '--lg-elasticity',
+                '--lg-hover-glow',
+                '--lg-surface-bg',
+                '--lg-surface-border',
+            ]);
+            document.querySelectorAll('#panel-surface .ctrl[data-css]').forEach((ctrl) => {
+                if (ctrl.dataset.css) trackedVars.add(ctrl.dataset.css);
+            });
+            const vars = {};
+            trackedVars.forEach((cssVar) => {
+                const inlineVal = rootStyle.getPropertyValue(cssVar).trim();
+                vars[cssVar] = inlineVal || computed.getPropertyValue(cssVar).trim();
+            });
+            return {
+                presetKey: presetSelect ? presetSelect.value : 'default',
+                activeCustomPresetKey,
+                vars,
+                featureFlags: captureFeatureFlags(),
+            };
+        }
+
+        function restorePresetRevertSnapshot(snapshot) {
+            if (!snapshot) return;
+            Object.entries(snapshot.vars || {}).forEach(([cssVar, val]) => {
+                if (val === '' || val === undefined || val === null) {
+                    document.documentElement.style.removeProperty(cssVar);
+                } else {
+                    setVar(cssVar, String(val));
+                }
+                const ctrl = document.querySelector(`#panel-surface .ctrl[data-css="${cssVar}"]`);
+                if (ctrl) {
+                    const num = parseFloat(val);
+                    if (Number.isFinite(num)) {
+                        syncCtrlUI(ctrl, num, false);
+                    }
+                }
+            });
+            activeCustomPresetKey = snapshot.activeCustomPresetKey || null;
+            if (presetSelect) presetSelect.value = snapshot.presetKey || 'default';
+            if (snapshot.featureFlags) {
+                syncFeatureTogglesFromVars(snapshot.featureFlags);
+            }
+            updateActiveChipHighlight();
+            LiquidGlass.refreshLive();
+        }
+
+        function clearActiveDwell() {
+            if (activeDwellRowEl) {
+                activeDwellRowEl.classList.remove('is-dwelling');
+                activeDwellRowEl = null;
+            }
+        }
+
+        function startRowDwell(rowEl, dwellMs) {
+            if (!rowEl || !presetPreviewState.isOpen) return;
+            const key = rowEl.dataset.presetKey;
+            const currentlyShown = presetPreviewState.previewedKey ?? presetPreviewState.baselineKey;
+            if (key === currentlyShown) {
+                clearActiveDwell();
+                return;
+            }
+            if (activeDwellRowEl === rowEl && rowEl.classList.contains('is-dwelling')) {
+                return;
+            }
+            clearActiveDwell();
+            rowEl.style.setProperty('--preset-dwell-ms', `${dwellMs}ms`);
+            // Force animation restart cleanly if user quickly re-enters a row
+            const fill = rowEl.querySelector('.preset-picker-fill');
+            if (fill) {
+                fill.style.animation = 'none';
+                void fill.offsetWidth;
+                fill.style.animation = '';
+            }
+            rowEl.classList.add('is-dwelling');
+            activeDwellRowEl = rowEl;
+        }
+
+        function syncPresetPickerTriggerAndBadges() {
+            if (!presetPickerTrigger) return;
+            const builtInCount = Object.keys(OPTICAL_PRESETS).length;
+            const savedCount = Object.keys(customPresets).length;
+            if (presetPickerCountEl) {
+                presetPickerCountEl.textContent = savedCount > 0
+                    ? `${builtInCount} + ${savedCount} saved`
+                    : `${builtInCount} built-in`;
+            }
+
+            const isLivePreview = Boolean(
+                presetPreviewState.isOpen &&
+                presetPreviewState.previewedKey &&
+                presetPreviewState.previewedKey !== presetPreviewState.baselineKey
+            );
+            const displayKey = isLivePreview
+                ? presetPreviewState.previewedKey
+                : (presetSelect?.value || 'default');
+            const meta = resolvePresetMeta(displayKey);
+
+            if (presetPickerTriggerLabel) presetPickerTriggerLabel.textContent = meta.label;
+            if (presetPickerTriggerSwatch) presetPickerTriggerSwatch.style.setProperty('--preset-swatch', meta.swatch);
+            if (presetPickerLivePill) presetPickerLivePill.hidden = !isLivePreview;
+
+            if (!presetPickerListEl) return;
+            const committedKey = presetPreviewState.isOpen
+                ? (presetPreviewState.baselineKey ?? (presetSelect?.value || 'default'))
+                : (presetSelect?.value || 'default');
+
+            presetPickerListEl.querySelectorAll('.preset-picker-option').forEach((row) => {
+                const k = row.dataset.presetKey;
+                const isSelected = k === committedKey;
+                const isPreviewing = isLivePreview && k === presetPreviewState.previewedKey;
+                row.classList.toggle('is-selected', isSelected);
+                row.classList.toggle('is-previewing', isPreviewing);
+                row.setAttribute('aria-selected', String(isSelected));
+                const badge = row.querySelector('.preset-picker-opt-badge');
+                if (badge) {
+                    if (isPreviewing) {
+                        badge.hidden = false;
+                        badge.textContent = 'Live';
+                        badge.classList.add('is-live');
+                    } else if (isSelected) {
+                        badge.hidden = false;
+                        badge.textContent = 'Active';
+                        badge.classList.remove('is-live');
+                    } else {
+                        badge.hidden = true;
+                        badge.classList.remove('is-live');
+                    }
+                }
+            });
+        }
+
+        function hotSwapPreset(key) {
+            const result = applyPresetHotSwap(presetPreviewState, key);
+            presetPreviewState = result.state;
+            clearActiveDwell();
+            if (!result.shouldApply) {
+                syncPresetPickerTriggerAndBadges();
+                return;
+            }
+            applyOpticalPreset(key, { isPreview: true });
+            syncPresetPickerTriggerAndBadges();
+        }
+
+        function commitPresetFromPicker(key) {
+            clearActiveDwell();
+            const alreadyShown = presetPreviewState.previewedKey === key;
+            const result = commitPresetPreview(presetPreviewState, key);
+            presetPreviewState = result.state;
+            presetRevertSnapshot = null;
+            if (presetPickerEl) presetPickerEl.classList.remove('is-open');
+            document.body.classList.remove('preset-picker-open');
+            if (presetPickerMenu) presetPickerMenu.hidden = true;
+            if (presetPickerTrigger) presetPickerTrigger.setAttribute('aria-expanded', 'false');
+            focusedPresetOptionIdx = -1;
+            if (alreadyShown) {
+                // Ensure value/log reflect commitment without re-thrashing optical caches
+                const meta = resolvePresetMeta(key);
+                if (presetSelect) presetSelect.value = key;
+                activeCustomPresetKey = key.startsWith('user:') ? key.slice(5) : null;
+                updateActiveChipHighlight();
+                log(`preset → ${meta.label}`, 'commit');
+            } else {
+                applyOpticalPreset(key, { isPreview: false });
+            }
+            syncPresetPickerTriggerAndBadges();
+        }
+
+        function closePresetPicker({ returnFocus = false } = {}) {
+            if (!presetPreviewState.isOpen) return;
+            clearActiveDwell();
+            activeTouchPointerId = null;
+            touchDownPos = null;
+            touchPreviewActivated = false;
+            const closed = closePresetPreview(presetPreviewState);
+            presetPreviewState = closed.state;
+            const snapshot = presetRevertSnapshot;
+            presetRevertSnapshot = null;
+            if (presetPickerEl) presetPickerEl.classList.remove('is-open');
+            document.body.classList.remove('preset-picker-open');
+            if (presetPickerMenu) presetPickerMenu.hidden = true;
+            if (presetPickerTrigger) presetPickerTrigger.setAttribute('aria-expanded', 'false');
+            focusedPresetOptionIdx = -1;
+            if (closed.shouldRevert && snapshot) {
+                const revertedMeta = resolvePresetMeta(snapshot.presetKey);
+                restorePresetRevertSnapshot(snapshot);
+                log(`preset reverted → ${revertedMeta.label}`, 'info');
+            }
+            syncPresetPickerTriggerAndBadges();
+            if (returnFocus) presetPickerTrigger?.focus();
+        }
+
+        function updatePresetPickerHint() {
+            if (!presetPickerHintEl) return;
+            const isTouchLike =
+                window.matchMedia('(hover: none)').matches ||
+                window.matchMedia('(pointer: coarse)').matches ||
+                window.innerWidth <= 960;
+            presetPickerHintEl.textContent = isTouchLike
+                ? 'Hold & slide or tap eye to preview · Tap to apply'
+                : 'Rest on a preset to preview · Click to apply';
+        }
+
+        function openPresetPicker() {
+            if (presetPreviewState.isOpen || !presetPickerMenu || !presetPickerTrigger) return;
+            updatePresetPickerHint();
+            renderPresetPickerList();
+            presetRevertSnapshot = capturePresetRevertSnapshot();
+            presetPreviewState = openPresetPreview(presetPreviewState, presetSelect?.value || 'default');
+            presetPickerEl?.classList.add('is-open');
+            document.body.classList.add('preset-picker-open');
+            presetPickerMenu.hidden = false;
+            presetPickerTrigger.setAttribute('aria-expanded', 'true');
+            syncPresetPickerTriggerAndBadges();
+            const activeRow = presetPickerListEl?.querySelector('.preset-picker-option.is-selected');
+            activeRow?.scrollIntoView({ block: 'nearest' });
+        }
+
+        function renderPresetPickerList() {
+            if (!presetPickerListEl) return;
+            presetPickerListEl.innerHTML = '';
+
+            const buildOptionRow = (presetKey, labelText, swatchBg) => {
+                const row = document.createElement('div');
+                row.className = 'preset-picker-option';
+                row.setAttribute('role', 'option');
+                row.setAttribute('aria-selected', 'false');
+                row.tabIndex = -1;
+                row.dataset.presetKey = presetKey;
+
+                const fill = document.createElement('span');
+                fill.className = 'preset-picker-fill';
+                fill.setAttribute('aria-hidden', 'true');
+                fill.addEventListener('animationend', (e) => {
+                    if (e.animationName !== 'preset-dwell-sweep') return;
+                    if (!row.classList.contains('is-dwelling')) return;
+                    if (activeTouchPointerId !== null) {
+                        touchPreviewActivated = true;
+                        touchSuppressClick = true;
+                    }
+                    hotSwapPreset(presetKey);
+                });
+
+                const main = document.createElement('div');
+                main.className = 'preset-picker-opt-main';
 
                 const dot = document.createElement('span');
-                dot.className = 'quick-preset-swatch';
+                dot.className = 'preset-picker-swatch';
                 dot.setAttribute('aria-hidden', 'true');
                 if (swatchBg) dot.style.setProperty('--preset-swatch', swatchBg);
 
-                const text = document.createElement('span');
-                text.textContent = presetLabel;
+                const name = document.createElement('span');
+                name.className = 'preset-picker-opt-name';
+                name.textContent = labelText;
+                main.append(dot, name);
 
-                btn.append(dot, text);
-                btn.addEventListener('click', () => {
-                    applyOpticalPreset(presetKey);
+                const actions = document.createElement('div');
+                actions.className = 'preset-picker-opt-actions';
+
+                const badge = document.createElement('span');
+                badge.className = 'preset-picker-opt-badge';
+                badge.hidden = true;
+
+                const eyeBtn = document.createElement('button');
+                eyeBtn.type = 'button';
+                eyeBtn.className = 'preset-picker-eye';
+                eyeBtn.title = `Preview ${labelText}`;
+                eyeBtn.setAttribute('aria-label', `Preview ${labelText} without closing`);
+                eyeBtn.innerHTML = '<i class="fa-regular fa-eye" aria-hidden="true"></i>';
+                eyeBtn.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
                 });
-                return btn;
+                eyeBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    hotSwapPreset(presetKey);
+                });
+
+                actions.append(badge, eyeBtn);
+                row.append(fill, main, actions);
+
+                // Desktop hover dwell → growing dark fill → hot-swap
+                row.addEventListener('pointerenter', (e) => {
+                    if (e.pointerType === 'touch') return;
+                    startRowDwell(row, PRESET_DWELL_MS_DESKTOP);
+                });
+                row.addEventListener('pointerleave', (e) => {
+                    if (e.pointerType === 'touch') return;
+                    if (activeDwellRowEl === row) clearActiveDwell();
+                });
+
+                // Touch press-and-hold preview (short tap still commits!)
+                row.addEventListener('pointerdown', (e) => {
+                    if (e.pointerType !== 'touch') return;
+                    if (e.target.closest?.('.preset-picker-eye')) return;
+                    activeTouchPointerId = e.pointerId;
+                    touchDownPos = { x: e.clientX, y: e.clientY };
+                    touchPreviewActivated = false;
+                    touchSuppressClick = false;
+                    startRowDwell(row, PRESET_DWELL_MS_TOUCH);
+                });
+
+                row.addEventListener('click', (e) => {
+                    if (e.target.closest?.('.preset-picker-eye')) return;
+                    if (touchSuppressClick) {
+                        touchSuppressClick = false;
+                        e.preventDefault();
+                        return;
+                    }
+                    commitPresetFromPicker(presetKey);
+                });
+
+                return row;
             };
 
+            // Group built-in presets by curated family
+            const grouped = new Map();
             Object.entries(OPTICAL_PRESETS).forEach(([key, preset]) => {
-                quickPresetsBar.appendChild(makeQuickBtn(key, preset.label, preset.swatch));
+                const g = preset.group || 'Built-in';
+                if (!grouped.has(g)) grouped.set(g, []);
+                grouped.get(g).push([key, preset]);
+            });
+
+            grouped.forEach((groupEntries, groupName) => {
+                const heading = document.createElement('div');
+                heading.className = 'preset-picker-group-label';
+                heading.textContent = groupName;
+                presetPickerListEl.appendChild(heading);
+
+                groupEntries.forEach(([key, preset]) => {
+                    presetPickerListEl.appendChild(buildOptionRow(key, preset.label, preset.swatch));
+                });
             });
 
             const savedEntries = Object.entries(customPresets);
             if (savedEntries.length > 0) {
-                const sep = document.createElement('div');
-                sep.className = 'quick-preset-sep';
-                quickPresetsBar.appendChild(sep);
+                const heading = document.createElement('div');
+                heading.className = 'preset-picker-group-label';
+                heading.textContent = 'Saved Presets';
+                presetPickerListEl.appendChild(heading);
 
                 savedEntries.forEach(([key, preset]) => {
+                    const cat = normalizePresetCategory(preset.category);
+                    const labelText = cat !== DEFAULT_PRESET_CATEGORY ? `${preset.label} · ${cat}` : preset.label;
                     const swatch = preset.surfaceBg || 'linear-gradient(135deg, #a5b4fc 0%, #6366f1 100%)';
-                    quickPresetsBar.appendChild(makeQuickBtn(`user:${key}`, preset.label, swatch));
+                    presetPickerListEl.appendChild(buildOptionRow(`user:${key}`, labelText, swatch));
                 });
             }
+
+            syncPresetPickerTriggerAndBadges();
         }
 
+        // Touch slide across rows during press-and-hold preview + cleanup
+        presetPickerListEl?.addEventListener('pointermove', (e) => {
+            if (e.pointerType !== 'touch' || activeTouchPointerId !== e.pointerId) return;
+            const movedDist = touchDownPos
+                ? Math.hypot(e.clientX - touchDownPos.x, e.clientY - touchDownPos.y)
+                : 0;
+            if (!touchPreviewActivated) {
+                // Cancel dwell if user is clearly scrolling before preview kicks in
+                if (movedDist > 12) clearActiveDwell();
+                return;
+            }
+            e.preventDefault();
+            const el = document.elementFromPoint(e.clientX, e.clientY);
+            const row = el?.closest?.('.preset-picker-option');
+            if (row && presetPickerListEl.contains(row)) {
+                startRowDwell(row, PRESET_DWELL_MS_TOUCH);
+            }
+        });
+        presetPickerListEl?.addEventListener('scroll', () => {
+            if (activeTouchPointerId === null || !touchPreviewActivated) {
+                clearActiveDwell();
+            }
+        }, { passive: true });
+        ['pointerup', 'pointercancel'].forEach((evt) => {
+            window.addEventListener(evt, (e) => {
+                if (activeTouchPointerId !== null && e.pointerId === activeTouchPointerId) {
+                    clearActiveDwell();
+                    activeTouchPointerId = null;
+                    touchDownPos = null;
+                    if (touchPreviewActivated) {
+                        window.setTimeout(() => { touchSuppressClick = false; }, 220);
+                    }
+                    touchPreviewActivated = false;
+                }
+            });
+        });
+
+        presetPickerTrigger?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (presetPreviewState.isOpen) {
+                closePresetPicker();
+            } else {
+                openPresetPicker();
+            }
+        });
+        presetPickerCloseBtn?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closePresetPicker({ returnFocus: true });
+        });
+        document.addEventListener('click', (e) => {
+            if (!presetPreviewState.isOpen) return;
+            if (!e.target.closest?.('#preset-picker')) {
+                closePresetPicker();
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (!presetPreviewState.isOpen) return;
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                closePresetPicker({ returnFocus: true });
+                return;
+            }
+            const options = Array.from(presetPickerListEl?.querySelectorAll('.preset-picker-option') || []);
+            if (options.length === 0) return;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (focusedPresetOptionIdx < 0) {
+                    const currentIdx = options.findIndex((o) => o.classList.contains('is-selected'));
+                    focusedPresetOptionIdx = currentIdx >= 0 ? currentIdx : 0;
+                }
+                const delta = e.key === 'ArrowDown' ? 1 : -1;
+                focusedPresetOptionIdx = (focusedPresetOptionIdx + delta + options.length) % options.length;
+                options.forEach((o, i) => o.classList.toggle('is-focused', i === focusedPresetOptionIdx));
+                const target = options[focusedPresetOptionIdx];
+                target.scrollIntoView({ block: 'nearest' });
+                target.focus({ preventScroll: true });
+                startRowDwell(target, PRESET_DWELL_MS_DESKTOP);
+            } else if ((e.key === 'Enter' || e.key === ' ') && focusedPresetOptionIdx >= 0) {
+                e.preventDefault();
+                const target = options[focusedPresetOptionIdx];
+                if (target?.dataset.presetKey) {
+                    commitPresetFromPicker(target.dataset.presetKey);
+                }
+            }
+        });
+
         function renderCustomPresetsUI() {
-            renderQuickPresetsBar();
-            if (!customPresetsGroup || !savedPresetsListEl) return;
+            renderPresetPickerList();
+            if (!savedPresetsListEl) return;
             const entries = Object.entries(customPresets);
             const query = (presetSearchInput?.value || '').trim().toLowerCase();
 
@@ -1774,19 +2471,9 @@
                 clearPresetSearchBtn.classList.toggle('visible', query.length > 0);
             }
 
-            customPresetsGroup.innerHTML = '';
-            customPresetsGroup.hidden = entries.length === 0;
             savedPresetsListEl.innerHTML = '';
             if (presetCategoryBar) presetCategoryBar.innerHTML = '';
             if (presetTagBar) presetTagBar.innerHTML = '';
-
-            entries.forEach(([key, preset]) => {
-                const cat = normalizePresetCategory(preset.category);
-                const opt = document.createElement('option');
-                opt.value = `user:${key}`;
-                opt.textContent = cat !== DEFAULT_PRESET_CATEGORY ? `${preset.label} [${cat}]` : preset.label;
-                customPresetsGroup.appendChild(opt);
-            });
 
             const sortedCats = collectPresetCategoryCounts(entries);
             const catCountMap = new Map(sortedCats);
@@ -1903,14 +2590,7 @@
         }
 
         function updateActiveChipHighlight() {
-            if (quickPresetsBar) {
-                const currentKey = presetSelect.value;
-                quickPresetsBar.querySelectorAll('.quick-preset-btn[data-preset]').forEach((btn) => {
-                    const isActive = btn.dataset.preset === currentKey;
-                    btn.classList.toggle('active', isActive);
-                    btn.setAttribute('aria-pressed', String(isActive));
-                });
-            }
+            syncPresetPickerTriggerAndBadges();
             if (!savedPresetsListEl) return;
             Array.from(savedPresetsListEl.querySelectorAll('.saved-preset-chip')).forEach((chip) => {
                 const k = chip.dataset.key;
@@ -2402,7 +3082,7 @@
                 }
                 case 'shatter': {
                     shatterEnabled = enabled;
-                    setToggleControlState('toggle-shatter', null, enabled);
+                    setToggleControlState('toggle-shatter', 'shatter-options', enabled);
                     return;
                 }
                 case 'glowPulse': {
@@ -2504,7 +3184,7 @@
             LiquidGlass.refreshLive();
         }
 
-        function applyOpticalPreset(key) {
+        function applyOpticalPreset(key, { isPreview = false } = {}) {
             const isCustom = typeof key === 'string' && key.startsWith('user:');
             const customKey = isCustom ? key.slice(5) : null;
             const preset = isCustom ? customPresets[customKey] : OPTICAL_PRESETS[key];
@@ -2535,8 +3215,10 @@
 
             if (preset.surfaceBg) setVar('--lg-surface-bg', preset.surfaceBg);
             if (preset.surfaceBorder) setVar('--lg-surface-border', preset.surfaceBorder);
-            activeCustomPresetKey = isCustom ? customKey : null;
-            presetSelect.value = key;
+            if (!isPreview) {
+                activeCustomPresetKey = isCustom ? customKey : null;
+                presetSelect.value = key;
+            }
             syncFeatureTogglesFromVars(isCustom ? preset.featureFlags : undefined);
             updateActiveChipHighlight();
             if (isCustom && preset.featureFlags) {
@@ -2544,14 +3226,10 @@
             } else {
                 LiquidGlass.refreshLive();
             }
-            log(`preset → ${preset.label}`, 'commit');
+            log(`${isPreview ? 'preview' : 'preset'} → ${preset.label}`, isPreview ? 'info' : 'commit');
         }
 
         renderCustomPresetsUI();
-
-        presetSelect.addEventListener('change', (e) => {
-            applyOpticalPreset(e.target.value);
-        });
 
         savePresetBtn?.addEventListener('click', saveCustomPreset);
         presetNameInput?.addEventListener('keydown', (e) => {
@@ -3015,6 +3693,27 @@
         document.querySelector('#glow-pulse-period-ctrl input[type=range]')?.addEventListener('input', function () {
             glowPulseOpts.period = parseFloat(this.value);
             if (glowPulseEnabled) debounce('glowPulse', () => syncGlowPulse(true), 80);
+        });
+
+        // Shatter physics tuning controls
+        document.querySelectorAll('#shatter-mode-group .seg-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.shatterMode || 'scattered';
+                shatterOpts.mode = mode;
+                document.querySelectorAll('#shatter-mode-group .seg-btn').forEach((b) => {
+                    b.classList.toggle('active', b === btn);
+                });
+                log(`shatter mode → ${mode}`, 'commit');
+            });
+        });
+        document.querySelector('#shatter-count-ctrl input[type=range]')?.addEventListener('input', function () {
+            shatterOpts.shardCount = parseInt(this.value, 10);
+        });
+        document.querySelector('#shatter-velocity-ctrl input[type=range]')?.addEventListener('input', function () {
+            shatterOpts.velocity = parseInt(this.value, 10);
+        });
+        document.querySelector('#shatter-gravity-ctrl input[type=range]')?.addEventListener('input', function () {
+            shatterOpts.gravity = parseInt(this.value, 10);
         });
 
         // Reset optics
@@ -3711,13 +4410,40 @@
         });
 
         // ── Stage Backdrop Switcher ──────────────────────────────────
-        document.querySelectorAll('#stage-backdrop-bar .backdrop-btn[data-backdrop]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                setStageBackdrop(btn.dataset.backdrop);
+        const backdropDropdownEl = document.getElementById('backdrop-dropdown');
+        const backdropDropdownTrigger = document.getElementById('btn-backdrop-dropdown');
+        const backdropDropdownMenu = document.getElementById('backdrop-dropdown-menu');
+        const setBackdropDropdownOpen = (open) => {
+            if (!backdropDropdownEl || !backdropDropdownTrigger || !backdropDropdownMenu) return;
+            backdropDropdownEl.classList.toggle('is-open', open);
+            backdropDropdownMenu.hidden = !open;
+            backdropDropdownTrigger.setAttribute('aria-expanded', String(open));
+        };
+        backdropDropdownTrigger?.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setBackdropDropdownOpen(Boolean(backdropDropdownMenu?.hidden));
+        });
+        document.querySelectorAll('#backdrop-dropdown-menu .backdrop-dropdown-item[data-backdrop]').forEach((item) => {
+            item.addEventListener('click', () => {
+                setStageBackdrop(item.dataset.backdrop);
+                setBackdropDropdownOpen(false);
             });
         });
+        document.addEventListener('click', (e) => {
+            if (backdropDropdownMenu && !backdropDropdownMenu.hidden && !e.target.closest?.('#backdrop-dropdown')) {
+                setBackdropDropdownOpen(false);
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && backdropDropdownMenu && !backdropDropdownMenu.hidden) {
+                setBackdropDropdownOpen(false);
+                backdropDropdownTrigger?.focus();
+            }
+        });
+        setStageBackdrop(DEFAULT_BACKDROP_ID, { silent: true });
         const backdropFileInput = document.getElementById('backdrop-image-file');
-        document.getElementById('btn-backdrop-upload')?.addEventListener('click', () => {
+        document.getElementById('btn-backdrop-upload-menu')?.addEventListener('click', () => {
+            setBackdropDropdownOpen(false);
             backdropFileInput?.click();
         });
         backdropFileInput?.addEventListener('change', (e) => {
@@ -4137,9 +4863,7 @@
                         } else if (id === 'sheet') {
                             osModalInstance?.open();
                         } else if (id === 'backdrop') {
-                            const order = ['dark', 'light', 'text', 'image'];
-                            const next = order[(order.indexOf(stageBackdropMode) + 1) % order.length];
-                            setStageBackdrop(next);
+                            setStageBackdrop(getNextBackdropId(stageBackdropMode));
                         }
                         log(`os dock → ${id}`, 'commit');
                     },
@@ -5098,7 +5822,7 @@
                 subEl.textContent = `${primary.sector} · ${primary.exchange} · Dec 12 – Dec 18 · ${scene.mode === 'candle' ? '7-Day OHLC Candlesticks' : '7-Day Price Trajectory'}`;
             }
 
-            const isLight = stageBackdropMode === 'light';
+            const isLight = isLightBackdrop(stageBackdropMode);
             const gridStroke = isLight ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.08)';
             const baselineStroke = isLight ? 'rgba(15, 23, 42, 0.28)' : 'rgba(255, 255, 255, 0.25)';
             const volFill = isLight ? 'rgba(79, 70, 229, 0.18)' : 'rgba(129, 140, 248, 0.22)';
@@ -6223,7 +6947,7 @@
                             : ''
                     }${
                         shatterEnabled
-                            ? `\n    LiquidGlass.addShatter(el, e, { edgeShimmer: true, hideOrigin: false });`
+                            ? `\n    LiquidGlass.addShatter(el, e, { mode: '${shatterOpts.mode}', shardCount: ${shatterOpts.shardCount}, velocity: ${shatterOpts.velocity}, gravity: ${shatterOpts.gravity}, edgeShimmer: true, chromaticEdge: true, splinters: true, hideOrigin: false });`
                             : ''
                     }\n  });\n});`
                     : '';
@@ -7604,6 +8328,7 @@ ${attrs}
                 const isEco = snap.resolvedTier === 'eco';
                 pill.textContent = isEco ? 'Eco' : 'Ultra';
                 pill.classList.toggle('is-eco', isEco);
+                document.body.classList.toggle('is-eco', isEco);
                 pill.title = snap.mode === 'auto'
                     ? `Auto mode active (resolved: ${snap.resolvedTier})`
                     : `Manual ${snap.mode} tier`;
@@ -7673,6 +8398,29 @@ ${attrs}
             }
             LiquidGlass.setPerformanceMode(saved);
             LiquidGlass.subscribePerformance(syncPerformanceUI);
+
+            // Pause ambient wallpaper drift after brief inactivity or when tab is hidden
+            const IDLE_PAUSE_MS = 4000;
+            let idleTimer = null;
+            const markActive = () => {
+                if (document.body.classList.contains('is-idle')) {
+                    document.body.classList.remove('is-idle');
+                }
+                if (idleTimer !== null) window.clearTimeout(idleTimer);
+                idleTimer = window.setTimeout(() => {
+                    idleTimer = null;
+                    document.body.classList.add('is-idle');
+                }, IDLE_PAUSE_MS);
+            };
+            ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'input'].forEach((evt) => {
+                window.addEventListener(evt, markActive, { passive: true });
+            });
+            document.addEventListener('visibilitychange', () => {
+                document.body.classList.toggle('is-doc-hidden', Boolean(document.hidden));
+                if (!document.hidden) markActive();
+            });
+            document.body.classList.toggle('is-doc-hidden', Boolean(document.hidden));
+            markActive();
 
             document.querySelectorAll('[data-perf-mode]').forEach((btn) => {
                 btn.addEventListener('click', () => {
@@ -7774,7 +8522,7 @@ ${attrs}
             });
 
             a11yAuditController = createA11yAuditController({
-                getStageBackdropMode: () => stageBackdropMode,
+                getStageBackdropMode: () => toCoreBackdropMode(stageBackdropMode),
                 getActiveTab: () => activeTab,
                 getExpandableTintOpacity: () => expandableOpts.tintOpacity,
                 onLog: (msg, level) => log(msg, level),
@@ -8000,9 +8748,270 @@ ${attrs}
             return key;
         }
 
+        function initCollapsiblePanelSections() {
+            const heads = document.querySelectorAll('#panel .ps-head');
+            heads.forEach((head, idx) => {
+                if (head.dataset.collapsibleBound === 'true') return;
+                const body = head.nextElementSibling;
+                if (!body || !body.classList.contains('ps-body')) return;
+
+                head.dataset.collapsibleBound = 'true';
+                head.classList.add('is-collapsible');
+
+                const bodyId = body.id || `ps-body-${idx + 1}`;
+                body.id = bodyId;
+
+                const main = document.createElement('span');
+                main.className = 'ps-head-main';
+
+                const toggle = document.createElement('button');
+                toggle.type = 'button';
+                toggle.className = 'ps-toggle';
+                toggle.setAttribute('aria-expanded', 'true');
+                toggle.setAttribute('aria-controls', bodyId);
+                toggle.innerHTML =
+                    '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.25L6 7.75L9.5 4.25"/></svg>';
+
+                const titleWrap = document.createElement('span');
+                titleWrap.className = 'ps-head-title';
+
+                const actionButtons = [];
+                Array.from(head.childNodes).forEach((node) => {
+                    if (node.nodeType === Node.ELEMENT_NODE && node.tagName === 'BUTTON') {
+                        actionButtons.push(node);
+                    } else {
+                        titleWrap.appendChild(node);
+                    }
+                });
+
+                const labelText = (titleWrap.textContent || 'section').trim();
+                toggle.setAttribute('aria-label', `Collapse ${labelText}`);
+
+                main.appendChild(toggle);
+                main.appendChild(titleWrap);
+                head.insertBefore(main, head.firstChild);
+                actionButtons.forEach((btn) => head.appendChild(btn));
+
+                const setCollapsed = (collapsed) => {
+                    head.classList.toggle('is-collapsed', collapsed);
+                    body.classList.toggle('is-collapsed', collapsed);
+                    body.hidden = collapsed;
+                    toggle.setAttribute('aria-expanded', String(!collapsed));
+                    toggle.setAttribute('aria-label', `${collapsed ? 'Expand' : 'Collapse'} ${labelText}`);
+                };
+
+                toggle.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    setCollapsed(!body.classList.contains('is-collapsed'));
+                });
+
+                head.addEventListener('click', (e) => {
+                    if (e.target.closest('button:not(.ps-toggle), a, input, select, textarea')) return;
+                    setCollapsed(!body.classList.contains('is-collapsed'));
+                });
+            });
+        }
+
+        const BG_MOTION_STORAGE_KEY = 'lg_bg_motion_v1';
+
+        function initBackgroundMotionTools() {
+            const btnBarToggle = document.getElementById('btn-bg-play-toggle');
+            const barIcon = document.getElementById('bg-play-icon');
+            const barLabel = document.getElementById('bg-play-label');
+            const btnOpen = document.getElementById('btn-bg-motion');
+            const popover = document.getElementById('bg-motion-popover');
+            const btnClose = document.getElementById('btn-bg-motion-close');
+            const playToggle = document.getElementById('bg-motion-play-toggle');
+            const statusHint = document.getElementById('bg-motion-status-hint');
+            const styleChips = document.querySelectorAll('.bg-motion-chip[data-bg-style]');
+            const dirChips = document.querySelectorAll('.bg-motion-chip[data-bg-dir]');
+            const speedSlider = document.getElementById('bg-motion-speed');
+            const speedVal = document.getElementById('bg-motion-speed-val');
+            const intensitySlider = document.getElementById('bg-motion-intensity');
+            const intensityVal = document.getElementById('bg-motion-intensity-val');
+            const idleToggle = document.getElementById('bg-motion-idle-toggle');
+            const btnReset = document.getElementById('btn-bg-motion-reset');
+
+            let bgMotionState = { ...DEFAULT_BG_MOTION };
+            try {
+                const raw = localStorage.getItem(BG_MOTION_STORAGE_KEY);
+                if (raw) {
+                    bgMotionState = normalizeBgMotion(JSON.parse(raw));
+                }
+            } catch {
+                bgMotionState = { ...DEFAULT_BG_MOTION };
+            }
+
+            const applyBgMotion = (next, { persist = true, silent = false } = {}) => {
+                bgMotionState = normalizeBgMotion(next);
+                const vars = computeBgMotionCssVars(bgMotionState);
+                Object.entries(vars).forEach(([prop, value]) => {
+                    document.documentElement.style.setProperty(prop, value);
+                });
+                document.body.classList.toggle('bg-paused', bgMotionState.paused);
+                document.body.classList.toggle('bg-auto-idle', bgMotionState.autoPauseIdle);
+
+                if (btnBarToggle) {
+                    btnBarToggle.classList.toggle('is-paused', bgMotionState.paused);
+                    btnBarToggle.setAttribute('aria-pressed', String(bgMotionState.paused));
+                }
+                if (barIcon) barIcon.textContent = bgMotionState.paused ? '▶' : '❚❚';
+                if (barLabel) barLabel.textContent = bgMotionState.paused ? 'Resume' : 'Pause';
+
+                if (playToggle) {
+                    playToggle.classList.toggle('on', !bgMotionState.paused);
+                    playToggle.setAttribute('aria-checked', String(!bgMotionState.paused));
+                }
+                if (statusHint) {
+                    statusHint.textContent = bgMotionState.paused
+                        ? 'Paused'
+                        : bgMotionState.autoPauseIdle
+                            ? 'Auto-pauses when idle'
+                            : 'Playing smoothly';
+                }
+
+                styleChips.forEach((chip) => {
+                    const active = chip.dataset.bgStyle === bgMotionState.style;
+                    chip.classList.toggle('active', active);
+                    chip.setAttribute('aria-pressed', String(active));
+                });
+                dirChips.forEach((chip) => {
+                    const active = chip.dataset.bgDir === bgMotionState.direction;
+                    chip.classList.toggle('active', active);
+                    chip.setAttribute('aria-pressed', String(active));
+                });
+
+                if (speedSlider) speedSlider.value = String(bgMotionState.speed);
+                if (speedVal) speedVal.textContent = `${bgMotionState.speed.toFixed(1)}×`;
+                if (intensitySlider) intensitySlider.value = String(bgMotionState.intensity);
+                if (intensityVal) intensityVal.textContent = `${Math.round(bgMotionState.intensity * 100)}%`;
+
+                if (idleToggle) {
+                    idleToggle.classList.toggle('on', bgMotionState.autoPauseIdle);
+                    idleToggle.setAttribute('aria-checked', String(bgMotionState.autoPauseIdle));
+                }
+
+                if (persist) {
+                    try {
+                        localStorage.setItem(BG_MOTION_STORAGE_KEY, JSON.stringify(bgMotionState));
+                    } catch {
+                        // ignore storage failures in private mode
+                    }
+                }
+                if (!silent) {
+                    log(
+                        `backdrop motion → ${bgMotionState.paused ? 'paused' : bgMotionState.style} ${bgMotionState.speed.toFixed(1)}× ${bgMotionState.direction}`,
+                        'commit'
+                    );
+                }
+            };
+
+            const setPopoverOpen = (open) => {
+                if (!popover || !btnOpen) return;
+                if (open) {
+                    const a11yPopover = document.getElementById('a11y-popover');
+                    const btnA11y = document.getElementById('btn-a11y');
+                    if (a11yPopover?.classList.contains('open')) {
+                        a11yPopover.classList.remove('open');
+                        btnA11y?.classList.remove('is-open');
+                        btnA11y?.setAttribute('aria-expanded', 'false');
+                    }
+                }
+                popover.classList.toggle('open', open);
+                btnOpen.classList.toggle('is-open', open);
+                btnOpen.setAttribute('aria-expanded', String(open));
+            };
+
+            const togglePaused = () => {
+                applyBgMotion({ ...bgMotionState, paused: !bgMotionState.paused });
+            };
+
+            const toggleIdlePause = () => {
+                applyBgMotion({ ...bgMotionState, autoPauseIdle: !bgMotionState.autoPauseIdle });
+            };
+
+            btnBarToggle?.addEventListener('click', togglePaused);
+            playToggle?.addEventListener('click', togglePaused);
+            playToggle?.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    togglePaused();
+                }
+            });
+
+            idleToggle?.addEventListener('click', toggleIdlePause);
+            idleToggle?.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    toggleIdlePause();
+                }
+            });
+
+            styleChips.forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    applyBgMotion({ ...bgMotionState, style: chip.dataset.bgStyle });
+                });
+            });
+
+            dirChips.forEach((chip) => {
+                chip.addEventListener('click', () => {
+                    applyBgMotion({ ...bgMotionState, direction: chip.dataset.bgDir });
+                });
+            });
+
+            speedSlider?.addEventListener('input', () => {
+                applyBgMotion(
+                    { ...bgMotionState, speed: parseFloat(speedSlider.value) },
+                    { silent: true }
+                );
+            });
+            speedSlider?.addEventListener('change', () => {
+                applyBgMotion({ ...bgMotionState, speed: parseFloat(speedSlider.value) });
+            });
+
+            intensitySlider?.addEventListener('input', () => {
+                applyBgMotion(
+                    { ...bgMotionState, intensity: parseFloat(intensitySlider.value) },
+                    { silent: true }
+                );
+            });
+            intensitySlider?.addEventListener('change', () => {
+                applyBgMotion({ ...bgMotionState, intensity: parseFloat(intensitySlider.value) });
+            });
+
+            btnReset?.addEventListener('click', () => {
+                applyBgMotion({ ...DEFAULT_BG_MOTION });
+            });
+
+            btnOpen?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setPopoverOpen(!popover?.classList.contains('open'));
+            });
+            btnClose?.addEventListener('click', () => setPopoverOpen(false));
+            document.addEventListener('click', (e) => {
+                if (
+                    popover?.classList.contains('open') &&
+                    !e.target.closest?.('#bg-motion-popover') &&
+                    !e.target.closest?.('#btn-bg-motion')
+                ) {
+                    setPopoverOpen(false);
+                }
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && popover?.classList.contains('open')) {
+                    setPopoverOpen(false);
+                    btnOpen?.focus();
+                }
+            });
+
+            applyBgMotion(bgMotionState, { persist: false, silent: true });
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
+            initCollapsiblePanelSections();
             initHelpTooltips();
             initPerformanceAndA11yTools();
+            initBackgroundMotionTools();
             presetShareController = createPresetShareController({
                 captureActivePreset: (label) => {
                     const fallbackLabel =
