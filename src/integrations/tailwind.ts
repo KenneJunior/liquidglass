@@ -29,12 +29,17 @@ export const LIQUID_GLASS_BASE_VARS: Record<string, Record<string, string>> = {
     "--lg-glass-thickness": "120",
     "--lg-bezel-width": "28",
     "--lg-refraction-scale": "1.4",
-    "--lg-aberration": "0.45",
+    "--lg-aberration": "0",
     "--lg-specular-alpha": "0.72",
     "--lg-corner-smoothing": "2.6",
-    "--lg-blur": "8",
-    "--lg-saturation": "1.45",
-    "--lg-brightness": "0.96",
+    "--lg-max-tilt": "0",
+    "--lg-magnetic-pull": "0",
+    "--lg-elasticity": "0",
+    "--lg-hover-glow": "0",
+    "--lg-caustics": "0",
+    "--lg-blur": "0",
+    "--lg-saturation": "1",
+    "--lg-brightness": "1",
     "--lg-grain": "0",
     "--lg-surface-bg": "rgba(255, 255, 255, 0.06)",
     "--lg-surface-border": "rgba(255, 255, 255, 0.18)",
@@ -52,9 +57,9 @@ export const LIQUID_GLASS_COMPONENTS: Record<string, Record<string, string>> = {
     border: "1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.18))",
     color: "var(--lg-surface-fg, #f8fafc)",
     backdropFilter:
-      "blur(calc(var(--lg-blur, 8) * 1px)) saturate(var(--lg-saturation, 1.45)) brightness(var(--lg-brightness, 0.96))",
+      "blur(calc(var(--lg-blur, 0) * 1px)) saturate(var(--lg-saturation, 1)) brightness(var(--lg-brightness, 1))",
     WebkitBackdropFilter:
-      "blur(calc(var(--lg-blur, 8) * 1px)) saturate(var(--lg-saturation, 1.45)) brightness(var(--lg-brightness, 0.96))",
+      "blur(calc(var(--lg-blur, 0) * 1px)) saturate(var(--lg-saturation, 1)) brightness(var(--lg-brightness, 1))",
     boxShadow:
       "0 18px 46px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, calc(0.28 * var(--lg-specular-alpha, 0.72)))",
     overflow: "hidden",
@@ -303,11 +308,11 @@ export function buildTailwindV4RecipeCode(
 
 :root {
   --lg-refractive-index: ${tokens.refractiveIndex ?? 1.52};
-  --lg-blur: ${tokens.blur ?? 8};
-  --lg-saturation: ${tokens.saturation ?? 1.45};
+  --lg-blur: ${tokens.blur ?? 0};
+  --lg-saturation: ${tokens.saturation ?? 1};
   --lg-specular-alpha: ${tokens.specularAlpha ?? 0.72};
-  --lg-aberration: ${tokens.aberration ?? 0.45};
-  --lg-caustics: ${tokens.caustics ?? 0.65};
+  --lg-aberration: ${tokens.aberration ?? 0};
+  --lg-caustics: ${tokens.caustics ?? 0};
   --lg-accent-color: ${tokens.accentColor ?? "#818cf8"};
 }
 

@@ -35,13 +35,13 @@
   border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.18));
   color: var(--lg-surface-fg, #f8fafc);
   backdrop-filter:
-    blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
+    blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
   -webkit-backdrop-filter:
-    blur(calc(var(--lg-blur, 8) * 1px))
-    saturate(var(--lg-saturation, 1.45))
-    brightness(var(--lg-brightness, 0.96));
+    blur(calc(var(--lg-blur, 0) * 1px))
+    saturate(var(--lg-saturation, 1))
+    brightness(var(--lg-brightness, 1));
   box-shadow: var(--shadow-lg-glass);
   overflow: hidden;
 }
