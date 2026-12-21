@@ -1,6 +1,6 @@
 {
   "name": "@kennejunior/liquidglass",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "Physically accurate Snell-refraction Liquid Glass UI library with 26 spring-animated components, React 18/19 hooks, Web Components, Tailwind v3/v4 plugin, and pure TypeScript math utilities.",
   "type": "module",
   "sideEffects": [
