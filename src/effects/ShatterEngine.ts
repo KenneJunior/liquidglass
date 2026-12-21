@@ -1,6 +1,9 @@
 import type { ShatterOptions } from "../types/Types.ts";
 import { MathUtils } from "../core/Mathutils.ts";
-import { isEcoTierActive } from "../core/PerformanceUtils.ts";
+import {
+  isEcoTierActive,
+  isReducedMotionActive,
+} from "../core/PerformanceUtils.ts";
 import { shouldDisableShardBackdropFilter } from "../core/RuntimeScheduler.ts";
 import {
   buildCrackLines,
@@ -287,8 +290,7 @@ export class ShatterEngine {
   }
 
   private static _prefersReducedMotion(): boolean {
-    if (typeof window === "undefined" || !window.matchMedia) return false;
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return isReducedMotionActive();
   }
 
   private static _calculateImpactPoint(

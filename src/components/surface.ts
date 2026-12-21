@@ -41,7 +41,9 @@ import {
   computeFallbackLensStyle,
   computeScaledBakeDimensions,
   detectBackdropEngine,
-  getForceFallbackPreview,
+  getSimulatedBackdropEngine,
+  resolveEffectiveBackdropEngine,
+  shouldUseFallbackBackdrop,
 } from "../core/RefractionFallback.ts";
 import {
   computeCausticLayerCss,
@@ -108,7 +110,7 @@ export class LiquidGlassSurface {
     supportsSvgBackdropFilter();
 
   private static _shouldUseFallback(): boolean {
-    return !LiquidGlassSurface._supportsSvgBackdrop || getForceFallbackPreview();
+    return shouldUseFallbackBackdrop(LiquidGlassSurface._supportsSvgBackdrop);
   }
 
   private _isPressed = false;
@@ -588,6 +590,18 @@ export class LiquidGlassSurface {
     if (this._hasHoverMotion()) {
       this._applyTiltPhysicsMode(this._isHovered ? "active" : "rest");
     }
+    if (this.opts.reducedMotion && this.sp && !this._isHovered) {
+      this.sp.tiltX.setValue(0);
+      this.sp.tiltY.setValue(0);
+      this.sp.transX.setValue(0);
+      this.sp.transY.setValue(0);
+      this.sp.hoverGlow.setValue(0);
+      this._withInternalStyle(() => {
+        if (this.el.style.transform) {
+          this.el.style.transform = this.computeTransform(0, 0, 0, 0, 1);
+        }
+      });
+    }
     this._withInternalStyle(() => {
       this._syncOptionalLayersAndStyles();
     });
@@ -696,6 +710,7 @@ export class LiquidGlassSurface {
     }
     this.el.removeAttribute("data-lg-fallback-mode");
     this.el.removeAttribute("data-lg-fallback-engine");
+    this.el.removeAttribute("data-lg-fallback-simulated");
   }
 
   private _ensureFallbackLayers(): void {
@@ -792,7 +807,7 @@ export class LiquidGlassSurface {
     const { W, H } = this._getElementBox();
     const minDim = W > 0 && H > 0 ? Math.min(W, H) : undefined;
     const theme = this._resolveFallbackTheme();
-    const engine = detectBackdropEngine();
+    const engine = resolveEffectiveBackdropEngine(detectBackdropEngine());
     const ecoActive = isEcoTierActive();
     const lensStyle = computeFallbackLensStyle({
       blur: Math.max(0, this.opts.backdrop.blur ?? 0),
@@ -875,6 +890,9 @@ export class LiquidGlassSurface {
 
       if (!useFallback && this._filter) {
         this._removeFallbackLayers();
+        this.el.removeAttribute("data-lg-fallback-mode");
+        this.el.removeAttribute("data-lg-fallback-engine");
+        this.el.removeAttribute("data-lg-fallback-simulated");
         const bf = `url(#${this._filter.id})`;
         this.el.style.backdropFilter = bf;
         this.el.style.setProperty("-webkit-backdrop-filter", bf);
@@ -896,6 +914,9 @@ export class LiquidGlassSurface {
         this.el.style.removeProperty("-webkit-backdrop-filter");
         this.el.removeAttribute("data-lg-refraction");
         this.el.removeAttribute("data-lg-tier");
+        this.el.removeAttribute("data-lg-fallback-mode");
+        this.el.removeAttribute("data-lg-fallback-engine");
+        this.el.removeAttribute("data-lg-fallback-simulated");
         applyMask();
       } else {
         const stages = this._activeStages(getRuntimeResolvedTier());
@@ -905,15 +926,22 @@ export class LiquidGlassSurface {
           this.el.style.removeProperty("-webkit-backdrop-filter");
           this.el.removeAttribute("data-lg-refraction");
           this.el.removeAttribute("data-lg-tier");
+          this.el.removeAttribute("data-lg-fallback-mode");
+          this.el.removeAttribute("data-lg-fallback-engine");
+          this.el.removeAttribute("data-lg-fallback-simulated");
           applyMask();
           return;
         }
-        const engine = getForceFallbackPreview()
-          ? "preview"
-          : detectBackdropEngine();
+        const simulated = getSimulatedBackdropEngine();
+        const engine = resolveEffectiveBackdropEngine(detectBackdropEngine());
         this.el.setAttribute("data-lg-tier", "fallback");
         this.el.setAttribute("data-lg-fallback-mode", "lens-rim");
         this.el.setAttribute("data-lg-fallback-engine", engine);
+        if (simulated !== null && simulated !== "chromium-svg") {
+          this.el.setAttribute("data-lg-fallback-simulated", "true");
+        } else {
+          this.el.removeAttribute("data-lg-fallback-simulated");
+        }
         this.el.setAttribute("data-lg-refraction", "lens-rim");
         this._updateFallbackLensVisuals(this._lastAimNx, this._lastAimNy);
         applyMask();
@@ -2212,8 +2240,23 @@ export class LiquidGlassSurface {
     }
   }
 
+  private _lastScaleFilterRef: FilterCacheResult | undefined;
+  private _lastScaleRStr = "";
+  private _lastScaleGStr = "";
+  private _lastScaleBStr = "";
+  private _lastOffsetDxStr = "";
+  private _lastOffsetDyStr = "";
+
   private _applyFilterScales(rs: number, aimX = 0, aimY = 0): void {
     if (!this._filter?.mapElG) return;
+    if (this._lastScaleFilterRef !== this._filter) {
+      this._lastScaleFilterRef = this._filter;
+      this._lastScaleRStr = "";
+      this._lastScaleGStr = "";
+      this._lastScaleBStr = "";
+      this._lastOffsetDxStr = "";
+      this._lastOffsetDyStr = "";
+    }
     const maxSafe = this._filter.maxSafeScale;
     const rawBase =
       this._filter.maxDisp *
@@ -2224,7 +2267,11 @@ export class LiquidGlassSurface {
     if (!this._filter.isChromatic) {
       const { scaleG } = computeChromaticScales(rawBase, maxSafe, 0);
       this._lastAppliedBaseScale = scaleG;
-      this._filter.mapElG.setAttribute("scale", scaleG.toString());
+      const gStr = scaleG.toFixed(2);
+      if (gStr !== this._lastScaleGStr) {
+        this._lastScaleGStr = gStr;
+        this._filter.mapElG.setAttribute("scale", gStr);
+      }
       return;
     }
 
@@ -2236,18 +2283,38 @@ export class LiquidGlassSurface {
     );
     this._lastAppliedBaseScale = scaleG;
 
-    this._filter.mapElR?.setAttribute("scale", scaleR.toString());
-    this._filter.mapElG.setAttribute("scale", scaleG.toString());
-    this._filter.mapElB?.setAttribute("scale", scaleB.toString());
+    const rStr = scaleR.toFixed(2);
+    const gStr = scaleG.toFixed(2);
+    const bStr = scaleB.toFixed(2);
+    if (rStr !== this._lastScaleRStr) {
+      this._lastScaleRStr = rStr;
+      this._filter.mapElR?.setAttribute("scale", rStr);
+    }
+    if (gStr !== this._lastScaleGStr) {
+      this._lastScaleGStr = gStr;
+      this._filter.mapElG.setAttribute("scale", gStr);
+    }
+    if (bStr !== this._lastScaleBStr) {
+      this._lastScaleBStr = bStr;
+      this._filter.mapElB?.setAttribute("scale", bStr);
+    }
 
     if (this._filter.offsetR || this._filter.offsetB) {
       const shift = Math.min(1.4, this.opts.aberration * 0.48);
       const dx = aimX * shift;
       const dy = aimY * shift;
-      this._filter.offsetR?.setAttribute("dx", (-dx).toFixed(2));
-      this._filter.offsetR?.setAttribute("dy", (-dy).toFixed(2));
-      this._filter.offsetB?.setAttribute("dx", dx.toFixed(2));
-      this._filter.offsetB?.setAttribute("dy", dy.toFixed(2));
+      const dxStr = dx.toFixed(2);
+      const dyStr = dy.toFixed(2);
+      if (dxStr !== this._lastOffsetDxStr || dyStr !== this._lastOffsetDyStr) {
+        this._lastOffsetDxStr = dxStr;
+        this._lastOffsetDyStr = dyStr;
+        const negDxStr = (-dx).toFixed(2);
+        const negDyStr = (-dy).toFixed(2);
+        this._filter.offsetR?.setAttribute("dx", negDxStr);
+        this._filter.offsetR?.setAttribute("dy", negDyStr);
+        this._filter.offsetB?.setAttribute("dx", dxStr);
+        this._filter.offsetB?.setAttribute("dy", dyStr);
+      }
     }
   }
 

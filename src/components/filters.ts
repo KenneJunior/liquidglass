@@ -376,6 +376,14 @@ export class GlassFilterBuilder {
       ? svg.querySelector<SVGFEColorMatrixElement>(`#${id}-grain-matrix`)
       : null;
 
+    let lastWStr = String(W);
+    let lastHStr = String(H);
+    let lastSpecMatrix = stages.hasSpecular ? buildSpecularDirMatrix(0, -1) : "";
+    let lastSpecAlpha = stages.hasSpecular ? String(opts.specularAlpha) : "";
+    let lastGrainFreq = "";
+    let lastGrainOct = "";
+    let lastGrainMatrix = "";
+
     const result: FilterCacheResult = {
       id,
       maxDisp,
@@ -402,30 +410,55 @@ export class GlassFilterBuilder {
         const h = Math.max(1, Math.round(nextH));
         const wStr = String(w);
         const hStr = String(h);
-        filterEl?.setAttribute("width", wStr);
-        filterEl?.setAttribute("height", hStr);
-        dispImgEl?.setAttribute("width", wStr);
-        dispImgEl?.setAttribute("height", hStr);
-        neutralFloodEl?.setAttribute("width", wStr);
-        neutralFloodEl?.setAttribute("height", hStr);
-        specImgEl?.setAttribute("width", wStr);
-        specImgEl?.setAttribute("height", hStr);
+        if (wStr !== lastWStr) {
+          lastWStr = wStr;
+          filterEl?.setAttribute("width", wStr);
+          dispImgEl?.setAttribute("width", wStr);
+          neutralFloodEl?.setAttribute("width", wStr);
+          specImgEl?.setAttribute("width", wStr);
+        }
+        if (hStr !== lastHStr) {
+          lastHStr = hStr;
+          filterEl?.setAttribute("height", hStr);
+          dispImgEl?.setAttribute("height", hStr);
+          neutralFloodEl?.setAttribute("height", hStr);
+          specImgEl?.setAttribute("height", hStr);
+        }
         result.maxSafeScale = Math.max(8, Math.min(w, h) * 0.88);
       },
       setSpecularLight: (lx: number, ly: number) => {
-        specDirEl?.setAttribute("values", buildSpecularDirMatrix(lx, ly));
+        if (!specDirEl) return;
+        const nextMatrix = buildSpecularDirMatrix(lx, ly);
+        if (nextMatrix === lastSpecMatrix) return;
+        lastSpecMatrix = nextMatrix;
+        specDirEl.setAttribute("values", nextMatrix);
       },
       setSpecularAlpha: (alpha: number) => {
-        specAlphaEl?.setAttribute("slope", String(alpha));
+        if (!specAlphaEl) return;
+        const nextAlpha = String(alpha);
+        if (nextAlpha === lastSpecAlpha) return;
+        lastSpecAlpha = nextAlpha;
+        specAlphaEl.setAttribute("slope", nextAlpha);
       },
       setFrostedGrain: (grain: number, blur: number) => {
         if (!grainMatrixEl) return;
         const next = computeFrostedGrainFilterParams(grain, blur);
         if (grainTurbEl) {
-          grainTurbEl.setAttribute("baseFrequency", String(next.baseFrequency));
-          grainTurbEl.setAttribute("numOctaves", String(next.numOctaves));
+          const nextFreq = String(next.baseFrequency);
+          const nextOct = String(next.numOctaves);
+          if (nextFreq !== lastGrainFreq) {
+            lastGrainFreq = nextFreq;
+            grainTurbEl.setAttribute("baseFrequency", nextFreq);
+          }
+          if (nextOct !== lastGrainOct) {
+            lastGrainOct = nextOct;
+            grainTurbEl.setAttribute("numOctaves", nextOct);
+          }
         }
-        grainMatrixEl.setAttribute("values", next.matrixValues);
+        if (next.matrixValues !== lastGrainMatrix) {
+          lastGrainMatrix = next.matrixValues;
+          grainMatrixEl.setAttribute("values", next.matrixValues);
+        }
       },
       release: releaseLease,
     };

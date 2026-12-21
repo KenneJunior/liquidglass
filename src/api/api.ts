@@ -77,8 +77,12 @@ import { MathUtils } from "../core/Mathutils.ts";
 import {
   detectBackdropEngine,
   getForceFallbackPreview,
+  getSimulatedBackdropEngine,
+  resolveEffectiveBackdropEngine,
   setForceFallbackPreview as setRuntimeForceFallbackPreview,
+  setSimulatedBackdropEngine as setRuntimeSimulatedBackdropEngine,
   type BackdropEngine,
+  type SimulatedBackdropEngine,
 } from "../core/RefractionFallback.ts";
 import {
   createAutoTierState,
@@ -379,6 +383,7 @@ export class LiquidGlass {
       } else {
         document.documentElement.removeAttribute("data-lg-reduced-motion");
       }
+      document.body?.classList.toggle("lg-reduced-motion", active);
     }
     this.instances.forEach((surface) => {
       surface.refreshLiveVars();
@@ -390,6 +395,40 @@ export class LiquidGlass {
   /** Detect the active browser backdrop engine ('chromium-svg' | 'webkit-safari' | 'gecko-firefox' | 'css-basic'). */
   static getBackdropEngine(): BackdropEngine {
     return detectBackdropEngine();
+  }
+
+  /** Returns the active simulated backdrop engine override (null = auto-detect). */
+  static getSimulatedBackdropEngine(): SimulatedBackdropEngine {
+    return getSimulatedBackdropEngine();
+  }
+
+  /** Returns the effective backdrop engine (simulated override if active, otherwise detected). */
+  static getEffectiveBackdropEngine(): BackdropEngine {
+    return resolveEffectiveBackdropEngine(detectBackdropEngine());
+  }
+
+  /** Simulate a specific browser backdrop engine ('webkit-safari' | 'gecko-firefox' | 'css-basic' | 'chromium-svg' | null). */
+  static setSimulatedBackdropEngine(
+    engine: SimulatedBackdropEngine
+  ): SimulatedBackdropEngine {
+    const active = setRuntimeSimulatedBackdropEngine(engine);
+    if (typeof document !== "undefined") {
+      if (active !== null) {
+        document.documentElement.setAttribute("data-lg-simulated-engine", active);
+      } else {
+        document.documentElement.removeAttribute("data-lg-simulated-engine");
+      }
+      if (active !== null && active !== "chromium-svg") {
+        document.documentElement.setAttribute("data-lg-fallback-preview", "true");
+      } else {
+        document.documentElement.removeAttribute("data-lg-fallback-preview");
+      }
+    }
+    this.instances.forEach((surface) => {
+      surface.setPerformanceTierChanged();
+    });
+    this._emitPerformanceChange();
+    return active;
   }
 
   /** Returns true when the Firefox/Safari lens-rim refraction fallback preview is forced on. */
@@ -405,6 +444,7 @@ export class LiquidGlass {
         document.documentElement.setAttribute("data-lg-fallback-preview", "true");
       } else {
         document.documentElement.removeAttribute("data-lg-fallback-preview");
+        document.documentElement.removeAttribute("data-lg-simulated-engine");
       }
     }
     this.instances.forEach((surface) => {
@@ -542,7 +582,7 @@ export class LiquidGlass {
       html[data-lg-reduced-motion="true"] :where([data-lg-surface]) > .liquid-glass-inner,
       html[data-lg-reduced-motion="true"] .lg-expandable-card *,
       html[data-lg-reduced-motion="true"] .lg-navbar-root * {
-        transition-duration: 0.01ms !important;
+        transition: none !important;
         animation-duration: 0.01ms !important;
       }
       @media (prefers-reduced-motion: reduce) {
@@ -1326,6 +1366,24 @@ export class LiquidGlass {
           opacity: 1;
           transform: translate3d(0, 0, 0);
         }
+      }
+      html[data-lg-reduced-motion="true"] .lg-tooltip,
+      html[data-lg-reduced-motion="true"] .lg-tooltip.is-visible,
+      html[data-lg-reduced-motion="true"] .lg-tab-panel.is-entering,
+      html[data-lg-reduced-motion="true"] .lg-slider-track *,
+      html[data-lg-reduced-motion="true"] .lg-slider-label,
+      html[data-lg-reduced-motion="true"] .lg-switch-track *,
+      html[data-lg-reduced-motion="true"] .lg-knob-stage *,
+      html[data-lg-reduced-motion="true"] .lg-seg-btn,
+      html[data-lg-reduced-motion="true"] .lg-pop-close,
+      html[data-lg-reduced-motion="true"] .lg-pop-row,
+      html[data-lg-reduced-motion="true"] .lg-pop-switch {
+        transition: none !important;
+        animation: none !important;
+      }
+      html[data-lg-reduced-motion="true"] .lg-slide-shimmer {
+        animation: none !important;
+        background: none !important;
       }
       @media (prefers-reduced-motion: reduce) {
         .lg-tooltip,
@@ -2403,6 +2461,12 @@ export class LiquidGlass {
         instance.destroy();
         return;
       }
+      if (checkReducedMotionActive()) {
+        applyAtPhase(0.25);
+        lastTs = ts;
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       if (lastTs > 0) {
         elapsedSec += Math.min((ts - lastTs) / 1000, 0.05);
       }
@@ -2415,9 +2479,8 @@ export class LiquidGlass {
     const startLoop = () => {
       if (isDestroyed || isPaused) return;
       el.setAttribute("data-lg-glow-pulse", "active");
-      if (reducedMotion) {
+      if (reducedMotion || checkReducedMotionActive()) {
         applyAtPhase(0.25);
-        return;
       }
       if (rafId === null) {
         lastTs = performance.now();

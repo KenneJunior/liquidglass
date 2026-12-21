@@ -179,13 +179,19 @@ export {
   computeEcoRefractionProfile,
   computeScaledBakeDimensions,
   detectBackdropEngine,
+  describeSimulatedEngine,
   getFallbackEngineProfile,
   computeFallbackLensStyle,
   getForceFallbackPreview,
   setForceFallbackPreview,
+  getSimulatedBackdropEngine,
+  setSimulatedBackdropEngine,
+  resolveEffectiveBackdropEngine,
+  shouldUseFallbackBackdrop,
 } from "./core/RefractionFallback.ts";
 export type {
   BackdropEngine,
+  SimulatedBackdropEngine,
   EcoRefractionProfile,
   FallbackThemeMode,
   FallbackEngineProfile,
@@ -195,6 +201,8 @@ export type {
 export {
   BUTTON_SIZE_METRICS,
   MODAL_SIZE_MAP,
+  DEFAULT_STAGE_BACKDROP_MODE,
+  STAGE_BACKDROP_ORDER,
   STAGE_BACKDROP_PRESETS,
   TOAST_LIQUID_SPRINGS,
   DOCK_LIQUID_SPRINGS,
