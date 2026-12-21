@@ -129,7 +129,7 @@
                     </svg>
                 </button>
                 <div class="nav-group-menu" id="nav-menu-overlays" role="menu" aria-label="Overlays" hidden>
-                    <button type="button" class="tab-btn" role="menuitemradio" aria-checked="false" data-tab="dock">Dock</button>
+                    <button type="button" class="tab-btn" role="menuitemradio" aria-checked="false" data-tab="dock">Dock &amp; Nav Pill</button>
                     <button type="button" class="tab-btn" role="menuitemradio" aria-checked="false" data-tab="menus">Menus</button>
                     <button type="button" class="tab-btn" role="menuitemradio" aria-checked="false" data-tab="toast">Toast</button>
                     <button type="button" class="tab-btn" role="menuitemradio" aria-checked="false" data-tab="modal">Modal</button>
@@ -405,13 +405,13 @@
 
                     <button type="button" class="gallery-card" data-gallery-target="expandable" data-gallery-cat="controls">
                         <div class="gp-stage"><div class="gp-glass gp-exp"><div class="gp-exp-row"><span>Refraction Report</span><span>▾</span></div><div class="gp-exp-bar"></div><div class="gp-exp-bar short"></div></div></div>
-                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Expandable Card</span><span class="gallery-card-cat">Control</span></div><span class="gallery-card-desc">Spring-disclosing optical cards with KPI grid and keyboard support.</span></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Expandable Card</span><span class="gallery-card-cat">Control</span></div><span class="gallery-card-desc">Spring disclosure cards that expand in height with smooth easing and keyboard focus restore.</span></div>
                         <div class="gallery-card-foot"><span>?tab=expandable</span><span>Inspect →</span></div>
                     </button>
 
                     <button type="button" class="gallery-card" data-gallery-target="dock" data-gallery-cat="overlays">
                         <div class="gp-stage tone-emerald"><div class="gp-glass gp-dock"><i></i><i></i><i class="is-mag"></i><i></i><i></i></div></div>
-                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Dock</span><span class="gallery-card-cat">Overlay</span></div><span class="gallery-card-desc">Magnifying dock bar with proximity wave falloff and magnetic lens snap.</span></div>
+                        <div class="gallery-card-meta"><div class="gallery-card-head"><span class="gallery-card-title">Dock &amp; Nav Pill</span><span class="gallery-card-cat">Overlay</span></div><span class="gallery-card-desc">Magnifying glass icon dock and scroll-shrinking bottom nav pill in one place.</span></div>
                         <div class="gallery-card-foot"><span>?tab=dock</span><span>Inspect →</span></div>
                     </button>
 
@@ -756,12 +756,51 @@
             </div>
         </div>
 
-        <!-- Dock tab content -->
+        <!-- Dock & Scroll-Reactive Bottom Nav Pill tab content -->
         <div class="tab-content" id="tab-dock">
-            <div class="section-label">Liquid Glass Dock</div>
-            <div id="my-dock" style="padding:72px 40px 56px;">
-                <div id="dock-mount"></div>
-                <p class="component-stage-hint">Glide along the dock to magnify icons and magnetically snap the optical glass lens across slots.</p>
+            <div class="section-label">Dock &amp; Bottom Nav Pill</div>
+            <div class="exp-mode-switch" role="tablist" aria-label="Dock demo mode">
+                <button type="button" class="exp-mode-btn active" role="tab" aria-selected="true" aria-controls="dock-view-magnifying" id="dock-tab-magnifying" data-dock-mode="magnifying">Magnifying Dock</button>
+                <button type="button" class="exp-mode-btn" role="tab" aria-selected="false" aria-controls="dock-view-navpill" id="dock-tab-navpill" data-dock-mode="navpill">Collapsible Nav Pill</button>
+            </div>
+
+            <!-- Classic hovering magnifying icon dock -->
+            <div class="exp-view-pane" id="dock-view-magnifying" role="tabpanel" aria-labelledby="dock-tab-magnifying">
+                <div id="my-dock" style="padding:72px 40px 56px;">
+                    <div id="dock-mount"></div>
+                    <p class="component-stage-hint">Glide along the dock to magnify icons and magnetically snap the optical glass lens across slots.</p>
+                </div>
+            </div>
+
+            <!-- Width-morphing scroll-reactive bottom nav pill demo -->
+            <div class="exp-view-pane" id="dock-view-navpill" role="tabpanel" aria-labelledby="dock-tab-navpill" hidden>
+                <div class="navpill-demo-frame" id="navpill-demo-frame" data-device="desktop">
+                    <div class="navpill-demo-header">
+                        <div class="navpill-demo-brand">
+                            <span class="navpill-demo-title" id="navpill-active-section">Home</span>
+                            <span class="navpill-demo-sep" aria-hidden="true">·</span>
+                            <span class="navpill-demo-state" id="navpill-state-readout">Expanded</span>
+                        </div>
+                        <div class="navpill-device-switch" role="group" aria-label="Preview viewport width">
+                            <button type="button" class="navpill-device-btn" data-np-device="phone" aria-pressed="false" title="Phone width (390px)">Phone</button>
+                            <button type="button" class="navpill-device-btn" data-np-device="tablet" aria-pressed="false" title="Tablet width (600px)">Tablet</button>
+                            <button type="button" class="navpill-device-btn active" data-np-device="desktop" aria-pressed="true" title="Desktop width (720px)">Desktop</button>
+                        </div>
+                        <div class="navpill-demo-actions">
+                            <button type="button" class="navpill-scroll-btn" id="navpill-btn-scroll-down" aria-label="Scroll down to shrink pill">Scroll Down ↓</button>
+                            <button type="button" class="navpill-scroll-btn" id="navpill-btn-scroll-up" aria-label="Scroll up to expand pill">Scroll Up ↑</button>
+                        </div>
+                    </div>
+
+                    <div class="navpill-scroll-viewport" id="navpill-scroll-viewport" tabindex="0" aria-label="Scrollable preview feed demonstrating bottom nav pill shrinking and expanding">
+                        <div class="navpill-feed-content" id="navpill-feed-content"></div>
+                    </div>
+
+                    <div class="navpill-anchor" id="navpill-anchor" data-align="center">
+                        <div id="navpill-mount"></div>
+                    </div>
+                </div>
+                <p class="component-stage-hint">Scroll down inside the preview frame to shrink the glass bottom nav pill into your chosen single icon. Scroll back up—or tap the icon—to expand its width again.</p>
             </div>
         </div>
 
@@ -898,7 +937,7 @@
 
         <!-- Expandable Card tab content -->
         <div class="tab-content" id="tab-expandable">
-            <div class="section-label">Expandable Glass Card</div>
+            <div class="section-label">Expandable Accordion Card</div>
             <div class="expandable-stage-wrap">
                 <div class="expandable-stage-card-slot" id="expandable-mount-primary"></div>
                 <div class="expandable-stage-card-slot" id="expandable-mount-secondary"></div>
@@ -1416,7 +1455,7 @@
                 </div>
                 <div class="ctrl ctrl--preset-picker">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Style Preset</span>
+                        <span class="ctrl-label">Style Preset <span class="tip" data-tip="Applies a curated optical preset (physics, tint, blur, and rim highlights) to the active surface.">?</span></span>
                         <span class="preset-picker-row-meta">
                             <span class="preset-picker-count" id="preset-picker-count">24 built-in</span>
                             <button type="button" class="preset-compare-inline-btn" id="btn-inspector-compare-presets" aria-pressed="false" title="Compare 2 to 4 optical presets side by side">Compare</button>
@@ -1592,7 +1631,7 @@
 
                 <div id="alpha-mask-options" class="ctrl-subpanel is-disabled">
                     <div class="ctrl">
-                        <div class="ctrl-row"><span class="ctrl-label">SVG Icons (Center Emblem)</span></div>
+                        <div class="ctrl-row"><span class="ctrl-label">SVG Icons (Center Emblem) <span class="tip" data-tip="Select a built-in vector icon to render inside the center emblem slot of the glass surface.">?</span></span></div>
                         <div class="mask-chip-grid" id="alpha-mask-icon-grid">
                             <button type="button" class="mask-chip-btn active" data-mask-icon="star">★ Star</button>
                             <button type="button" class="mask-chip-btn" data-mask-icon="bolt">⚡ Bolt</button>
@@ -1603,7 +1642,7 @@
                     </div>
 
                     <div class="ctrl">
-                        <div class="ctrl-row"><span class="ctrl-label">SVG Badges (Right Emblem)</span></div>
+                        <div class="ctrl-row"><span class="ctrl-label">SVG Badges (Right Emblem) <span class="tip" data-tip="Select a built-in badge graphic to render on the right side of the glass surface.">?</span></span></div>
                         <div class="mask-chip-grid" id="alpha-mask-badge-grid">
                             <button type="button" class="mask-chip-btn active" data-mask-badge="shield">🛡 Shield</button>
                             <button type="button" class="mask-chip-btn" data-mask-badge="seal">✹ Seal</button>
@@ -1613,7 +1652,7 @@
                     </div>
 
                     <div class="ctrl">
-                        <div class="ctrl-row"><span class="ctrl-label">Bold Typography (Left Emblem)</span></div>
+                        <div class="ctrl-row"><span class="ctrl-label">Bold Typography (Left Emblem) <span class="tip" data-tip="Select a bold display numeral or monogram to display in the left emblem slot.">?</span></span></div>
                         <input type="text" id="alpha-mask-text-input" value="GLASS" maxlength="12"
                             placeholder="Monogram or word..." aria-label="Bold typography alpha mask text">
                         <div class="mask-quick-row" id="alpha-mask-text-presets">
@@ -1626,7 +1665,7 @@
                     </div>
 
                     <div class="ctrl">
-                        <div class="ctrl-row"><span class="ctrl-label">Custom SVG / PNG Upload</span></div>
+                        <div class="ctrl-row"><span class="ctrl-label">Custom SVG / PNG Upload <span class="tip" data-tip="Upload your own SVG or PNG graphic to place inside the glass surface emblem.">?</span></span></div>
                         <div class="mask-upload-row">
                             <button type="button" class="preset-btn" id="btn-upload-alpha-mask">Upload SVG / PNG</button>
                             <button type="button" class="preset-btn" id="btn-clear-custom-mask" hidden>Clear</button>
@@ -2010,7 +2049,7 @@
                 <div id="ripple-options" class="ctrl-subpanel">
                     <div class="ctrl">
                         <div class="ctrl-row">
-                            <span class="ctrl-label">Ripple Colour</span>
+                            <span class="ctrl-label">Ripple Colour <span class="tip" data-tip="Tint color of the expanding click/tap ripple wave across the glass surface.">?</span></span>
                             <input type="color" id="ripple-color" value="#ffffff">
                         </div>
                     </div>
@@ -2119,15 +2158,15 @@
             <div class="ps-body">
 
                 <div class="ctrl" id="sl-value" data-min="0" data-max="100" data-step="1" data-default="30">
-                    <div class="ctrl-row"><span class="ctrl-label">Value</span><span class="ctrl-val">30</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Value <span class="tip" data-tip="Current numeric value and thumb position along the slider track.">?</span></span><span class="ctrl-val">30</span></div>
                     <input type="range" min="0" max="100" step="1" value="30">
                 </div>
                 <div class="ctrl" id="sl-min" data-min="-100" data-max="90" data-step="5" data-default="0">
-                    <div class="ctrl-row"><span class="ctrl-label">Min</span><span class="ctrl-val">0</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Min <span class="tip" data-tip="Lowest selectable value at the left end of the slider track.">?</span></span><span class="ctrl-val">0</span></div>
                     <input type="range" min="-100" max="90" step="5" value="0">
                 </div>
                 <div class="ctrl" id="sl-max" data-min="10" data-max="500" data-step="5" data-default="100">
-                    <div class="ctrl-row"><span class="ctrl-label">Max</span><span class="ctrl-val">100</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Max <span class="tip" data-tip="Highest selectable value at the right end of the slider track.">?</span></span><span class="ctrl-val">100</span></div>
                     <input type="range" min="10" max="500" step="5" value="100">
                 </div>
                 <div class="ctrl" id="sl-step" data-min="0" data-max="25" data-step="1" data-default="0">
@@ -2136,18 +2175,18 @@
                     <input type="range" min="0" max="25" step="1" value="0">
                 </div>
                 <div class="ctrl" id="sl-trackWidth" data-min="100" data-max="600" data-step="2" data-default="330">
-                    <div class="ctrl-row"><span class="ctrl-label">Width px</span><span class="ctrl-val">330</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Width px <span class="tip" data-tip="Total horizontal length of the slider track in pixels.">?</span></span><span class="ctrl-val">330</span>
                     </div>
                     <input type="range" min="100" max="600" step="2" value="330">
                 </div>
                 <div class="ctrl" id="sl-trackHeight" data-min="4" data-max="40" data-step="1" data-default="18">
-                    <div class="ctrl-row"><span class="ctrl-label">Height px</span><span class="ctrl-val">18</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Height px <span class="tip" data-tip="Vertical thickness of the slider track bar in pixels.">?</span></span><span class="ctrl-val">18</span>
                     </div>
                     <input type="range" min="4" max="40" step="1" value="18">
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Fill colour</span>
+                        <span class="ctrl-label">Fill colour <span class="tip" data-tip="Color of the active filled track segment to the left of the thumb.">?</span></span>
                         <input type="color" id="sl-trackFill" value="#3b82f6">
                     </div>
                 </div>
@@ -2162,11 +2201,11 @@
             <div class="ps-body">
 
                 <div class="ctrl" id="sl-thumbWidth" data-min="30" data-max="180" data-step="2" data-default="90">
-                    <div class="ctrl-row"><span class="ctrl-label">Width px</span><span class="ctrl-val">90</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Width px <span class="tip" data-tip="Width of the draggable glass thumb handle in pixels.">?</span></span><span class="ctrl-val">90</span></div>
                     <input type="range" min="30" max="180" step="2" value="90">
                 </div>
                 <div class="ctrl" id="sl-thumbHeight" data-min="20" data-max="120" data-step="2" data-default="60">
-                    <div class="ctrl-row"><span class="ctrl-label">Height px</span><span class="ctrl-val">60</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Height px <span class="tip" data-tip="Height of the draggable glass thumb handle in pixels.">?</span></span><span class="ctrl-val">60</span>
                     </div>
                     <input type="range" min="20" max="120" step="2" value="60">
                 </div>
@@ -2187,7 +2226,7 @@
                     <div class="ctrl-toggle" id="sl-solidRest"></div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Thumb Color</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Thumb Color <span class="tip" data-tip="Tint color of the draggable glass thumb handle.">?</span></span>
                         <input type="color" id="sl-thumbColor" value="#ffffff">
                     </div>
                 </div>
@@ -2198,7 +2237,7 @@
             <div class="ps-body">
 
                 <div class="ctrl">
-                    <span class="ctrl-label" style="margin-bottom:4px">Position</span>
+                    <span class="ctrl-label" style="margin-bottom:4px">Position <span class="tip" data-tip="Places the value readout above, below, beside, or inside the slider.">?</span></span>
                     <div class="btn-group" id="sl-labelPos">
                         <button class="seg-btn" data-val="">None</button>
                         <button class="seg-btn active" data-val="top">Top</button>
@@ -2221,7 +2260,7 @@
                 </div>
 
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Label colour</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Label colour <span class="tip" data-tip="Text color used for the slider numeric value label.">?</span></span>
                         <input type="color" id="sl-labelColor" value="#ccccff">
                     </div>
                 </div>
@@ -2273,27 +2312,27 @@
             <div class="ps-body">
 
                 <div class="ctrl" id="sw-trackWidth" data-min="80" data-max="280" data-step="2" data-default="160">
-                    <div class="ctrl-row"><span class="ctrl-label">Width px</span><span class="ctrl-val">160</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Width px <span class="tip" data-tip="Total horizontal width of the toggle switch track in pixels.">?</span></span><span class="ctrl-val">160</span>
                     </div>
                     <input type="range" min="80" max="280" step="2" value="160">
                 </div>
                 <div class="ctrl" id="sw-trackHeight" data-min="24" data-max="100" data-step="2" data-default="67">
-                    <div class="ctrl-row"><span class="ctrl-label">Height px</span><span class="ctrl-val">67</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Height px <span class="tip" data-tip="Vertical height of the toggle switch track in pixels.">?</span></span><span class="ctrl-val">67</span>
                     </div>
                     <input type="range" min="24" max="100" step="2" value="67">
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">ON colour</span>
+                        <span class="ctrl-label">ON colour <span class="tip" data-tip="Background accent color shown when the switch is toggled ON.">?</span></span>
                         <input type="color" id="sw-colorOn" value="#10b981">
                     </div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Track Label OFF</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Track Label OFF <span class="tip" data-tip="Short text displayed inside the track when the switch is OFF.">?</span></span></div>
                     <input type="text" id="sw-trackLabelOff" placeholder="OFF" maxlength="10">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Track Label ON</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Track Label ON <span class="tip" data-tip="Short text displayed inside the track when the switch is ON.">?</span></span></div>
                     <input type="text" id="sw-trackLabelOn" placeholder="ON" maxlength="10">
                 </div>
 
@@ -2312,15 +2351,15 @@
                     <input type="text" id="sw-iconOn" placeholder="<svg>...</svg>">
                 </div>
                 <div class="ctrl" id="sw-iconSize" data-min="12" data-max="40" data-step="1" data-default="22">
-                    <div class="ctrl-row"><span class="ctrl-label">Icon Size px</span><span class="ctrl-val">22</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Icon Size px <span class="tip" data-tip="Size of the optional icon rendered inside the switch thumb.">?</span></span><span class="ctrl-val">22</span></div>
                     <input type="range" min="12" max="40" step="1" value="22">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Icon Colour OFF</span><input type="color"
+                    <div class="ctrl-row"><span class="ctrl-label">Icon Colour OFF <span class="tip" data-tip="Color of the thumb icon when the switch is in the OFF state.">?</span></span><input type="color"
                             id="sw-iconColorOff" value="#8A8A98"></div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Icon Colour ON</span><input type="color"
+                    <div class="ctrl-row"><span class="ctrl-label">Icon Colour ON <span class="tip" data-tip="Color of the thumb icon when the switch is in the ON state.">?</span></span><input type="color"
                             id="sw-iconColorOn" value="#10B981"></div>
                 </div>
             </div>
@@ -2328,12 +2367,12 @@
             <div class="ps-head" style="margin-top:2px">Thumb Dimensions</div>
             <div class="ps-body">
                 <div class="ctrl" id="sw-thumbWidth" data-min="50" data-max="240" data-step="2" data-default="146">
-                    <div class="ctrl-row"><span class="ctrl-label">Width px</span><span class="ctrl-val">146</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Width px <span class="tip" data-tip="Width of the sliding glass thumb knob in pixels.">?</span></span><span class="ctrl-val">146</span>
                     </div>
                     <input type="range" min="50" max="240" step="2" value="146">
                 </div>
                 <div class="ctrl" id="sw-thumbHeight" data-min="30" data-max="140" data-step="2" data-default="92">
-                    <div class="ctrl-row"><span class="ctrl-label">Height px</span><span class="ctrl-val">92</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Height px <span class="tip" data-tip="Height of the sliding glass thumb knob in pixels.">?</span></span><span class="ctrl-val">92</span>
                     </div>
                     <input type="range" min="30" max="140" step="2" value="92">
                 </div>
@@ -2397,7 +2436,7 @@
             <div class="ps-head">Segmented Bar</div>
             <div class="ps-body">
                 <div class="ctrl">
-                    <span class="ctrl-label" style="margin-bottom:4px">Segments Set</span>
+                    <span class="ctrl-label" style="margin-bottom:4px">Segments Set <span class="tip" data-tip="Switches between sample option groups (text labels or icons) in the segmented control.">?</span></span>
                     <div class="btn-group" id="seg-itemSet">
                         <button class="seg-btn active" data-val="3">3 Tabs</button>
                         <button class="seg-btn" data-val="4">4 Tabs</button>
@@ -2405,7 +2444,7 @@
                     </div>
                 </div>
                 <div class="ctrl" id="seg-height" data-min="38" data-max="76" data-step="2" data-default="54">
-                    <div class="ctrl-row"><span class="ctrl-label">Height px</span><span class="ctrl-val">54</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Height px <span class="tip" data-tip="Overall vertical height of the segmented control bar in pixels.">?</span></span><span class="ctrl-val">54</span></div>
                     <input type="range" min="38" max="76" step="2" value="54">
                 </div>
                 <div class="ctrl" id="seg-padding" data-min="2" data-max="12" data-step="1" data-default="5">
@@ -2436,7 +2475,7 @@
                     <div class="ctrl-toggle" id="seg-solidRest"></div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Thumb Color</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Thumb Color <span class="tip" data-tip="Tint color of the sliding active selection pill inside the segmented control.">?</span></span>
                         <input type="color" id="seg-thumbColor" value="#ffffff">
                     </div>
                 </div>
@@ -2479,77 +2518,251 @@
 
         <!-- ═══ DOCK PANEL ══════════════════════════════════════════ -->
         <div class="tab-content" id="panel-dock">
-            <div class="ps-head">Dock Layout &amp; Physics</div>
-            <div class="ps-body">
-                <div class="ctrl" id="dk-itemSize" data-min="38" data-max="72" data-step="2" data-default="52">
-                    <div class="ctrl-row"><span class="ctrl-label">Slot Size px <span class="tip"
-                                data-tip="Resting width and height of each app icon tile in the dock.">?</span></span><span class="ctrl-val">52</span></div>
-                    <input type="range" min="38" max="72" step="2" value="52">
-                </div>
-                <div class="ctrl" id="dk-gap" data-min="2" data-max="24" data-step="1" data-default="10">
-                    <div class="ctrl-row"><span class="ctrl-label">Gap px</span><span class="ctrl-val">10</span></div>
-                    <input type="range" min="2" max="24" step="1" value="10">
-                </div>
-                <div class="ctrl" id="dk-magnification" data-min="1" data-max="1.7" data-step="0.02" data-default="1.34">
-                    <div class="ctrl-row"><span class="ctrl-label">Magnification × <span class="tip"
-                                data-tip="How much larger an app icon zooms up when your pointer hovers over it.">?</span></span><span class="ctrl-val">1.34</span></div>
-                    <input type="range" min="1" max="1.7" step="0.02" value="1.34">
-                </div>
-                <div class="ctrl" id="dk-magnifyRadius" data-min="50" data-max="220" data-step="5" data-default="110">
-                    <div class="ctrl-row"><span class="ctrl-label">Magnify Radius px <span class="tip"
-                                data-tip="How far across neighboring dock icons the zoom wave reaches.">?</span></span><span class="ctrl-val">110</span></div>
-                    <input type="range" min="50" max="220" step="5" value="110">
-                </div>
-                <div class="ctrl-row">
-                    <span class="ctrl-label">Magnetic Lens Snap <span class="tip"
-                            data-tip="Pulls the floating glass lens smoothly to lock onto whichever icon you hover.">?</span></span>
-                    <div class="ctrl-toggle on" id="dk-magneticSnap"></div>
-                </div>
-                <div class="ctrl-row">
-                    <span class="ctrl-label">Hover Tooltip Labels <span class="tip"
-                            data-tip="Shows the app name pill floating above each icon when hovered.">?</span></span>
-                    <div class="ctrl-toggle on" id="dk-showLabels"></div>
-                </div>
-                <div class="ctrl">
+            <!-- Magnifying Dock Inspector (default active mode) -->
+            <div id="dock-panel-magnifying">
+                <div class="ps-head">Dock Layout &amp; Physics</div>
+                <div class="ps-body">
+                    <div class="ctrl" id="dk-itemSize" data-min="38" data-max="72" data-step="2" data-default="52">
+                        <div class="ctrl-row"><span class="ctrl-label">Slot Size px <span class="tip"
+                                    data-tip="Resting width and height of each app icon tile in the dock.">?</span></span><span class="ctrl-val">52</span></div>
+                        <input type="range" min="38" max="72" step="2" value="52">
+                    </div>
+                    <div class="ctrl" id="dk-gap" data-min="2" data-max="24" data-step="1" data-default="10">
+                        <div class="ctrl-row"><span class="ctrl-label">Gap px <span class="tip" data-tip="Horizontal spacing between adjacent app icons in the floating dock.">?</span></span><span class="ctrl-val">10</span></div>
+                        <input type="range" min="2" max="24" step="1" value="10">
+                    </div>
+                    <div class="ctrl" id="dk-magnification" data-min="1" data-max="1.7" data-step="0.02" data-default="1.34">
+                        <div class="ctrl-row"><span class="ctrl-label">Magnification × <span class="tip"
+                                    data-tip="How much larger an app icon zooms up when your pointer hovers over it.">?</span></span><span class="ctrl-val">1.34</span></div>
+                        <input type="range" min="1" max="1.7" step="0.02" value="1.34">
+                    </div>
+                    <div class="ctrl" id="dk-magnifyRadius" data-min="50" data-max="220" data-step="5" data-default="110">
+                        <div class="ctrl-row"><span class="ctrl-label">Magnify Radius px <span class="tip"
+                                    data-tip="How far across neighboring dock icons the zoom wave reaches.">?</span></span><span class="ctrl-val">110</span></div>
+                        <input type="range" min="50" max="220" step="5" value="110">
+                    </div>
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Active Indicator <span class="tip"
-                                data-tip="Color of the glowing dot underneath the currently active app.">?</span></span>
-                        <input type="color" id="dk-accentColor" value="#818cf8">
+                        <span class="ctrl-label">Magnetic Lens Snap <span class="tip"
+                                data-tip="Pulls the floating glass lens smoothly to lock onto whichever icon you hover.">?</span></span>
+                        <div class="ctrl-toggle on" id="dk-magneticSnap"></div>
+                    </div>
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Hover Tooltip Labels <span class="tip"
+                                data-tip="Shows the app name pill floating above each icon when hovered.">?</span></span>
+                        <div class="ctrl-toggle on" id="dk-showLabels"></div>
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Active Indicator <span class="tip"
+                                    data-tip="Color of the glowing dot underneath the currently active app.">?</span></span>
+                            <input type="color" id="dk-accentColor" value="#818cf8">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ps-head" style="margin-top:2px">Glass Optics</div>
+                <div class="ps-body">
+                    <div class="ctrl" id="dk-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.6">
+                        <div class="ctrl-row"><span class="ctrl-label">Refractive Index <span class="tip"
+                                    data-tip="Controls how strongly the dock lens bends what sits behind it.">?</span></span><span class="ctrl-val">1.60</span></div>
+                        <input type="range" min="1" max="3" step="0.01" value="1.6">
+                    </div>
+                    <div class="ctrl" id="dk-glassThickness" data-min="20" data-max="220" data-step="1" data-default="72">
+                        <div class="ctrl-row"><span class="ctrl-label">Glass Thickness <span class="tip"
+                                    data-tip="Simulates a thicker dock glass bar with deeper edge bending.">?</span></span><span class="ctrl-val">72</span></div>
+                        <input type="range" min="20" max="220" step="1" value="72">
+                    </div>
+                    <div class="ctrl" id="dk-bezelWidth" data-min="4" data-max="44" data-step="1" data-default="18">
+                        <div class="ctrl-row"><span class="ctrl-label">Bezel Width <span class="tip"
+                                    data-tip="Sets how wide the curved, light-bending border wraps around the dock.">?</span></span><span class="ctrl-val">18</span></div>
+                        <input type="range" min="4" max="44" step="1" value="18">
+                    </div>
+                    <div class="ctrl" id="dk-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.4">
+                        <div class="ctrl-row"><span class="ctrl-label">Refraction Scale <span class="tip"
+                                    data-tip="Boosts or softens the overall bending distortion across the dock.">?</span></span><span class="ctrl-val">1.40</span></div>
+                        <input type="range" min="0.2" max="3" step="0.05" value="1.4">
+                    </div>
+                    <div class="ctrl" id="dk-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.6">
+                        <div class="ctrl-row"><span class="ctrl-label">Specular Alpha <span class="tip"
+                                    data-tip="Controls how bright the glossy light highlight looks on the dock edge.">?</span></span><span class="ctrl-val">0.60</span></div>
+                        <input type="range" min="0" max="1" step="0.05" value="0.6">
+                    </div>
+                    <div class="ctrl" id="dk-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.5">
+                        <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration <span class="tip"
+                                    data-tip="Adds subtle rainbow prism fringes along the dock's curved edges.">?</span></span><span class="ctrl-val">0.50</span></div>
+                        <input type="range" min="0" max="2" step="0.05" value="0.5">
                     </div>
                 </div>
             </div>
 
-            <div class="ps-head" style="margin-top:2px">Glass Optics</div>
-            <div class="ps-body">
-                <div class="ctrl" id="dk-refractiveIndex" data-min="1" data-max="3" data-step="0.01" data-default="1.6">
-                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index <span class="tip"
-                                data-tip="Controls how strongly the dock lens bends what sits behind it.">?</span></span><span class="ctrl-val">1.60</span></div>
-                    <input type="range" min="1" max="3" step="0.01" value="1.6">
+            <!-- Collapsible Bottom Nav Pill Inspector -->
+            <div id="dock-panel-navpill" hidden>
+                <div class="ps-head">Bottom Nav Pill · Width Morph</div>
+                <div class="ps-body">
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Expanded Width <span class="tip"
+                                data-tip="Toggles the bottom nav pill between full width (all icons) and compact circle (single icon).">?</span></span>
+                        <div class="ctrl-toggle on" id="navpill-expanded"></div>
+                    </div>
+                    <div class="ctrl-row">
+                        <span class="ctrl-label">Shrink on Scroll <span class="tip"
+                                data-tip="Automatically shrinks the pill when scrolling down inside the feed and expands it when scrolling back up.">?</span></span>
+                        <div class="ctrl-toggle on" id="navpill-autoCollapse"></div>
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Collapsed Icon <span class="tip"
+                                data-tip="Choose which icon remains visible when the nav pill shrinks to a circle on scroll down, or follow the currently active tab.">?</span></span></div>
+                        <div class="navpill-icon-grid" id="navpill-collapsed-icon-picker" role="group" aria-label="Collapsed icon choice">
+                            <button type="button" class="navpill-pick-btn active" data-np-icon="home" aria-pressed="true">Home</button>
+                            <button type="button" class="navpill-pick-btn" data-np-icon="explore" aria-pressed="false">Explore</button>
+                            <button type="button" class="navpill-pick-btn" data-np-icon="saved" aria-pressed="false">Saved</button>
+                            <button type="button" class="navpill-pick-btn" data-np-icon="activity" aria-pressed="false">Activity</button>
+                            <button type="button" class="navpill-pick-btn" data-np-icon="profile" aria-pressed="false">Profile</button>
+                            <button type="button" class="navpill-pick-btn" data-np-icon="__active__" aria-pressed="false">Active</button>
+                        </div>
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Item Count <span class="tip"
+                                data-tip="Number of navigation items shown inside the expanded pill (3, 4, or 5).">?</span></span></div>
+                        <div class="seg-group" role="group" aria-label="Nav item count">
+                            <button type="button" class="seg-btn" data-np-count="3" aria-pressed="false">3</button>
+                            <button type="button" class="seg-btn" data-np-count="4" aria-pressed="false">4</button>
+                            <button type="button" class="seg-btn active" data-np-count="5" aria-pressed="true">5</button>
+                        </div>
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Labels <span class="tip"
+                                data-tip="Show icons only, show text label for the active tab only, or show labels on every tab when expanded.">?</span></span></div>
+                        <div class="seg-group" role="group" aria-label="Nav label display mode">
+                            <button type="button" class="seg-btn active" data-np-labels="none" aria-pressed="true">Icons</button>
+                            <button type="button" class="seg-btn" data-np-labels="active" aria-pressed="false">Active</button>
+                            <button type="button" class="seg-btn" data-np-labels="always" aria-pressed="false">All</button>
+                        </div>
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Alignment <span class="tip"
+                                data-tip="Where the expanded bottom nav bar sits horizontally inside the screen.">?</span></span></div>
+                        <div class="seg-group" role="group" aria-label="Bottom nav alignment">
+                            <button type="button" class="seg-btn" data-np-align="left" aria-pressed="false">Left</button>
+                            <button type="button" class="seg-btn active" data-np-align="center" aria-pressed="true">Center</button>
+                            <button type="button" class="seg-btn" data-np-align="right" aria-pressed="false">Right</button>
+                        </div>
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Collapse To <span class="tip"
+                                data-tip="Choose whether the minified circle stays aligned or smoothly glides to the left or right edge of the screen as the bar shrinks.">?</span></span></div>
+                        <div class="seg-group" role="group" aria-label="Collapsed pill side position">
+                            <button type="button" class="seg-btn" data-np-collapse-align="left" aria-pressed="false">Left</button>
+                            <button type="button" class="seg-btn active" data-np-collapse-align="same" aria-pressed="true">Stay</button>
+                            <button type="button" class="seg-btn" data-np-collapse-align="right" aria-pressed="false">Right</button>
+                        </div>
+                    </div>
+                    <div class="ctrl" id="navpill-height" data-min="48" data-max="72" data-step="2" data-default="58">
+                        <div class="ctrl-row"><span class="ctrl-label">Pill Height px <span class="tip"
+                                data-tip="Height of the nav pill in pixels. Also sets the diameter of the collapsed circle.">?</span></span><span class="ctrl-val">58</span></div>
+                        <input type="range" min="48" max="72" step="2" value="58">
+                    </div>
+                    <div class="ctrl" id="navpill-duration" data-min="160" data-max="800" data-step="20" data-default="420">
+                        <div class="ctrl-row"><span class="ctrl-label">Morph Duration ms <span class="tip"
+                                data-tip="Base timing for the width morph animation. Overridden dynamically when you tune Spring Stiffness or Damping below.">?</span></span><span class="ctrl-val">420</span></div>
+                        <input type="range" min="160" max="800" step="20" value="420">
+                    </div>
+                    <div class="ctrl" id="navpill-springStiffness" data-min="80" data-max="900" data-step="10" data-default="360">
+                        <div class="ctrl-row"><span class="ctrl-label">Spring Stiffness <span class="tip"
+                                data-tip="Controls how tightly and quickly the pill snaps between compact and expanded widths.">?</span></span><span class="ctrl-val">360</span></div>
+                        <input type="range" min="80" max="900" step="10" value="360">
+                    </div>
+                    <div class="ctrl" id="navpill-springDamping" data-min="8" data-max="64" data-step="1" data-default="26">
+                        <div class="ctrl-row"><span class="ctrl-label">Spring Damping <span class="tip"
+                                data-tip="Controls bounce resistance. Lower values overshoot like liquid gel; higher values settle smoothly without bounce.">?</span></span><span class="ctrl-val">26</span></div>
+                        <input type="range" min="8" max="64" step="1" value="26">
+                    </div>
+                    <div class="ctrl" id="navpill-elasticity" data-min="0" data-max="0.08" data-step="0.004" data-default="0.032">
+                        <div class="ctrl-row"><span class="ctrl-label">Elasticity <span class="tip"
+                                data-tip="How much the glass capsule subtly stretches and squishes while accelerating during a width change.">?</span></span><span class="ctrl-val">0.032</span></div>
+                        <input type="range" min="0" max="0.08" step="0.004" value="0.032">
+                    </div>
+                    <div class="ctrl" id="navpill-scrollDownThreshold" data-min="12" data-max="160" data-step="4" data-default="36">
+                        <div class="ctrl-row"><span class="ctrl-label">Shrink Threshold px <span class="tip"
+                                data-tip="Pixels you must scroll down before the pill shrinks, preventing accidental jitter.">?</span></span><span class="ctrl-val">36</span></div>
+                        <input type="range" min="12" max="160" step="4" value="36">
+                    </div>
+                    <div class="ctrl" id="navpill-scrollUpThreshold" data-min="8" data-max="120" data-step="4" data-default="22">
+                        <div class="ctrl-row"><span class="ctrl-label">Expand Threshold px <span class="tip"
+                                data-tip="Pixels you must scroll back up before the pill expands to show all navigation icons again.">?</span></span><span class="ctrl-val">22</span></div>
+                        <input type="range" min="8" max="120" step="4" value="22">
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Accent Color <span class="tip"
+                                    data-tip="Highlight color used for the active tab icon, indicator glow, and tinted finish.">?</span></span>
+                            <input type="color" id="navpill-accentColor" value="#818cf8">
+                        </div>
+                    </div>
                 </div>
-                <div class="ctrl" id="dk-glassThickness" data-min="20" data-max="220" data-step="1" data-default="72">
-                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness <span class="tip"
-                                data-tip="Simulates a thicker dock glass bar with deeper edge bending.">?</span></span><span class="ctrl-val">72</span></div>
-                    <input type="range" min="20" max="220" step="1" value="72">
+
+                <div class="ps-head" style="margin-top:2px">Slot Icons · Lucide / FA</div>
+                <div class="ps-body">
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Target Slot <span class="tip"
+                                data-tip="Select which navigation slot inside the bottom pill you want to remap with a custom icon.">?</span></span></div>
+                        <div class="navpill-slot-list" id="navpill-slot-picker" role="group" aria-label="Target navigation slot">
+                            <button type="button" class="navpill-slot-btn active" data-np-slot="home" aria-pressed="true"><span class="navpill-slot-preview" data-np-slot-preview="home"></span><span>Home</span></button>
+                            <button type="button" class="navpill-slot-btn" data-np-slot="explore" aria-pressed="false"><span class="navpill-slot-preview" data-np-slot-preview="explore"></span><span>Explore</span></button>
+                            <button type="button" class="navpill-slot-btn" data-np-slot="saved" aria-pressed="false"><span class="navpill-slot-preview" data-np-slot-preview="saved"></span><span>Saved</span></button>
+                            <button type="button" class="navpill-slot-btn" data-np-slot="activity" aria-pressed="false"><span class="navpill-slot-preview" data-np-slot-preview="activity"></span><span>Activity</span></button>
+                            <button type="button" class="navpill-slot-btn" data-np-slot="profile" aria-pressed="false"><span class="navpill-slot-preview" data-np-slot-preview="profile"></span><span>Profile</span></button>
+                        </div>
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Icon Library <span class="tip"
+                                data-tip="Switch between crisp bundled Lucide line icons and FontAwesome 6 solid glyphs.">?</span></span></div>
+                        <div class="seg-group" role="group" aria-label="Custom icon library">
+                            <button type="button" class="seg-btn active" data-np-icon-lib="lucide" aria-pressed="true">Lucide</button>
+                            <button type="button" class="seg-btn" data-np-icon-lib="fa" aria-pressed="false">FontAwesome</button>
+                        </div>
+                    </div>
+                    <div class="ctrl">
+                        <div class="ctrl-row">
+                            <span class="ctrl-label">Pick Icon <span class="tip"
+                                    data-tip="Click any icon below to assign it to the selected slot. The collapsed circle icon updates automatically if it uses that slot.">?</span></span>
+                            <button type="button" class="navpill-reset-btn" id="navpill-reset-icons" title="Restore default Lucide icons for all slots">Reset Icons</button>
+                        </div>
+                        <div class="navpill-swatch-grid" id="navpill-slot-icon-grid" role="group" aria-label="Available icons for selected slot"></div>
+                    </div>
                 </div>
-                <div class="ctrl" id="dk-bezelWidth" data-min="4" data-max="44" data-step="1" data-default="18">
-                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width <span class="tip"
-                                data-tip="Sets how wide the curved, light-bending border wraps around the dock.">?</span></span><span class="ctrl-val">18</span></div>
-                    <input type="range" min="4" max="44" step="1" value="18">
-                </div>
-                <div class="ctrl" id="dk-refractionScale" data-min="0.2" data-max="3" data-step="0.05" data-default="1.4">
-                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale <span class="tip"
-                                data-tip="Boosts or softens the overall bending distortion across the dock.">?</span></span><span class="ctrl-val">1.40</span></div>
-                    <input type="range" min="0.2" max="3" step="0.05" value="1.4">
-                </div>
-                <div class="ctrl" id="dk-specularAlpha" data-min="0" data-max="1" data-step="0.05" data-default="0.6">
-                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha <span class="tip"
-                                data-tip="Controls how bright the glossy light highlight looks on the dock edge.">?</span></span><span class="ctrl-val">0.60</span></div>
-                    <input type="range" min="0" max="1" step="0.05" value="0.6">
-                </div>
-                <div class="ctrl" id="dk-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.5">
-                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration <span class="tip"
-                                data-tip="Adds subtle rainbow prism fringes along the dock's curved edges.">?</span></span><span class="ctrl-val">0.50</span></div>
-                    <input type="range" min="0" max="2" step="0.05" value="0.5">
+
+                <div class="ps-head" style="margin-top:2px">Pill Optics &amp; Finish</div>
+                <div class="ps-body">
+                    <div class="ctrl">
+                        <div class="ctrl-row"><span class="ctrl-label">Glass Finish <span class="tip"
+                                data-tip="Quick preset combining blur, tint opacity, and refraction for Clear, Frosted, or Tinted glass.">?</span></span></div>
+                        <div class="seg-group exp-finish-group" role="group" aria-label="Bottom nav pill glass finish">
+                            <button type="button" class="seg-btn" data-np-finish="clear" aria-pressed="false">Clear</button>
+                            <button type="button" class="seg-btn active" data-np-finish="frosted" aria-pressed="true">Frosted</button>
+                            <button type="button" class="seg-btn" data-np-finish="tinted" aria-pressed="false">Tinted</button>
+                        </div>
+                    </div>
+                    <div class="ctrl" id="navpill-blur" data-min="0" data-max="32" data-step="1" data-default="14">
+                        <div class="ctrl-row"><span class="ctrl-label">Backdrop Blur px <span class="tip"
+                                data-tip="How strongly the feed behind the nav pill is softened for readability.">?</span></span><span class="ctrl-val">14</span></div>
+                        <input type="range" min="0" max="32" step="1" value="14">
+                    </div>
+                    <div class="ctrl" id="navpill-tintOpacity" data-min="0" data-max="0.4" data-step="0.01" data-default="0.14">
+                        <div class="ctrl-row"><span class="ctrl-label">Tint Opacity <span class="tip"
+                                data-tip="Density of the color wash layered over the glass surface.">?</span></span><span class="ctrl-val">0.14</span></div>
+                        <input type="range" min="0" max="0.4" step="0.01" value="0.14">
+                    </div>
+                    <div class="ctrl" id="navpill-refractionScale" data-min="0" data-max="2.2" data-step="0.05" data-default="1.12">
+                        <div class="ctrl-row"><span class="ctrl-label">Refraction Scale <span class="tip"
+                                data-tip="Strength of optical lens bending along the curved pill rim.">?</span></span><span class="ctrl-val">1.12</span></div>
+                        <input type="range" min="0" max="2.2" step="0.05" value="1.12">
+                    </div>
+                    <div class="ctrl" id="navpill-specularAlpha" data-min="0" data-max="1" data-step="0.02" data-default="0.52">
+                        <div class="ctrl-row"><span class="ctrl-label">Specular Alpha <span class="tip"
+                                data-tip="Brightness of the glossy light catch along the top and curved edges.">?</span></span><span class="ctrl-val">0.52</span></div>
+                        <input type="range" min="0" max="1" step="0.02" value="0.52">
+                    </div>
                 </div>
             </div>
         </div>
@@ -2561,7 +2774,7 @@
             <div class="ps-head">Search Pill</div>
             <div class="ps-body">
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Placeholder</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Placeholder <span class="tip" data-tip="Helper text displayed inside the search pill when the field is empty.">?</span></span></div>
                     <input type="text" id="in-placeholder" value="Search optical surfaces..." maxlength="48">
                 </div>
                 <div class="ctrl">
@@ -2570,11 +2783,11 @@
                     <input type="text" id="in-shortcutHint" value="⌘K" maxlength="8">
                 </div>
                 <div class="ctrl" id="in-width" data-min="220" data-max="500" data-step="4" data-default="360">
-                    <div class="ctrl-row"><span class="ctrl-label">Width px</span><span class="ctrl-val">360</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Width px <span class="tip" data-tip="Horizontal width of the glass search input pill in pixels.">?</span></span><span class="ctrl-val">360</span></div>
                     <input type="range" min="220" max="500" step="4" value="360">
                 </div>
                 <div class="ctrl" id="in-height" data-min="40" data-max="72" data-step="2" data-default="54">
-                    <div class="ctrl-row"><span class="ctrl-label">Height px</span><span class="ctrl-val">54</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Height px <span class="tip" data-tip="Vertical height of the glass search input pill in pixels.">?</span></span><span class="ctrl-val">54</span></div>
                     <input type="range" min="40" max="72" step="2" value="54">
                 </div>
                 <div class="ctrl" id="in-focusScale" data-min="1" data-max="1.08" data-step="0.005" data-default="1.02">
@@ -2646,7 +2859,7 @@
             <div class="ps-head">Rotary Dial</div>
             <div class="ps-body">
                 <div class="ctrl" id="kn-value" data-min="0" data-max="100" data-step="1" data-default="50">
-                    <div class="ctrl-row"><span class="ctrl-label">Value</span><span class="ctrl-val">50</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Value <span class="tip" data-tip="Current rotational setting of the dial from 0 to 100.">?</span></span><span class="ctrl-val">50</span></div>
                     <input type="range" min="0" max="100" step="1" value="50">
                 </div>
                 <div class="ctrl" id="kn-size" data-min="96" data-max="180" data-step="4" data-default="132">
@@ -2660,7 +2873,7 @@
                     <input type="range" min="9" max="41" step="2" value="25">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Label</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Label <span class="tip" data-tip="Caption text displayed alongside or beneath the rotary dial.">?</span></span></div>
                     <input type="text" id="kn-label" value="Gain" maxlength="20">
                 </div>
                 <div class="ctrl">
@@ -2680,7 +2893,7 @@
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Accent Color</span>
+                        <span class="ctrl-label">Accent Color <span class="tip" data-tip="Color of the active arc and indicator marker around the dial.">?</span></span>
                         <input type="color" id="kn-accentColor" value="#818cf8">
                     </div>
                 </div>
@@ -2690,7 +2903,7 @@
                     <div class="ctrl-toggle" id="kn-solidRest"></div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Thumb Color</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Thumb Color <span class="tip" data-tip="Tint color of the rotary glass knob cap.">?</span></span>
                         <input type="color" id="kn-thumbColor" value="#ffffff">
                     </div>
                 </div>
@@ -2736,7 +2949,7 @@
             <div class="ps-head">Button Styling &amp; State</div>
             <div class="ps-body">
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Label</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Label <span class="tip" data-tip="Text caption displayed inside the primary glass button.">?</span></span></div>
                     <input type="text" id="bt-label" value="Launch Refraction" maxlength="28">
                 </div>
                 <div class="ctrl">
@@ -2750,7 +2963,7 @@
                     </div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Size</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Size <span class="tip" data-tip="Switches the button padding and font scale between compact, regular, and large.">?</span></span></div>
                     <div class="seg-group" id="bt-size">
                         <button type="button" class="seg-btn" data-val="sm">SM</button>
                         <button type="button" class="seg-btn active" data-val="md">MD</button>
@@ -2789,7 +3002,7 @@
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Accent Color</span>
+                        <span class="ctrl-label">Accent Color <span class="tip" data-tip="Highlight tint applied to the button glow and active states.">?</span></span>
                         <input type="color" id="bt-accentColor" value="#818cf8">
                     </div>
                 </div>
@@ -2832,15 +3045,15 @@
             <div class="ps-head" style="margin-top:2px">Mergeable Split Action</div>
             <div class="ps-body">
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Primary Label</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Primary Label <span class="tip" data-tip="Text shown on the main action half when the split button is separated.">?</span></span></div>
                     <input type="text" id="sa-label" value="Merge Optics" maxlength="24">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Merged Label</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Merged Label <span class="tip" data-tip="Combined text shown when the two split actions merge into one pill.">?</span></span></div>
                     <input type="text" id="sa-mergedLabel" value="Merged" maxlength="24">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Variant</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Variant <span class="tip" data-tip="Visual style variant controlling tint contrast and glass prominence.">?</span></span></div>
                     <div class="seg-group" id="sa-variant">
                         <button type="button" class="seg-btn active" data-val="glass">Glass</button>
                         <button type="button" class="seg-btn" data-val="primary">Primary</button>
@@ -2853,7 +3066,7 @@
                     <input type="range" min="6" max="28" step="1" value="14">
                 </div>
                 <div class="ctrl" id="sa-refractiveIndex" data-min="1.1" data-max="2.6" data-step="0.05" data-default="1.72">
-                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.72</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index <span class="tip" data-tip="Optical bending index controlling how strongly the glass edge distorts the background.">?</span></span><span class="ctrl-val">1.72</span></div>
                     <input type="range" min="1.1" max="2.6" step="0.05" value="1.72">
                 </div>
                 <div class="ctrl-row">
@@ -2866,15 +3079,15 @@
             <div class="ps-head" style="margin-top:2px">Slide to Confirm Alarm</div>
             <div class="ps-body">
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Track Prompt</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Track Prompt <span class="tip" data-tip="Instruction label displayed inside the slide-to-confirm track.">?</span></span></div>
                     <input type="text" id="sc-label" value="Slide to turn off alarm" maxlength="32">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Alarm Time</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Alarm Time <span class="tip" data-tip="Sample timestamp shown above the slide-to-confirm alarm demo.">?</span></span></div>
                     <input type="text" id="sc-alarmTime" value="07:00 AM" maxlength="16">
                 </div>
                 <div class="ctrl" id="sc-width" data-min="240" data-max="420" data-step="8" data-default="336">
-                    <div class="ctrl-row"><span class="ctrl-label">Track Width px</span><span class="ctrl-val">336</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Track Width px <span class="tip" data-tip="Horizontal width of the slide-to-confirm track in pixels.">?</span></span><span class="ctrl-val">336</span></div>
                     <input type="range" min="240" max="420" step="8" value="336">
                 </div>
                 <div class="ctrl" id="sc-threshold" data-min="0.65" data-max="0.95" data-step="0.01" data-default="0.84">
@@ -2884,13 +3097,13 @@
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Thumb Primary Color</span>
+                        <span class="ctrl-label">Thumb Primary Color <span class="tip" data-tip="Fill color of the draggable slide-to-confirm thumb handle.">?</span></span>
                         <input type="color" id="sc-thumbColor" value="#ffffff">
                     </div>
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Wake Accent</span>
+                        <span class="ctrl-label">Wake Accent <span class="tip" data-tip="Highlight glow color triggered as the slider nears confirmation.">?</span></span>
                         <input type="color" id="sc-accentColor" value="#f97316">
                     </div>
                 </div>
@@ -2905,15 +3118,15 @@
             <div class="ps-head">Toast Stack</div>
             <div class="ps-body">
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Title</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Title <span class="tip" data-tip="Main headline text shown on newly triggered toast notifications.">?</span></span></div>
                     <input type="text" id="ts-title" value="Optics Synchronized" maxlength="40">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Detail</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Detail <span class="tip" data-tip="Supporting description line shown beneath the toast title.">?</span></span></div>
                     <input type="text" id="ts-detail" value="Snell displacement map baked cleanly." maxlength="80">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Badge</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Badge <span class="tip" data-tip="Short status tag displayed alongside the toast headline.">?</span></span></div>
                     <input type="text" id="ts-badge" value="60 FPS" maxlength="16">
                 </div>
                 <div class="ctrl">
@@ -2925,7 +3138,7 @@
                     </div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Position</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Position <span class="tip" data-tip="Screen corner or edge where stacked toast notifications appear.">?</span></span></div>
                     <div class="seg-group" id="ts-position">
                         <button type="button" class="seg-btn active" data-val="bottom-right">BR</button>
                         <button type="button" class="seg-btn" data-val="bottom-center">BC</button>
@@ -2944,7 +3157,7 @@
                     <input type="range" min="0" max="8000" step="250" value="4500">
                 </div>
                 <div class="ctrl" id="ts-width" data-min="260" data-max="420" data-step="10" data-default="340">
-                    <div class="ctrl-row"><span class="ctrl-label">Width px</span><span class="ctrl-val">340</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Width px <span class="tip" data-tip="Maximum width of each glass toast card in pixels.">?</span></span><span class="ctrl-val">340</span></div>
                     <input type="range" min="260" max="420" step="10" value="340">
                 </div>
                 <div class="ctrl-row">
@@ -2954,7 +3167,7 @@
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Accent Color</span>
+                        <span class="ctrl-label">Accent Color <span class="tip" data-tip="Tint color used for the toast badge, icon, and edge glow.">?</span></span>
                         <input type="color" id="ts-accentColor" value="#818cf8">
                     </div>
                 </div>
@@ -3005,15 +3218,15 @@
                     <div class="ctrl-toggle" id="md-open"></div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Title</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Title <span class="tip" data-tip="Heading text displayed at the top of the glass modal dialog.">?</span></span></div>
                     <input type="text" id="md-title" value="Optical Calibration" maxlength="40">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Badge</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Badge <span class="tip" data-tip="Optional status pill shown next to the modal dialog title.">?</span></span></div>
                     <input type="text" id="md-badge" value="Liquid Glass" maxlength="20">
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Size</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Size <span class="tip" data-tip="Adjusts the modal dialog width preset (compact, medium, or wide).">?</span></span></div>
                     <div class="seg-group" id="md-size">
                         <button type="button" class="seg-btn" data-val="sm">SM</button>
                         <button type="button" class="seg-btn active" data-val="md">MD</button>
@@ -3050,7 +3263,7 @@
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Accent Color</span>
+                        <span class="ctrl-label">Accent Color <span class="tip" data-tip="Highlight color applied to the modal primary action and rim accent.">?</span></span>
                         <input type="color" id="md-accentColor" value="#818cf8">
                     </div>
                 </div>
@@ -3157,11 +3370,11 @@
                     <input type="range" min="0" max="24" step="0.5" value="4.5">
                 </div>
                 <div class="ctrl" id="st-saturation" data-min="0.6" data-max="2.6" data-step="0.05" data-default="1.45">
-                    <div class="ctrl-row"><span class="ctrl-label">Saturation</span><span class="ctrl-val">1.45</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Saturation <span class="tip" data-tip="Controls color vibrancy seen through the stock chart glass card.">?</span></span><span class="ctrl-val">1.45</span></div>
                     <input type="range" min="0.6" max="2.6" step="0.05" value="1.45">
                 </div>
                 <div class="ctrl" id="st-brightness" data-min="0.7" data-max="1.4" data-step="0.02" data-default="1.00">
-                    <div class="ctrl-row"><span class="ctrl-label">Brightness</span><span class="ctrl-val">1.00</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Brightness <span class="tip" data-tip="Adjusts light transmission through the stock chart glass surface.">?</span></span><span class="ctrl-val">1.00</span></div>
                     <input type="range" min="0.7" max="1.4" step="0.02" value="1.00">
                 </div>
                 <div class="ctrl" id="st-tintOpacity" data-min="0" data-max="0.68" data-step="0.02" data-default="0.28">
@@ -3170,7 +3383,7 @@
                     <input type="range" min="0" max="0.68" step="0.02" value="0.28">
                 </div>
                 <div class="ctrl" id="st-borderRadius" data-min="10" data-max="36" data-step="1" data-default="24">
-                    <div class="ctrl-row"><span class="ctrl-label">Corner Radius px</span><span class="ctrl-val">24</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Corner Radius px <span class="tip" data-tip="Roundness of the stock chart card corners in pixels.">?</span></span><span class="ctrl-val">24</span></div>
                     <input type="range" min="10" max="36" step="1" value="24">
                 </div>
                 <div class="ctrl" id="st-refractiveIndex" data-min="1.1" data-max="2.5" data-step="0.05" data-default="1.72">
@@ -3184,19 +3397,19 @@
                     <input type="range" min="0.3" max="2.5" step="0.05" value="1.15">
                 </div>
                 <div class="ctrl" id="st-bezelWidth" data-min="6" data-max="40" data-step="1" data-default="20">
-                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width px</span><span class="ctrl-val">20</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width px <span class="tip" data-tip="Width of the refracting curved edge bezel around the chart card.">?</span></span><span class="ctrl-val">20</span></div>
                     <input type="range" min="6" max="40" step="1" value="20">
                 </div>
                 <div class="ctrl" id="st-glassThickness" data-min="20" data-max="160" data-step="4" data-default="84">
-                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">84</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness <span class="tip" data-tip="Virtual lens thickness controlling depth distortion inside the bezel.">?</span></span><span class="ctrl-val">84</span></div>
                     <input type="range" min="20" max="160" step="4" value="84">
                 </div>
                 <div class="ctrl" id="st-specularAlpha" data-min="0" data-max="1.3" data-step="0.05" data-default="0.62">
-                    <div class="ctrl-row"><span class="ctrl-label">Specular Rim</span><span class="ctrl-val">0.62</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Rim <span class="tip" data-tip="Intensity of the crisp light highlight tracing the card edge.">?</span></span><span class="ctrl-val">0.62</span></div>
                     <input type="range" min="0" max="1.3" step="0.05" value="0.62">
                 </div>
                 <div class="ctrl" id="st-grain" data-min="0" data-max="0.6" data-step="0.02" data-default="0">
-                    <div class="ctrl-row"><span class="ctrl-label">Frost Grain</span><span class="ctrl-val">0.00</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Frost Grain <span class="tip" data-tip="Amount of subtle micro-noise texture simulating frosted glass.">?</span></span><span class="ctrl-val">0.00</span></div>
                     <input type="range" min="0" max="0.6" step="0.02" value="0">
                 </div>
                 <div class="intensity-actions-row">
@@ -3215,12 +3428,12 @@
                     <button type="button" class="ctrl-toggle on" id="cc-panel-solidRest" role="switch" aria-checked="true"></button>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Accent Tint</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Accent Tint <span class="tip" data-tip="Active tint color applied to enabled tiles and sliders inside Control Center.">?</span></span>
                         <input type="color" id="cc-accentColor" value="#818cf8">
                     </div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Solid Thumb Color</span>
+                    <div class="ctrl-row"><span class="ctrl-label">Solid Thumb Color <span class="tip" data-tip="Fill color used for solid slider thumbs inside the Control Center panel.">?</span></span>
                         <input type="color" id="cc-thumbColor" value="#ffffff">
                     </div>
                 </div>
@@ -3228,11 +3441,11 @@
             <div class="ps-head" style="margin-top:2px">Shared Glass Optics</div>
             <div class="ps-body">
                 <div class="ctrl" id="cc-refractiveIndex" data-min="1.1" data-max="2.5" data-step="0.05" data-default="1.65">
-                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.65</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index <span class="tip" data-tip="Optical index controlling edge distortion across all Control Center tiles.">?</span></span><span class="ctrl-val">1.65</span></div>
                     <input type="range" min="1.1" max="2.5" step="0.05" value="1.65">
                 </div>
                 <div class="ctrl" id="cc-refractionScale" data-min="0.4" data-max="2.6" data-step="0.05" data-default="1.35">
-                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.35</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale <span class="tip" data-tip="Multiplier for how strongly background wallpaper bends behind each glass tile.">?</span></span><span class="ctrl-val">1.35</span></div>
                     <input type="range" min="0.4" max="2.6" step="0.05" value="1.35">
                 </div>
                 <div class="intensity-actions-row">
@@ -3265,20 +3478,20 @@
                     </div>
                 </div>
                 <div class="ctrl" id="ms-refractiveIndex" data-min="1.1" data-max="2.6" data-step="0.05" data-default="1.7">
-                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index</span><span class="ctrl-val">1.70</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Refractive Index <span class="tip" data-tip="Optical index controlling lens bending along anchored menu borders.">?</span></span><span class="ctrl-val">1.70</span></div>
                     <input type="range" min="1.1" max="2.6" step="0.05" value="1.7">
                 </div>
                 <div class="ctrl" id="ms-refractionScale" data-min="0.3" data-max="2.6" data-step="0.05" data-default="1.38">
-                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">1.38</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale <span class="tip" data-tip="Overall displacement strength of the refracted menu glass.">?</span></span><span class="ctrl-val">1.38</span></div>
                     <input type="range" min="0.3" max="2.6" step="0.05" value="1.38">
                 </div>
                 <div class="ctrl" id="ms-aberration" data-min="0" data-max="2" data-step="0.05" data-default="0.46">
-                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration</span><span class="ctrl-val">0.46</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Chromatic Aberration <span class="tip" data-tip="Adds subtle RGB prism color fringing along high-curvature menu edges.">?</span></span><span class="ctrl-val">0.46</span></div>
                     <input type="range" min="0" max="2" step="0.05" value="0.46">
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Accent Color</span>
+                        <span class="ctrl-label">Accent Color <span class="tip" data-tip="Highlight color used for hovered/active menu items and badges.">?</span></span>
                         <input type="color" id="ms-accentColor" value="#818cf8">
                     </div>
                 </div>
@@ -3292,7 +3505,7 @@
                     <div class="ctrl-toggle" id="mn-open"></div>
                 </div>
                 <div class="ctrl">
-                    <div class="ctrl-row"><span class="ctrl-label">Trigger Label</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Trigger Label <span class="tip" data-tip="Text shown on the button that opens the morphing context menu.">?</span></span></div>
                     <input type="text" id="mn-triggerLabel" value="Actions" maxlength="20">
                 </div>
                 <div class="ctrl" id="mn-triggerWidth" data-min="110" data-max="220" data-step="2" data-default="152">
@@ -3383,16 +3596,19 @@
                     <div class="ctrl-toggle on" id="exp-closeOnEscape"></div>
                 </div>
                 <div class="ctrl" id="exp-duration" data-min="0" data-max="800" data-step="20" data-default="320">
-                    <div class="ctrl-row"><span class="ctrl-label">Duration ms</span><span class="ctrl-val">320</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Duration ms <span class="tip"
+                            data-tip="Length of the accordion height open/close animation in milliseconds.">?</span></span><span class="ctrl-val">320</span></div>
                     <input type="range" min="0" max="800" step="20" value="320">
                 </div>
                 <div class="ctrl" id="exp-borderRadius" data-min="8" data-max="36" data-step="1" data-default="22">
-                    <div class="ctrl-row"><span class="ctrl-label">Border Radius px</span><span class="ctrl-val">22</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Border Radius px <span class="tip"
+                            data-tip="Corner roundness of the expandable card container in pixels.">?</span></span><span class="ctrl-val">22</span></div>
                     <input type="range" min="8" max="36" step="1" value="22">
                 </div>
                 <div class="ctrl">
                     <div class="ctrl-row">
-                        <span class="ctrl-label">Accent Color</span>
+                        <span class="ctrl-label">Accent Color <span class="tip"
+                                data-tip="Highlight color applied to focus rings, badges, and tinted glass mode.">?</span></span>
                         <input type="color" id="exp-accentColor" value="#818cf8">
                     </div>
                 </div>
@@ -3400,41 +3616,53 @@
 
             <div class="ps-head" style="margin-top:2px">Surface Optics &amp; Tint</div>
             <div class="ps-body">
-                <div class="seg-group exp-finish-group" role="group" aria-label="Expandable card glass finish">
-                    <button type="button" class="seg-btn" data-exp-finish="clear" aria-pressed="false">Clear</button>
-                    <button type="button" class="seg-btn active" data-exp-finish="frosted" aria-pressed="true">Frosted</button>
-                    <button type="button" class="seg-btn" data-exp-finish="tinted" aria-pressed="false">Tinted</button>
+                <div class="ctrl">
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Finish <span class="tip"
+                            data-tip="Quick preset combining blur, tint opacity, and refraction for Clear, Frosted, or Tinted glass.">?</span></span></div>
+                    <div class="seg-group exp-finish-group" role="group" aria-label="Expandable card glass finish">
+                        <button type="button" class="seg-btn" data-exp-finish="clear" aria-pressed="false">Clear</button>
+                        <button type="button" class="seg-btn active" data-exp-finish="frosted" aria-pressed="true">Frosted</button>
+                        <button type="button" class="seg-btn" data-exp-finish="tinted" aria-pressed="false">Tinted</button>
+                    </div>
                 </div>
                 <div class="ctrl" id="exp-blur" data-min="0" data-max="32" data-step="1" data-default="14">
-                    <div class="ctrl-row"><span class="ctrl-label">Backdrop Blur px</span><span class="ctrl-val">14</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Backdrop Blur px <span class="tip"
+                            data-tip="Strength of background blur behind the expandable card surface.">?</span></span><span class="ctrl-val">14</span></div>
                     <input type="range" min="0" max="32" step="1" value="14">
                 </div>
                 <div class="ctrl" id="exp-tintOpacity" data-min="0" data-max="0.4" data-step="0.01" data-default="0.14">
-                    <div class="ctrl-row"><span class="ctrl-label">Tint Opacity</span><span class="ctrl-val">0.14</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Tint Opacity <span class="tip"
+                            data-tip="Density of the frosted tint wash layered over the card surface.">?</span></span><span class="ctrl-val">0.14</span></div>
                     <input type="range" min="0" max="0.4" step="0.01" value="0.14">
                 </div>
                 <div class="ctrl" id="exp-saturation" data-min="0.6" data-max="2.5" data-step="0.05" data-default="1.45">
-                    <div class="ctrl-row"><span class="ctrl-label">Saturation</span><span class="ctrl-val">1.45</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Saturation <span class="tip"
+                            data-tip="Boosts or mutes color vibrancy seen through the glass surface.">?</span></span><span class="ctrl-val">1.45</span></div>
                     <input type="range" min="0.6" max="2.5" step="0.05" value="1.45">
                 </div>
                 <div class="ctrl" id="exp-refractionScale" data-min="0" data-max="2.2" data-step="0.05" data-default="0.95">
-                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val">0.95</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale <span class="tip"
+                            data-tip="Strength of optical lens bending along the card bezel.">?</span></span><span class="ctrl-val">0.95</span></div>
                     <input type="range" min="0" max="2.2" step="0.05" value="0.95">
                 </div>
                 <div class="ctrl" id="exp-maxTilt" data-min="0" data-max="14" data-step="0.5" data-default="0">
-                    <div class="ctrl-row"><span class="ctrl-label">Max Tilt deg</span><span class="ctrl-val">0</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Max Tilt deg <span class="tip"
+                            data-tip="Maximum 3D perspective tilt angle when hovering over the card.">?</span></span><span class="ctrl-val">0</span></div>
                     <input type="range" min="0" max="14" step="0.5" value="0">
                 </div>
                 <div class="ctrl" id="exp-glassThickness" data-min="24" data-max="220" data-step="2" data-default="84">
-                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness</span><span class="ctrl-val">84</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Thickness <span class="tip"
+                            data-tip="Virtual lens thickness controlling how deeply background details bend.">?</span></span><span class="ctrl-val">84</span></div>
                     <input type="range" min="24" max="220" step="2" value="84">
                 </div>
                 <div class="ctrl" id="exp-bezelWidth" data-min="6" data-max="44" data-step="1" data-default="18">
-                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width px</span><span class="ctrl-val">18</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Bezel Width px <span class="tip"
+                            data-tip="Width of the curved glass rim around the perimeter of the card.">?</span></span><span class="ctrl-val">18</span></div>
                     <input type="range" min="6" max="44" step="1" value="18">
                 </div>
                 <div class="ctrl" id="exp-specularAlpha" data-min="0" data-max="1" data-step="0.02" data-default="0.42">
-                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha</span><span class="ctrl-val">0.42</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Specular Alpha <span class="tip"
+                            data-tip="Brightness of the glossy light catch along the card edges.">?</span></span><span class="ctrl-val">0.42</span></div>
                     <input type="range" min="0" max="1" step="0.02" value="0.42">
                 </div>
             </div>
@@ -3463,34 +3691,34 @@
             <div class="ps-body">
                 <button type="button" class="a11y-tune-btn" id="chrome-scroll-toggle">Toggle Scrolled State</button>
                 <div class="ctrl" id="chrome-collapse-dist" data-min="40" data-max="280" data-step="10" data-default="140">
-                    <div class="ctrl-row"><span class="ctrl-label">Collapse Distance</span><span class="ctrl-val">140</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Collapse Distance <span class="tip" data-tip="Scroll distance in pixels over which the navbar transitions into its compact scrolled state.">?</span></span><span class="ctrl-val">140</span></div>
                     <input type="range" min="40" max="280" step="10" value="140">
                 </div>
                 <div class="ctrl" id="chrome-base-blur" data-min="0" data-max="24" data-step="1" data-default="10">
-                    <div class="ctrl-row"><span class="ctrl-label">Base Blur px</span><span class="ctrl-val">10</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Base Blur px <span class="tip" data-tip="Backdrop blur strength behind the navbar before scrolling begins.">?</span></span><span class="ctrl-val">10</span></div>
                     <input type="range" min="0" max="24" step="1" value="10">
                 </div>
                 <div class="ctrl" id="chrome-scrolled-blur" data-min="4" data-max="32" data-step="1" data-default="18">
-                    <div class="ctrl-row"><span class="ctrl-label">Scrolled Blur px</span><span class="ctrl-val">18</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Scrolled Blur px <span class="tip" data-tip="Increased backdrop blur applied once the page has scrolled down.">?</span></span><span class="ctrl-val">18</span></div>
                     <input type="range" min="4" max="32" step="1" value="18">
                 </div>
                 <div class="ctrl" id="chrome-scrolled-tint" data-min="0.1" data-max="0.75" data-step="0.02" data-default="0.44">
-                    <div class="ctrl-row"><span class="ctrl-label">Scrolled Tint</span><span class="ctrl-val">0.44</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Scrolled Tint <span class="tip" data-tip="Extra tint opacity added after scrolling to keep nav links legible.">?</span></span><span class="ctrl-val">0.44</span></div>
                     <input type="range" min="0.1" max="0.75" step="0.02" value="0.44">
                 </div>
             </div>
             <div class="ps-head" style="margin-top:4px">Floating Toolbar</div>
             <div class="ps-body">
                 <div class="ctrl-row">
-                    <span class="ctrl-label">Compact Icon Mode</span>
+                    <span class="ctrl-label">Compact Icon Mode <span class="tip" data-tip="Hides text labels inside the floating toolbar, leaving compact icon-only controls.">?</span></span>
                     <div class="ctrl-toggle" id="chrome-compact-toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Toggle compact toolbar icons"></div>
                 </div>
                 <div class="ctrl" id="chrome-toolbar-blur" data-min="0" data-max="32" data-step="1" data-default="16">
-                    <div class="ctrl-row"><span class="ctrl-label">Toolbar Blur px</span><span class="ctrl-val">16</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Toolbar Blur px <span class="tip" data-tip="Backdrop blur strength behind the floating bottom toolbar.">?</span></span><span class="ctrl-val">16</span></div>
                     <input type="range" min="0" max="32" step="1" value="16">
                 </div>
                 <div class="ctrl" id="chrome-caustics" data-min="0" data-max="2" data-step="0.05" data-default="0.25">
-                    <div class="ctrl-row"><span class="ctrl-label">Caustics Glow</span><span class="ctrl-val">0.25</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Caustics Glow <span class="tip" data-tip="Intensity of the subtle soft light glow pooled beneath the glass toolbar.">?</span></span><span class="ctrl-val">0.25</span></div>
                     <input type="range" min="0" max="2" step="0.05" value="0.25">
                 </div>
             </div>
@@ -3501,11 +3729,11 @@
             <div class="ps-head">Primitives Optics</div>
             <div class="ps-body">
                 <div class="ctrl" id="prim-blur-ctrl" data-min="0" data-max="32" data-step="1" data-default="16">
-                    <div class="ctrl-row"><span class="ctrl-label">Glass Blur px</span><span class="ctrl-val" id="prim-blur-val">16</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Glass Blur px <span class="tip" data-tip="Shared backdrop blur radius applied to all glass primitive samples.">?</span></span><span class="ctrl-val" id="prim-blur-val">16</span></div>
                     <input type="range" id="prim-blur-input" min="0" max="32" step="1" value="16">
                 </div>
                 <div class="ctrl" id="prim-refract-ctrl" data-min="0" data-max="2" data-step="0.05" data-default="0.95">
-                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale</span><span class="ctrl-val" id="prim-refract-val">0.95</span></div>
+                    <div class="ctrl-row"><span class="ctrl-label">Refraction Scale <span class="tip" data-tip="Shared optical refraction intensity applied across all glass primitives.">?</span></span><span class="ctrl-val" id="prim-refract-val">0.95</span></div>
                     <input type="range" id="prim-refract-input" min="0" max="2" step="0.05" value="0.95">
                 </div>
             </div>
