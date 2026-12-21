@@ -980,13 +980,19 @@ export class MathUtils {
      * @return Promise resolving to an object URL (blob:// path)
      */
     public static imageDataToObjectURL(d: ImageData): Promise<string> {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
             const c = document.createElement("canvas");
             c.width = d.width;
             c.height = d.height;
             c.getContext("2d", {willReadFrequently: true})?.putImageData(d, 0, 0);
             c.toBlob(
-                (blob) => resolve(URL.createObjectURL(blob as Blob)),
+                (blob) => {
+                    if (!blob) {
+                        reject(new Error("canvas.toBlob returned null"));
+                        return;
+                    }
+                    resolve(URL.createObjectURL(blob));
+                },
                 "image/png"
             );
         });

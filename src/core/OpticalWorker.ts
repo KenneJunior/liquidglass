@@ -7,6 +7,8 @@
  * Worker or OffscreenCanvas is unavailable or restricted by CSP.
  */
 
+import { safeRevokeObjectUrl } from "./LruCache.ts";
+
 export interface OpticalBakeJob {
   W: number;
   H: number;
@@ -694,7 +696,7 @@ class OpticalWorkerPool {
       this.worker = null;
     }
     if (this.workerUrl) {
-      URL.revokeObjectURL(this.workerUrl);
+      safeRevokeObjectUrl(this.workerUrl);
       this.workerUrl = null;
     }
   }
