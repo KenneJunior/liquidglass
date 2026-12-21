@@ -13,7 +13,7 @@ import {
   normalizeAngleDeg,
   sanitizeCardTransform,
   sanitizeSavedTransforms,
-} from "../src/playground/shapeStudio";
+} from "../src/playground/shapeStudio.ts";
 
 test("angle normalization and shortest-arc delta handle seam wrap cleanly", () => {
   assert.equal(normalizeAngleDeg(0), 0);

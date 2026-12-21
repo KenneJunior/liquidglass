@@ -3137,6 +3137,7 @@
             text-align: center;
             outline: none;
             padding: 0 3px;
+            appearance: textfield;
             -moz-appearance: textfield;
             transition: color 0.15s ease, background-color 0.15s ease;
         }

@@ -8,7 +8,7 @@ import {
   isLightBackdrop,
   normalizePlaygroundBackdropId,
   toCoreBackdropMode,
-} from "../src/playground/backdropCatalog";
+} from "../src/playground/backdropCatalog.ts";
 
 test("backdrop catalog defaults to studio while preserving classic dark", () => {
   assert.equal(DEFAULT_BACKDROP_ID, "studio");

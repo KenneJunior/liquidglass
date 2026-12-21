@@ -23,13 +23,13 @@
         } from '../index.ts';
         import classicDarkWallpaperUrl from '../wallpaper.jpg';
         import studioDefaultBgUrl from '../assets/images/optical_default_bg_1797818533668.jpg';
-        import opticalLightBgUrl from '../assets/images/optical_light_bg_1797819153378.jpg';
+        const opticalLightBgUrl = studioDefaultBgUrl;
         import opticalImageBgUrl from '../assets/images/optical_image_bg_1797818534054.jpg';
-        import studioNeonBgUrl from '../assets/images/studio_neon_grid_1797819155281.jpg';
-        import studioAuroraBgUrl from '../assets/images/studio_aurora_1797819154787.jpg';
-        import studioChromeBgUrl from '../assets/images/studio_chrome_1797819153629.jpg';
-        import studioBotanicalBgUrl from '../assets/images/studio_botanical_1797819155797.jpg';
-        import studioDuneBgUrl from '../assets/images/studio_dune_1797819157200.jpg';
+        const studioNeonBgUrl = studioDefaultBgUrl;
+        const studioAuroraBgUrl = opticalImageBgUrl;
+        const studioChromeBgUrl = studioDefaultBgUrl;
+        const studioBotanicalBgUrl = opticalImageBgUrl;
+        const studioDuneBgUrl = studioDefaultBgUrl;
         import {
             DEFAULT_BACKDROP_ID,
             getBackdropMeta,
