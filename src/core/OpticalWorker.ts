@@ -8,6 +8,7 @@
  */
 
 import { safeRevokeObjectUrl } from "./LruCache.ts";
+import { computeOptimalWorkerCount } from "./RuntimeScheduler.ts";
 
 export interface OpticalBakeJob {
   W: number;
@@ -536,7 +537,30 @@ function encodeRgbaToPngBytes(rgba, width, height) {
   return out;
 }
 
-function encodePng(imgData) {
+let _workerCanvas = null;
+let _workerCtx = null;
+
+async function encodePngAsync(imgData) {
+  if (typeof OffscreenCanvas !== "undefined") {
+    try {
+      if (!_workerCanvas) {
+        _workerCanvas = new OffscreenCanvas(imgData.width, imgData.height);
+        _workerCtx = _workerCanvas.getContext("2d");
+      } else if (
+        _workerCanvas.width !== imgData.width ||
+        _workerCanvas.height !== imgData.height
+      ) {
+        _workerCanvas.width = imgData.width;
+        _workerCanvas.height = imgData.height;
+      }
+      if (_workerCtx && typeof _workerCanvas.convertToBlob === "function") {
+        _workerCtx.putImageData(imgData, 0, 0);
+        return await _workerCanvas.convertToBlob({ type: "image/png" });
+      }
+    } catch {
+      // Fall back to pure JS encoder if OffscreenCanvas export is blocked
+    }
+  }
   const bytes = encodeRgbaToPngBytes(imgData.data, imgData.width, imgData.height);
   return new Blob([bytes], { type: "image/png" });
 }
@@ -577,8 +601,8 @@ self.onmessage = async (ev) => {
       );
     }
 
-    const dispBlob = encodePng(maps.disp);
-    const specBlob = encodePng(maps.spec);
+    const dispBlob = await encodePngAsync(maps.disp);
+    const specBlob = await encodePngAsync(maps.spec);
 
     self.postMessage({ id, ok: true, dispBlob, specBlob, maxDisp });
   } catch (err) {
@@ -593,19 +617,29 @@ self.onmessage = async (ev) => {
 
 interface PendingTask {
   resolve: (value: OpticalBakeWorkerResult | null) => void;
+  slotIndex: number;
+}
+
+interface WorkerSlot {
+  worker: Worker;
+  inFlight: number;
 }
 
 class OpticalWorkerPool {
-  private worker: Worker | null = null;
+  private slots: WorkerSlot[] = [];
   private workerUrl: string | null = null;
   private disabled = false;
   private nextId = 1;
   private pending = new Map<number, PendingTask>();
 
-  private ensureWorker(): Worker | null {
-    if (this.disabled) return null;
-    if (this.worker) return this.worker;
+  private getTargetPoolSize(): number {
+    const cores =
+      typeof navigator !== "undefined" ? navigator.hardwareConcurrency : undefined;
+    return computeOptimalWorkerCount(cores);
+  }
 
+  private ensureWorkerUrl(): string | null {
+    if (this.workerUrl) return this.workerUrl;
     if (
       typeof window === "undefined" ||
       typeof Worker === "undefined" ||
@@ -615,11 +649,23 @@ class OpticalWorkerPool {
       this.disabled = true;
       return null;
     }
-
     try {
       const blob = new Blob([WORKER_SOURCE], { type: "application/javascript" });
-      const url = URL.createObjectURL(blob);
+      this.workerUrl = URL.createObjectURL(blob);
+      return this.workerUrl;
+    } catch {
+      this.disabled = true;
+      return null;
+    }
+  }
+
+  private spawnSlot(): WorkerSlot | null {
+    const url = this.ensureWorkerUrl();
+    if (!url) return null;
+    try {
       const worker = new Worker(url);
+      const slotIndex = this.slots.length;
+      const slot: WorkerSlot = { worker, inFlight: 0 };
 
       worker.onmessage = (ev: MessageEvent) => {
         const data = ev.data;
@@ -627,6 +673,12 @@ class OpticalWorkerPool {
         const task = this.pending.get(data.id);
         if (!task) return;
         this.pending.delete(data.id);
+        if (this.slots[task.slotIndex]) {
+          this.slots[task.slotIndex].inFlight = Math.max(
+            0,
+            this.slots[task.slotIndex].inFlight - 1
+          );
+        }
         if (data.ok && data.dispBlob && data.specBlob) {
           task.resolve({
             dispBlob: data.dispBlob,
@@ -644,13 +696,38 @@ class OpticalWorkerPool {
         this.dispose();
       };
 
-      this.worker = worker;
-      this.workerUrl = url;
-      return worker;
+      this.slots.push(slot);
+      void slotIndex;
+      return slot;
     } catch {
       this.disabled = true;
       return null;
     }
+  }
+
+  private pickSlot(): { slot: WorkerSlot; index: number } | null {
+    if (this.disabled) return null;
+    const targetSize = this.getTargetPoolSize();
+
+    // Grow pool lazily only when concurrent jobs need extra parallelism
+    if (
+      this.slots.length === 0 ||
+      (this.slots.length < targetSize && this.slots.every((s) => s.inFlight > 0))
+    ) {
+      const created = this.spawnSlot();
+      if (created) {
+        return { slot: created, index: this.slots.length - 1 };
+      }
+      if (this.slots.length === 0) return null;
+    }
+
+    let bestIdx = 0;
+    for (let i = 1; i < this.slots.length; i++) {
+      if (this.slots[i].inFlight < this.slots[bestIdx].inFlight) {
+        bestIdx = i;
+      }
+    }
+    return { slot: this.slots[bestIdx], index: bestIdx };
   }
 
   private flushPendingAsNull(): void {
@@ -659,17 +736,29 @@ class OpticalWorkerPool {
   }
 
   bake(job: OpticalBakeJob): Promise<OpticalBakeWorkerResult | null> {
-    const worker = this.ensureWorker();
-    if (!worker) return Promise.resolve(null);
+    const picked = this.pickSlot();
+    if (!picked) return Promise.resolve(null);
 
+    const { slot, index } = picked;
     const id = this.nextId++;
+    slot.inFlight++;
+
     return new Promise((resolve) => {
       const timeoutId = setTimeout(() => {
-        if (this.pending.delete(id)) {
+        const task = this.pending.get(id);
+        if (task) {
+          this.pending.delete(id);
+          if (this.slots[task.slotIndex]) {
+            this.slots[task.slotIndex].inFlight = Math.max(
+              0,
+              this.slots[task.slotIndex].inFlight - 1
+            );
+          }
           resolve(null);
         }
       }, 3000);
       this.pending.set(id, {
+        slotIndex: index,
         resolve: (value) => {
           clearTimeout(timeoutId);
           resolve(value);
@@ -677,12 +766,13 @@ class OpticalWorkerPool {
       });
       try {
         if (job.maskBuffer) {
-          worker.postMessage({ id, job }, [job.maskBuffer]);
+          slot.worker.postMessage({ id, job }, [job.maskBuffer]);
         } else {
-          worker.postMessage({ id, job });
+          slot.worker.postMessage({ id, job });
         }
       } catch {
         this.pending.delete(id);
+        slot.inFlight = Math.max(0, slot.inFlight - 1);
         clearTimeout(timeoutId);
         this.disabled = true;
         resolve(null);
@@ -691,10 +781,10 @@ class OpticalWorkerPool {
   }
 
   dispose(): void {
-    if (this.worker) {
-      this.worker.terminate();
-      this.worker = null;
+    for (const slot of this.slots) {
+      slot.worker.terminate();
     }
+    this.slots = [];
     if (this.workerUrl) {
       safeRevokeObjectUrl(this.workerUrl);
       this.workerUrl = null;

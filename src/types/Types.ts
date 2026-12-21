@@ -173,6 +173,13 @@ export interface FilterCacheResult {
   /** Whether the SVG filter includes the feTurbulence frosted micro-grain stage */
   isFrosted: boolean;
 
+  /** Active primitive topology flags so disabled stages are omitted and detected on toggle */
+  hasBlur?: boolean;
+  hasSaturation?: boolean;
+  hasBrightness?: boolean;
+  hasRefraction?: boolean;
+  hasSpecular?: boolean;
+
   /** Quality tier the filter topology and baked maps were constructed for */
   tier: "eco" | "ultra";
 
@@ -568,6 +575,56 @@ export interface ShatterOptions {
    * Default: 'cubic-bezier(0.16, 1, 0.3, 1)'
    */
   easing?: string;
+
+  /**
+   * High-level shatter physics preset.
+   * - `'scattered'` — radial ballistic burst with air drag, 3D tumble, and gravity (default when `scattered !== false`).
+   * - `'crumble'` — tight mosaic fracture that catches light before cascading softly (default when `scattered === false`).
+   * - `'explosive'` — higher-velocity dramatic burst with wider 3D tumble and extra micro-splinters.
+   */
+  mode?: 'scattered' | 'crumble' | 'explosive';
+
+  /**
+   * Aerodynamic drag coefficient slowing shards smoothly after impact launch.
+   * Default: 2.15
+   */
+  drag?: number;
+
+  /**
+   * Multiplier for 3D pitch/yaw tumble (`rotateX` / `rotateY`) and perspective separation.
+   * Set to 0 for flat 2D motion. Default: 1
+   */
+  depth3d?: number;
+
+  /**
+   * Duration in ms of the radial crack-propagation beat before shards burst apart.
+   * Default: 85
+   */
+  crackDuration?: number;
+
+  /**
+   * Paint subtle cyan/magenta prismatic chromatic fringes along fractured interior cut edges.
+   * Default: true
+   */
+  chromaticEdge?: boolean;
+
+  /**
+   * Emit tiny spinning triangular glass splinters and sparkling diamond dust from impact.
+   * Default: true
+   */
+  splinters?: boolean;
+
+  /**
+   * Clone non-interactive inner label/content nodes so text fractures cleanly along cut lines.
+   * Default: true
+   */
+  preserveContent?: boolean;
+
+  /**
+   * Optional numeric seed for reproducible fracture patterns.
+   * When omitted, each click varies organically with impact coordinates and timestamp.
+   */
+  seed?: number;
 
   /**
    * Callback fired once all shards have faded out and been removed.

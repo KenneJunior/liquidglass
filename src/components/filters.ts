@@ -31,6 +31,64 @@ import {
   type LruCacheStats,
   type OpticalMapCacheStats,
 } from "../core/LruCache.ts";
+import { getSharedGrainTextureUrl } from "../core/RuntimeScheduler.ts";
+
+export interface BuildFilterOptions {
+  /** Override whether the 3-pass R/G/B chromatic displacement pipeline is active (defaults to true in Ultra tier when aberration > 0.001). */
+  chromaticActive?: boolean;
+}
+
+export interface ActiveFilterStages {
+  hasBlur: boolean;
+  hasSaturation: boolean;
+  hasBrightness: boolean;
+  hasGrain: boolean;
+  hasRefraction: boolean;
+  hasSpecular: boolean;
+  isChromatic: boolean;
+  hasAny: boolean;
+}
+
+/**
+ * Determine which SVG filter stages are actually non-neutral/enabled.
+ * Disabled stages are omitted from the SVG pipeline and never evaluated.
+ */
+export function computeActiveFilterStages(
+  opts: ResolvedSurfaceFilterOptions,
+  tier: "eco" | "ultra",
+  chromaticActive = true
+): ActiveFilterStages {
+  const profile = computeEcoRefractionProfile(tier);
+  const hasBlur = (opts.backdrop.blur ?? 0) > 0.01;
+  const hasSaturation = Math.abs((opts.backdrop.saturation ?? 1) - 1) > 0.005;
+  const hasBrightness = Math.abs((opts.backdrop.brightness ?? 1) - 1) > 0.005;
+  const hasGrain = profile.grainEnabled && (opts.backdrop.grain ?? 0) > 0.001;
+  const hasRefraction = Math.abs(opts.refractionScale ?? 0) > 0.001;
+  const hasSpecular = (opts.specularAlpha ?? 0) > 0.005;
+  const isChromatic =
+    hasRefraction &&
+    profile.chromaticEnabled &&
+    (opts.aberration ?? 0) > 0.001 &&
+    chromaticActive;
+  const hasAny =
+    hasBlur ||
+    hasSaturation ||
+    hasBrightness ||
+    hasGrain ||
+    hasRefraction ||
+    hasSpecular;
+
+  return {
+    hasBlur,
+    hasSaturation,
+    hasBrightness,
+    hasGrain,
+    hasRefraction,
+    hasSpecular,
+    isChromatic,
+    hasAny,
+  };
+}
 
 interface BakedOpticalMaps {
   dispURL: string;
@@ -183,7 +241,8 @@ export class GlassFilterBuilder {
    */
   async buildFilter(
     el: HTMLElement,
-    opts: ResolvedSurfaceFilterOptions
+    opts: ResolvedSurfaceFilterOptions,
+    buildOpts?: BuildFilterOptions
   ): Promise<FilterCacheResult> {
     const rect = el.getBoundingClientRect();
     const W = Math.round(el.offsetWidth || rect.width) || 100;
@@ -200,37 +259,38 @@ export class GlassFilterBuilder {
     const profile: EcoRefractionProfile = computeEcoRefractionProfile(
       getRuntimeResolvedTier()
     );
-    const { bakeW, bakeH, scaleX, scaleY } = computeScaledBakeDimensions(
-      W,
-      H,
-      profile
+    const stages = computeActiveFilterStages(
+      opts,
+      profile.tier,
+      buildOpts?.chromaticActive ?? true
     );
-    const avgScale = (scaleX + scaleY) * 0.5;
-    const scaledOpts: ResolvedSurfaceFilterOptions =
-      avgScale < 0.999
-        ? {
-            ...opts,
-            glassThickness: Math.max(8, opts.glassThickness * avgScale),
-            bezelWidth: Math.max(4, opts.bezelWidth * avgScale),
-          }
-        : opts;
-    const scaledR = R * avgScale;
+    const needsMaps = stages.hasRefraction || stages.hasSpecular;
 
-    const cacheKey = this.generateMapCacheKey(
-      bakeW,
-      bakeH,
-      scaledR,
-      shape,
-      curvature,
-      cornerSmoothing,
-      scaledOpts,
-      maskUrl,
-      profile.tier
-    );
+    let dispURL = "";
+    let specURL = "";
+    let maxDisp = 0;
+    let bakeWidth = 0;
+    let bakeHeight = 0;
+    let releaseLease: (() => void) | undefined;
 
-    const lease = await this.mapCache.acquire(cacheKey, () =>
-      this.bakeOpticalMaps(
-        el,
+    if (needsMaps) {
+      const { bakeW, bakeH, scaleX, scaleY } = computeScaledBakeDimensions(
+        W,
+        H,
+        profile
+      );
+      const avgScale = (scaleX + scaleY) * 0.5;
+      const scaledOpts: ResolvedSurfaceFilterOptions =
+        avgScale < 0.999
+          ? {
+              ...opts,
+              glassThickness: Math.max(8, opts.glassThickness * avgScale),
+              bezelWidth: Math.max(4, opts.bezelWidth * avgScale),
+            }
+          : opts;
+      const scaledR = R * avgScale;
+
+      const cacheKey = this.generateMapCacheKey(
         bakeW,
         bakeH,
         scaledR,
@@ -238,13 +298,31 @@ export class GlassFilterBuilder {
         curvature,
         cornerSmoothing,
         scaledOpts,
-        maskUrl
-      )
-    );
-    const { dispURL, specURL, maxDisp: bakedMaxDisp, bakeWidth, bakeHeight } =
-      lease.value;
-    // Scale displacement amplitude back into CSS pixels when maps were baked at reduced resolution
-    const maxDisp = avgScale < 0.999 ? bakedMaxDisp / avgScale : bakedMaxDisp;
+        maskUrl,
+        profile.tier
+      );
+
+      const lease = await this.mapCache.acquire(cacheKey, () =>
+        this.bakeOpticalMaps(
+          el,
+          bakeW,
+          bakeH,
+          scaledR,
+          shape,
+          curvature,
+          cornerSmoothing,
+          scaledOpts,
+          maskUrl
+        )
+      );
+      dispURL = lease.value.dispURL;
+      specURL = lease.value.specURL;
+      bakeWidth = lease.value.bakeWidth;
+      bakeHeight = lease.value.bakeHeight;
+      // Scale displacement amplitude back into CSS pixels when maps were baked at reduced resolution
+      maxDisp = avgScale < 0.999 ? lease.value.maxDisp / avgScale : lease.value.maxDisp;
+      releaseLease = lease.release;
+    }
 
     if (maskUrl) {
       this.applyElementMask(el, maskUrl);
@@ -256,12 +334,8 @@ export class GlassFilterBuilder {
     const mapIdR = `${id}-map-r`;
     const mapIdG = `${id}-map-g`;
     const mapIdB = `${id}-map-b`;
-    const isChromatic = profile.chromaticEnabled && opts.aberration > 0.001;
-    const grainParams = computeFrostedGrainFilterParams(
-      opts.backdrop.grain ?? 0,
-      opts.backdrop.blur ?? 0
-    );
-    const isFrosted = profile.grainEnabled && grainParams.enabled;
+    const isChromatic = stages.isChromatic;
+    const isFrosted = stages.hasGrain;
 
     const svg = this.createSVGElement(
       id,
@@ -274,32 +348,50 @@ export class GlassFilterBuilder {
       specURL,
       maxDisp,
       opts,
-      isChromatic,
-      isFrosted,
+      stages,
       profile.refractionMultiplier
     );
     document.body.appendChild(svg);
 
     const filterEl = svg.querySelector<SVGFilterElement>(`#${id}`);
-    const dispImgEl = svg.querySelector<SVGFEImageElement>(`#${id}-disp-img`);
-    const neutralFloodEl = svg.querySelector<SVGFEFloodElement>(`#${id}-neutral`);
-    const specImgEl = svg.querySelector<SVGFEImageElement>(`#${id}-spec-img`);
-    const specDirEl = svg.querySelector<SVGFEColorMatrixElement>(`#${id}-spec-dir`);
-    const specAlphaEl = svg.querySelector<SVGFEFuncAElement>(`#${id}-spec-alpha`);
-    const grainTurbEl = svg.querySelector<SVGFETurbulenceElement>(`#${id}-grain-turb`);
-    const grainMatrixEl = svg.querySelector<SVGFEColorMatrixElement>(`#${id}-grain-matrix`);
+    const dispImgEl = stages.hasRefraction
+      ? svg.querySelector<SVGFEImageElement>(`#${id}-disp-img`)
+      : null;
+    const neutralFloodEl = stages.isChromatic
+      ? svg.querySelector<SVGFEFloodElement>(`#${id}-neutral`)
+      : null;
+    const specImgEl = stages.hasSpecular
+      ? svg.querySelector<SVGFEImageElement>(`#${id}-spec-img`)
+      : null;
+    const specDirEl = stages.hasSpecular
+      ? svg.querySelector<SVGFEColorMatrixElement>(`#${id}-spec-dir`)
+      : null;
+    const specAlphaEl = stages.hasSpecular
+      ? svg.querySelector<SVGFEFuncAElement>(`#${id}-spec-alpha`)
+      : null;
+    const grainTurbEl = isFrosted
+      ? svg.querySelector<SVGFETurbulenceElement>(`#${id}-grain-turb`)
+      : null;
+    const grainMatrixEl = isFrosted
+      ? svg.querySelector<SVGFEColorMatrixElement>(`#${id}-grain-matrix`)
+      : null;
 
     const result: FilterCacheResult = {
       id,
       maxDisp,
       maxSafeScale: Math.max(8, Math.min(W, H) * 0.88),
-      mapElR: svg.querySelector(`#${mapIdR}`),
-      mapElG: svg.querySelector(`#${mapIdG}`),
-      mapElB: svg.querySelector(`#${mapIdB}`),
-      offsetR: svg.querySelector(`#${id}-offset-r`),
-      offsetB: svg.querySelector(`#${id}-offset-b`),
+      mapElR: stages.isChromatic ? svg.querySelector(`#${mapIdR}`) : null,
+      mapElG: stages.hasRefraction ? svg.querySelector(`#${mapIdG}`) : null,
+      mapElB: stages.isChromatic ? svg.querySelector(`#${mapIdB}`) : null,
+      offsetR: stages.isChromatic ? svg.querySelector(`#${id}-offset-r`) : null,
+      offsetB: stages.isChromatic ? svg.querySelector(`#${id}-offset-b`) : null,
       isChromatic,
       isFrosted,
+      hasBlur: stages.hasBlur,
+      hasSaturation: stages.hasSaturation,
+      hasBrightness: stages.hasBrightness,
+      hasRefraction: stages.hasRefraction,
+      hasSpecular: stages.hasSpecular,
       tier: profile.tier,
       refractionMultiplier: profile.refractionMultiplier,
       bakeWidth,
@@ -327,13 +419,15 @@ export class GlassFilterBuilder {
         specAlphaEl?.setAttribute("slope", String(alpha));
       },
       setFrostedGrain: (grain: number, blur: number) => {
-        if (!grainTurbEl || !grainMatrixEl) return;
+        if (!grainMatrixEl) return;
         const next = computeFrostedGrainFilterParams(grain, blur);
-        grainTurbEl.setAttribute("baseFrequency", String(next.baseFrequency));
-        grainTurbEl.setAttribute("numOctaves", String(next.numOctaves));
+        if (grainTurbEl) {
+          grainTurbEl.setAttribute("baseFrequency", String(next.baseFrequency));
+          grainTurbEl.setAttribute("numOctaves", String(next.numOctaves));
+        }
         grainMatrixEl.setAttribute("values", next.matrixValues);
       },
-      release: lease.release,
+      release: releaseLease,
     };
 
     return result;
@@ -555,8 +649,7 @@ export class GlassFilterBuilder {
     specURL: string,
     maxDisp: number,
     opts: ResolvedSurfaceFilterOptions,
-    isChromatic: boolean,
-    isFrosted: boolean,
+    stages: ActiveFilterStages,
     refractionMultiplier = 1.0
   ): SVGSVGElement {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -564,33 +657,73 @@ export class GlassFilterBuilder {
     svg.style.cssText =
       "position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;";
 
-    const maxSafeScale = Math.max(8, Math.min(W, H) * 0.88);
-    const dispSpread = isChromatic ? computeSafeChromaticSpread(opts.aberration) : 0;
-    const { scaleR, scaleG, scaleB } = computeChromaticScales(
-      maxDisp * opts.refractionScale * refractionMultiplier,
-      maxSafeScale,
-      dispSpread
-    );
-    const defaultSpecMatrix = buildSpecularDirMatrix(0, -1);
+    const primitives: string[] = [];
+    let currentInput = "SourceGraphic";
 
-    const grainParams = computeFrostedGrainFilterParams(
-      opts.backdrop.grain ?? 0,
-      opts.backdrop.blur ?? 0
-    );
-    const grainStage = isFrosted
-      ? `
+    if (stages.hasBlur) {
+      primitives.push(
+        `<feGaussianBlur in="${currentInput}" stdDeviation="${opts.backdrop.blur}" edgeMode="duplicate" result="blurred"/>`
+      );
+      currentInput = "blurred";
+    }
+
+    if (stages.hasSaturation) {
+      primitives.push(
+        `<feColorMatrix in="${currentInput}" type="saturate" values="${opts.backdrop.saturation}" result="saturated"/>`
+      );
+      currentInput = "saturated";
+    }
+
+    if (stages.hasBrightness) {
+      primitives.push(`
+        <feComponentTransfer in="${currentInput}" result="brightened">
+            <feFuncR type="linear" slope="${opts.backdrop.brightness}"/>
+            <feFuncG type="linear" slope="${opts.backdrop.brightness}"/>
+            <feFuncB type="linear" slope="${opts.backdrop.brightness}"/>
+        </feComponentTransfer>`);
+      currentInput = "brightened";
+    }
+
+    if (stages.hasGrain) {
+      const grainParams = computeFrostedGrainFilterParams(
+        opts.backdrop.grain ?? 0,
+        opts.backdrop.blur ?? 0
+      );
+      const sharedGrainUrl = getSharedGrainTextureUrl();
+      if (sharedGrainUrl) {
+        primitives.push(`
+        <feImage href="${sharedGrainUrl}" x="0" y="0" width="96" height="96" preserveAspectRatio="none" result="grain_src"/>
+        <feTile in="grain_src" result="grain_raw"/>
+        <feColorMatrix id="${id}-grain-matrix" in="grain_raw" type="matrix" values="${grainParams.matrixValues}" result="grain_mono"/>
+        <feBlend in="grain_mono" in2="${currentInput}" mode="overlay" result="frosted_backdrop"/>`);
+      } else {
+        primitives.push(`
         <feTurbulence id="${id}-grain-turb" type="fractalNoise" baseFrequency="${grainParams.baseFrequency}" numOctaves="${grainParams.numOctaves}" seed="7" stitchTiles="stitch" result="grain_raw"/>
         <feColorMatrix id="${id}-grain-matrix" in="grain_raw" type="matrix" values="${grainParams.matrixValues}" result="grain_mono"/>
-        <feBlend in="grain_mono" in2="brightened" mode="overlay" result="frosted_backdrop"/>`
-      : "";
-    const backdropInput = isFrosted ? "frosted_backdrop" : "brightened";
+        <feBlend in="grain_mono" in2="${currentInput}" mode="overlay" result="frosted_backdrop"/>`);
+      }
+      currentInput = "frosted_backdrop";
+    }
 
-    const displacementStage = isChromatic
-      ? `
+    if (stages.hasRefraction) {
+      const maxSafeScale = Math.max(8, Math.min(W, H) * 0.88);
+      const dispSpread = stages.isChromatic
+        ? computeSafeChromaticSpread(opts.aberration)
+        : 0;
+      const { scaleR, scaleG, scaleB } = computeChromaticScales(
+        maxDisp * opts.refractionScale * refractionMultiplier,
+        maxSafeScale,
+        dispSpread
+      );
+      primitives.push(
+        `<feImage id="${id}-disp-img" href="${dispURL}" x="0" y="0" width="${W}" height="${H}" result="disp_map" preserveAspectRatio="none"/>`
+      );
+      if (stages.isChromatic) {
+        primitives.push(`
         <feFlood id="${id}-neutral" flood-color="rgb(128,128,128)" flood-opacity="1" x="0" y="0" width="${W}" height="${H}" result="neutral_disp"/>
-        <feColorMatrix in="${backdropInput}" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="red_channel"/>
-        <feColorMatrix in="${backdropInput}" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="green_channel"/>
-        <feColorMatrix in="${backdropInput}" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="blue_channel"/>
+        <feColorMatrix in="${currentInput}" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="red_channel"/>
+        <feColorMatrix in="${currentInput}" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="green_channel"/>
+        <feColorMatrix in="${currentInput}" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="blue_channel"/>
 
         <feOffset id="${id}-offset-r" in="disp_map" dx="0" dy="0" result="disp_map_r_raw"/>
         <feOffset id="${id}-offset-b" in="disp_map" dx="0" dy="0" result="disp_map_b_raw"/>
@@ -602,30 +735,18 @@ export class GlassFilterBuilder {
         <feDisplacementMap id="${mapIdB}" in="blue_channel" in2="disp_map_b" scale="${scaleB}" xChannelSelector="R" yChannelSelector="G" result="blue_disp"/>
 
         <feBlend in="red_disp" in2="green_disp" mode="screen" result="rg_combine"/>
-        <feBlend in="blue_disp" in2="rg_combine" mode="screen" result="displaced"/>`
-      : `
-        <feDisplacementMap id="${mapIdG}" in="${backdropInput}" in2="disp_map" scale="${scaleG}" xChannelSelector="R" yChannelSelector="G" result="displaced"/>`;
+        <feBlend in="blue_disp" in2="rg_combine" mode="screen" result="displaced"/>`);
+      } else {
+        primitives.push(
+          `<feDisplacementMap id="${mapIdG}" in="${currentInput}" in2="disp_map" scale="${scaleG}" xChannelSelector="R" yChannelSelector="G" result="displaced"/>`
+        );
+      }
+      currentInput = "displaced";
+    }
 
-    svg.innerHTML = `
-    <defs>
-      <filter id="${id}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" color-interpolation-filters="sRGB">
-        <feGaussianBlur in="SourceGraphic" stdDeviation="${
-          opts.backdrop.blur
-        }" edgeMode="duplicate" result="blurred"/>
-        <feColorMatrix in="blurred" type="saturate" values="${
-          opts.backdrop.saturation
-        }" result="saturated"/>
-
-        <feComponentTransfer in="saturated" result="brightened">
-            <feFuncR type="linear" slope="${opts.backdrop.brightness}"/>
-            <feFuncG type="linear" slope="${opts.backdrop.brightness}"/>
-            <feFuncB type="linear" slope="${opts.backdrop.brightness}"/>
-        </feComponentTransfer>
-        ${grainStage}
-
-        <feImage id="${id}-disp-img" href="${dispURL}" x="0" y="0" width="${W}" height="${H}" result="disp_map" preserveAspectRatio="none"/>
-        ${displacementStage}
-
+    if (stages.hasSpecular) {
+      const defaultSpecMatrix = buildSpecularDirMatrix(0, -1);
+      primitives.push(`
         <feImage id="${id}-spec-img" href="${specURL}" x="0" y="0" width="${W}" height="${H}" result="specular" preserveAspectRatio="none"/>
         <feColorMatrix id="${id}-spec-dir" in="specular" type="matrix" values="${defaultSpecMatrix}" result="specular_lit"/>
         <feComponentTransfer in="specular_lit" result="spec_faded">
@@ -634,7 +755,13 @@ export class GlassFilterBuilder {
           <feFuncB type="linear" slope="1" intercept="0"/>
           <feFuncA id="${id}-spec-alpha" type="linear" slope="${opts.specularAlpha}"/>
         </feComponentTransfer>
-        <feBlend in="spec_faded" in2="displaced" mode="screen"/>
+        <feBlend in="spec_faded" in2="${currentInput}" mode="screen"/>`);
+    }
+
+    svg.innerHTML = `
+    <defs>
+      <filter id="${id}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}" color-interpolation-filters="sRGB">
+        ${primitives.join("\n        ")}
       </filter>
     </defs>`;
 
@@ -706,7 +833,8 @@ export const sharedFilterBuilder = new GlassFilterBuilder();
  */
 export async function buildGlassFilterAsync(
   el: HTMLElement,
-  opts: ResolvedSurfaceFilterOptions
+  opts: ResolvedSurfaceFilterOptions,
+  buildOpts?: BuildFilterOptions
 ): Promise<FilterCacheResult> {
-  return sharedFilterBuilder.buildFilter(el, opts);
+  return sharedFilterBuilder.buildFilter(el, opts, buildOpts);
 }
