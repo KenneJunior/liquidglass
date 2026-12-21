@@ -120,6 +120,59 @@ export class LiquidGlassDock {
     const style = document.createElement("style");
     style.id = "lg-dock-base-styles";
     style.textContent = `
+      .lg-dock-root {
+        box-shadow:
+          0 22px 48px rgba(0, 0, 0, 0.44),
+          0 6px 16px rgba(0, 0, 0, 0.24),
+          inset 0 1px 0.5px rgba(255, 255, 255, 0.46),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+      }
+      .lg-dock-tray {
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 46%, rgba(8, 12, 24, 0.22) 100%),
+          rgba(12, 16, 30, 0.34);
+      }
+      .lg-dock-tray-rim {
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: radial-gradient(
+          ellipse 68% 105% at var(--lg-dock-px, 50%) var(--lg-dock-py, 26%),
+          rgba(255, 255, 255, calc(0.22 + var(--lg-dock-hg, 0) * 0.18)) 0%,
+          rgba(255, 255, 255, 0.04) 48%,
+          transparent 78%
+        );
+        box-shadow:
+          inset 1.5px 0 6px rgba(56, 189, 248, var(--lg-dock-prism, 0.10)),
+          inset -1.5px 0 6px rgba(192, 132, 252, var(--lg-dock-prism, 0.10)),
+          inset 0 1px 1px rgba(255, 255, 255, calc(0.36 + var(--lg-dock-hg, 0) * 0.20)),
+          inset 0 -1px 1px rgba(0, 0, 0, 0.20);
+      }
+      .lg-dock-lens {
+        background:
+          radial-gradient(ellipse 82% 36% at 50% 4%, rgba(255, 255, 255, 0.28) 0%, transparent 56%),
+          radial-gradient(ellipse 90% 46% at 50% 100%, color-mix(in srgb, var(--lg-dock-accent, #818cf8) 26%, transparent) 0%, transparent 64%),
+          color-mix(in srgb, var(--lg-dock-accent, #818cf8) 14%, rgba(16, 20, 38, 0.24));
+        box-shadow:
+          0 10px 24px rgba(0, 0, 0, 0.42),
+          0 4px 12px color-mix(in srgb, var(--lg-dock-accent, #818cf8) 24%, transparent),
+          inset 0 1px 0.8px rgba(255, 255, 255, 0.72),
+          inset 0 -1px 0.8px rgba(255, 255, 255, 0.14);
+      }
+      .lg-dock-lens-rim {
+        border: 1px solid color-mix(in srgb, var(--lg-dock-accent, #818cf8) 52%, rgba(255, 255, 255, 0.42));
+        background: radial-gradient(
+          ellipse 66% 38% at var(--lg-dock-lx, 50%) 6%,
+          rgba(255, 255, 255, calc(0.24 + var(--lg-dock-hg, 0) * 0.16)) 0%,
+          rgba(255, 255, 255, 0.02) 54%,
+          transparent 78%
+        );
+        box-shadow:
+          inset 0 0 14px color-mix(in srgb, var(--lg-dock-accent, #818cf8) 18%, transparent),
+          inset 1.5px 0 6px rgba(56, 189, 248, var(--lg-dock-prism, 0.12)),
+          inset -1.5px 0 6px rgba(192, 132, 252, var(--lg-dock-prism, 0.12));
+      }
+      .lg-dock-item:hover {
+        color: #FFFFFF !important;
+      }
       .lg-dock-item:focus-visible {
         outline: 2px solid rgba(255, 255, 255, 0.84);
         outline-offset: 3px;
@@ -134,12 +187,12 @@ export class LiquidGlassDock {
         user-select: none;
         -webkit-tap-highlight-color: transparent;
         position: relative;
-        z-index: 1;
+        z-index: 3;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        color: rgba(255, 255, 255, 0.78);
-        transition: color 0.18s ease;
+        color: rgba(255, 255, 255, 0.82);
+        transition: color 0.16s ease;
         transform-origin: center bottom;
         will-change: transform;
       }
@@ -147,6 +200,64 @@ export class LiquidGlassDock {
         width: 1.15em;
         height: 1.15em;
         display: block;
+      }
+      body[data-stage-backdrop="light"] .lg-dock-root {
+        box-shadow:
+          0 18px 42px rgba(15, 23, 42, 0.16),
+          0 4px 12px rgba(15, 23, 42, 0.08),
+          inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+          inset 0 -1px 0 rgba(15, 23, 42, 0.12);
+      }
+      body[data-stage-backdrop="light"] .lg-dock-tray {
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.64) 0%, rgba(241, 245, 249, 0.36) 54%, rgba(226, 232, 240, 0.46) 100%),
+          rgba(241, 245, 249, 0.56);
+      }
+      body[data-stage-backdrop="light"] .lg-dock-tray-rim {
+        border-color: rgba(15, 23, 42, 0.18);
+        background: radial-gradient(
+          ellipse 68% 105% at var(--lg-dock-px, 50%) var(--lg-dock-py, 26%),
+          rgba(255, 255, 255, calc(0.28 + var(--lg-dock-hg, 0) * 0.22)) 0%,
+          rgba(255, 255, 255, 0) 68%
+        );
+        box-shadow:
+          inset 0 0 0 0.5px rgba(255, 255, 255, 0.72),
+          inset 1.5px 0 5px rgba(56, 189, 248, 0.18),
+          inset -1.5px 0 5px rgba(168, 85, 247, 0.16);
+      }
+      body[data-stage-backdrop="light"] .lg-dock-lens {
+        background:
+          radial-gradient(ellipse 82% 36% at 50% 4%, rgba(255, 255, 255, 0.36) 0%, transparent 56%),
+          color-mix(in srgb, var(--lg-dock-accent, #4f46e5) 12%, rgba(255, 255, 255, 0.14));
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.92),
+          inset 0 -1px 0 rgba(15, 23, 42, 0.08),
+          0 6px 16px color-mix(in srgb, var(--lg-dock-accent, #4f46e5) 18%, rgba(15, 23, 42, 0.08));
+      }
+      body[data-stage-backdrop="light"] .lg-dock-lens-rim {
+        border-color: color-mix(in srgb, var(--lg-dock-accent, #4f46e5) 48%, rgba(15, 23, 42, 0.18));
+        background: radial-gradient(
+          ellipse 66% 38% at var(--lg-dock-lx, 50%) 6%,
+          rgba(255, 255, 255, calc(0.22 + var(--lg-dock-hg, 0) * 0.12)) 0%,
+          rgba(255, 255, 255, 0) 64%
+        );
+        box-shadow:
+          inset 0 0 10px color-mix(in srgb, var(--lg-dock-accent, #4f46e5) 12%, transparent),
+          inset 1.5px 0 4px rgba(56, 189, 248, 0.16),
+          inset -1.5px 0 4px rgba(168, 85, 247, 0.14);
+      }
+      body[data-stage-backdrop="light"] .lg-dock-item {
+        color: #334155 !important;
+      }
+      body[data-stage-backdrop="light"] .lg-dock-item:hover,
+      body[data-stage-backdrop="light"] .lg-dock-item[aria-pressed="true"] {
+        color: color-mix(in srgb, var(--lg-dock-accent, #4f46e5) 64%, #0f172a) !important;
+      }
+      body[data-stage-backdrop="light"] .lg-dock-tooltip {
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(241, 245, 249, 0.88) 100%) !important;
+        border-color: rgba(15, 23, 42, 0.16) !important;
+        color: #0f172a !important;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
       }
     `;
     document.head.appendChild(style);
@@ -276,9 +387,12 @@ export class LiquidGlassDock {
       overflow: "visible",
       transformStyle: "flat",
       willChange: "transform, box-shadow",
-      boxShadow:
-        "0 22px 48px rgba(0, 0, 0, 0.44), inset 0 1px 1px rgba(255, 255, 255, 0.24)",
     });
+    root.style.setProperty("--lg-dock-accent", accentColor);
+    root.style.setProperty(
+      "--lg-dock-prism",
+      Math.min(0.28, Math.max(0, this.cfg.aberration) * 0.24).toFixed(3)
+    );
 
     // Clipped refractive glass tray shell behind dock icons & floating lens
     const trayGlass = document.createElement("div");
@@ -292,8 +406,6 @@ export class LiquidGlassDock {
       pointerEvents: "none",
       zIndex: "0",
       isolation: "isolate",
-      background:
-        "linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(12,14,26,0.22) 100%)",
     });
 
     const trayLens = document.createElement("div");
@@ -311,17 +423,13 @@ export class LiquidGlassDock {
     }
 
     const trayRim = document.createElement("div");
+    trayRim.className = "lg-dock-tray-rim";
     css(trayRim, {
       position: "absolute",
       inset: "0",
       borderRadius: "inherit",
       pointerEvents: "none",
       zIndex: "2",
-      border: "1px solid rgba(255, 255, 255, 0.22)",
-      background:
-        "radial-gradient(circle at 50% 0%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 48%, transparent 78%)",
-      boxShadow:
-        "inset 0 1px 1.5px rgba(255, 255, 255, 0.44), inset 0 -1px 1px rgba(0, 0, 0, 0.2)",
     });
 
     const traySvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -353,10 +461,6 @@ export class LiquidGlassDock {
       zIndex: "2",
       transformOrigin: "center bottom",
       overflow: "hidden",
-      background:
-        "linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.03) 100%)",
-      boxShadow:
-        "0 10px 26px rgba(0, 0, 0, 0.32), inset 0 1px 1.5px rgba(255, 255, 255, 0.65), inset 0 -1px 1px rgba(0, 0, 0, 0.16)",
       willChange: "transform",
       isolation: "isolate",
     });
@@ -376,15 +480,13 @@ export class LiquidGlassDock {
     }
 
     const lensRim = document.createElement("div");
+    lensRim.className = "lg-dock-lens-rim";
     css(lensRim, {
       position: "absolute",
       inset: "0",
       borderRadius: "inherit",
       pointerEvents: "none",
       zIndex: "2",
-      border: "1px solid rgba(255, 255, 255, 0.36)",
-      background:
-        "radial-gradient(circle at 50% 14%, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.07) 44%, transparent 76%)",
     });
 
     const placeholderSvg = document.createElementNS(
@@ -781,28 +883,15 @@ export class LiquidGlassDock {
     const rootW = Math.max(1, this.root.offsetWidth);
     const lx = ((lensX + dragBias + this.cfg.itemSize / 2) / rootW - 0.5) * 1.6;
     const pct = Math.max(12, Math.min(88, ((lensX + dragBias + this.cfg.itemSize / 2) / rootW) * 100));
-    const prismAlpha = Math.min(0.32, Math.max(0, this.cfg.aberration) * 0.18);
+    const prismAlpha = Math.min(0.28, Math.max(0, this.cfg.aberration) * 0.24);
 
-    this.trayRim.style.background = `radial-gradient(circle at ${pct.toFixed(
-      1
-    )}% ${(50 + this.pointerNy * 28).toFixed(
-      1
-    )}%, rgba(255,255,255,${(0.2 + hg * 0.14).toFixed(3)}) 0%, rgba(255,255,255,0.04) 46%, transparent 78%)`;
-
-    this.lensRim.style.background = `radial-gradient(circle at ${(
-      50 +
-      lx * 24
-    ).toFixed(1)}% 14%, rgba(255,255,255,${(0.36 + hg * 0.16).toFixed(
-      3
-    )}) 0%, rgba(255,255,255,0.06) 46%, transparent 76%)`;
-    this.lensRim.style.boxShadow =
-      prismAlpha > 0.005
-        ? `inset 0 0 20px color-mix(in srgb, ${
-            this.cfg.accentColor
-          } 24%, transparent), inset 1.5px 0 7px rgba(56, 189, 248, ${prismAlpha.toFixed(
-            3
-          )}), inset -1.5px 0 7px rgba(192, 132, 252, ${prismAlpha.toFixed(3)})`
-        : `inset 0 0 20px color-mix(in srgb, ${this.cfg.accentColor} 24%, transparent)`;
+    // Update GPU-composited optical CSS custom properties so Dark & Light themes stay synced
+    this.root.style.setProperty("--lg-dock-px", `${pct.toFixed(1)}%`);
+    this.root.style.setProperty("--lg-dock-py", `${(50 + this.pointerNy * 28).toFixed(1)}%`);
+    this.root.style.setProperty("--lg-dock-lx", `${(50 + lx * 24).toFixed(1)}%`);
+    this.root.style.setProperty("--lg-dock-hg", hg.toFixed(3));
+    this.root.style.setProperty("--lg-dock-prism", prismAlpha.toFixed(3));
+    this.root.style.setProperty("--lg-dock-accent", this.cfg.accentColor);
 
     if (this.lensFilter) {
       this.lensFilter.setSpecularLight(lx, -0.72 + this.pointerNy * 0.25);

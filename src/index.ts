@@ -55,6 +55,7 @@ export { LiquidGlassSelectMenu } from "./components/selectMenu.ts";
 export { LiquidGlassDropdownMenu } from "./components/dropdownMenu.ts";
 export { LiquidGlassPopoverMenu } from "./components/popoverMenu.ts";
 export { LiquidGlassExpandableCard } from "./components/expandableCard.ts";
+export { LiquidGlassNavPill } from "./components/navPill.ts";
 export { LiquidGlassNavbar } from "./components/navbar.ts";
 export { LiquidGlassToolbar } from "./components/toolbar.ts";
 export { LiquidGlassBottomSheet } from "./components/bottomSheet.ts";
@@ -127,6 +128,29 @@ export type {
   NavbarScrollState,
   ToolbarPlacementResult,
 } from "./core/ChromeUtils.ts";
+export {
+  NAVPILL_LIQUID_SPRINGS,
+  createNavPillScrollState,
+  stepNavPillScrollState,
+  computeNavPillMorphFrame,
+  computeNavPillWidthSpringParams,
+  computeNavPillLengthStretch,
+  computeNavPillProgressFromWidth,
+  computeNavPillExpandedWidth,
+  resolveCollapsedIcon,
+  stepNavPillFocusIndex,
+  boundaryNavPillFocusIndex,
+} from "./core/NavPillUtils.ts";
+export type {
+  NavPillItemDescriptor,
+  NavPillScrollTrackerState,
+  NavPillScrollConfig,
+  NavPillScrollAction,
+  NavPillScrollStepResult,
+  NavPillMorphFrame,
+  NavPillWidthSpringMode,
+  CollapsedIconResolution,
+} from "./core/NavPillUtils.ts";
 export {
   DEFAULT_PERF_CONFIG,
   normalizePerformanceMode,
@@ -415,6 +439,10 @@ export type {
   PopoverMenuItem,
   PopoverMenuOptions,
   ExpandableCardOptions,
+  NavPillItem,
+  NavPillLabelMode,
+  NavPillAlign,
+  NavPillOptions,
   NavbarLinkItem,
   NavbarOptions,
   ToolbarActionItem,

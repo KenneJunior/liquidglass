@@ -1625,3 +1625,94 @@ export interface TabsOptions extends Omit<LiquidGlassOptions, "shape"> {
   /** Fired whenever the active tab changes */
   onChange?: (id: string, item: TabItem, index: number) => void;
 }
+
+/** Single navigation item descriptor for LiquidGlassNavPill */
+export interface NavPillItem {
+  /** Unique identifier returned by onSelect / getActiveId() */
+  id: string;
+  /** Accessible name and optional visible label */
+  label: string;
+  /** Inline SVG or HTML icon markup rendered inside the nav button */
+  icon: string;
+  /** Disable selecting this item */
+  disabled?: boolean;
+}
+
+export type { NavPillLabelMode, NavPillAlign, NavPillCollapseAlign } from "../core/NavPillUtils.ts";
+
+/**
+ * Configuration for LiquidGlassNavPill (scroll-reactive bottom navigation pill
+ * that shrinks horizontally to a single configurable icon on scroll down and
+ * expands back in width to reveal all navigation items on scroll up).
+ */
+export interface NavPillOptions extends Omit<LiquidGlassOptions, "shape"> {
+  /** Navigation items displayed when expanded */
+  items: NavPillItem[];
+  /** Currently active item id (defaults to first enabled item) */
+  activeId?: string;
+  /**
+   * Item id whose icon is shown when collapsed (e.g. 'home'), or '__active__'
+   * to dynamically display the currently selected item's icon.
+   * Defaults to 'home' if present, otherwise the active item.
+   */
+  collapsedItemId?: string;
+  /**
+   * Optional custom inline SVG/HTML icon override shown when collapsed.
+   * When set, takes precedence over `collapsedItemId`.
+   */
+  collapsedIcon?: string;
+  /** Accessible label for the collapsed single-icon expand button */
+  collapsedAriaLabel?: string;
+  /** Initial collapsed state. Default: false (expanded) */
+  collapsed?: boolean;
+  /** Horizontal alignment inside its mount slot when expanded. Default: 'center' */
+  align?: "center" | "left" | "right";
+  /**
+   * Horizontal edge to smoothly slide to when collapsed/minified.
+   * Use `'same'` to stay aligned with `align`, or `'left' | 'center' | 'right'`
+   * to glide horizontally as the pill shrinks. Default: 'same'
+   */
+  collapseAlign?: "same" | "left" | "center" | "right";
+  /** Label visibility mode when expanded. Default: 'none' (icons only) */
+  labelMode?: "none" | "active" | "always";
+  /** Outer pill height (and collapsed circle diameter) in px. Default: 58 */
+  height?: number;
+  /** Inner horizontal padding in px when expanded. Default: 7 */
+  paddingX?: number;
+  /** Gap between nav item buttons in px. Default: 4 */
+  itemGap?: number;
+  /** Minimum expanded item button width in px. Default: 46 */
+  minItemWidth?: number;
+  /** Morph spring duration in ms. Default: 420 */
+  duration?: number;
+  /** Optional explicit width spring stiffness override (80–1200). */
+  springStiffness?: number;
+  /** Optional explicit width spring damping override (8–80). */
+  springDamping?: number;
+  /** Volume-preserving horizontal stretch elasticity during morphs (0–0.08). Default: 0.032 */
+  elasticity?: number;
+  /** Automatically shrink on scroll down and expand on scroll up. Default: true */
+  autoCollapse?: boolean;
+  /** Scroll container element or window to observe for scroll direction */
+  scrollTarget?: HTMLElement | Window | null;
+  /** Downward scroll distance in px before shrinking. Default: 36 */
+  scrollDownThreshold?: number;
+  /** Upward scroll distance in px before expanding. Default: 22 */
+  scrollUpThreshold?: number;
+  /** Always expand when scrollTop is at or below this offset in px. Default: 28 */
+  topRevealOffset?: number;
+  /** Collapse back to single icon when pressing Escape inside expanded pill. Default: true */
+  closeOnEscape?: boolean;
+  /** Accent hex/CSS color for active indicator & focus ring. Default: '#818cf8' */
+  accentColor?: string;
+  /** Translucent glass background tint opacity (0–0.45). Default: 0.14 */
+  tintOpacity?: number;
+  /** Accessible label for the <nav> landmark. Default: 'Bottom navigation' */
+  ariaLabel?: string;
+  /** Fired when a navigation item is selected */
+  onSelect?: (id: string, item: NavPillItem, index: number) => void;
+  /** Fired immediately when collapsed/expanded state changes */
+  onStateChange?: (collapsed: boolean, reason: "scroll" | "click" | "keyboard" | "api") => void;
+  /** Fired after the width-morph spring animation finishes */
+  onComplete?: (collapsed: boolean) => void;
+}

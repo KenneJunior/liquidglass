@@ -25,6 +25,7 @@ import type {
   MetaballClusterOptions,
   ModalOptions,
   NavbarOptions,
+  NavPillOptions,
   PerformanceMode,
   PerformanceSnapshot,
   PillOptions,
@@ -63,6 +64,7 @@ import { LiquidGlassSelectMenu } from "../components/selectMenu.ts";
 import { LiquidGlassDropdownMenu } from "../components/dropdownMenu.ts";
 import { LiquidGlassPopoverMenu } from "../components/popoverMenu.ts";
 import { LiquidGlassExpandableCard } from "../components/expandableCard.ts";
+import { LiquidGlassNavPill } from "../components/navPill.ts";
 import { LiquidGlassNavbar } from "../components/navbar.ts";
 import { LiquidGlassToolbar } from "../components/toolbar.ts";
 import { LiquidGlassBottomSheet } from "../components/bottomSheet.ts";
@@ -581,6 +583,7 @@ export class LiquidGlass {
       html[data-lg-reduced-motion="true"] :where([data-lg-surface]),
       html[data-lg-reduced-motion="true"] :where([data-lg-surface]) > .liquid-glass-inner,
       html[data-lg-reduced-motion="true"] .lg-expandable-card *,
+      html[data-lg-reduced-motion="true"] .lg-navpill *,
       html[data-lg-reduced-motion="true"] .lg-navbar-root * {
         transition: none !important;
         animation-duration: 0.01ms !important;
@@ -589,6 +592,7 @@ export class LiquidGlass {
         :where([data-lg-surface]),
         :where([data-lg-surface]) > .liquid-glass-inner,
         .lg-expandable-card *,
+        .lg-navpill *,
         .lg-navbar-root * {
           transition-duration: 0.01ms !important;
           animation-duration: 0.01ms !important;
@@ -734,6 +738,184 @@ export class LiquidGlass {
       }
       .lg-exp-stagger-item {
         transform-origin: center top;
+      }
+
+      /* ── Scroll-Reactive Width-Morphing Bottom Nav Pill ───── */
+      .lg-navpill {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        overflow: hidden;
+        height: var(--lg-navpill-h, 58px);
+        border-radius: 9999px;
+        background:
+          linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 44%, rgba(8, 12, 24, 0.18) 100%),
+          rgba(12, 16, 30, calc(0.28 + var(--lg-navpill-tint, 0.14) * 1.15));
+        backdrop-filter: blur(18px) saturate(165%) brightness(1.04);
+        -webkit-backdrop-filter: blur(18px) saturate(165%) brightness(1.04);
+        border: 1px solid rgba(255, 255, 255, 0.30);
+        box-shadow:
+          0 22px 48px rgba(0, 0, 0, 0.44),
+          0 6px 16px rgba(0, 0, 0, 0.24),
+          inset 0 1px 0.5px rgba(255, 255, 255, 0.50),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+        color: #f8fafc;
+        box-sizing: border-box;
+        user-select: none;
+        -webkit-user-select: none;
+        transform-origin: center center;
+        will-change: width, transform;
+        transition: border-color 0.22s ease, box-shadow 0.22s ease;
+      }
+      .lg-navpill-rim {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        pointer-events: none;
+        z-index: 2;
+        background: radial-gradient(
+          ellipse 68% 95% at var(--lg-navpill-px, 50%) var(--lg-navpill-py, 22%),
+          rgba(255, 255, 255, calc(0.24 + var(--lg-navpill-hg, 0) * 0.22)) 0%,
+          rgba(255, 255, 255, 0.05) 48%,
+          transparent 78%
+        );
+        box-shadow:
+          inset 1.5px 0 5px rgba(56, 189, 248, var(--lg-navpill-prism, 0.11)),
+          inset -1.5px 0 5px rgba(192, 132, 252, var(--lg-navpill-prism, 0.11)),
+          inset 0 1px 1px rgba(255, 255, 255, calc(0.34 + var(--lg-navpill-hg, 0) * 0.20));
+      }
+      .lg-navpill .liquid-glass-inner,
+      .lg-navpill .lg-caustic-layer {
+        border-radius: inherit;
+      }
+      .lg-navpill:hover {
+        border-color: rgba(255, 255, 255, 0.46);
+      }
+      .lg-navpill.is-collapsed {
+        cursor: pointer;
+        border-color: color-mix(in srgb, var(--lg-navpill-accent, #818cf8) 52%, rgba(255, 255, 255, 0.44));
+        box-shadow:
+          0 20px 42px rgba(0, 0, 0, 0.46),
+          0 6px 14px rgba(0, 0, 0, 0.24),
+          inset 0 1px 1px rgba(255, 255, 255, 0.56),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.14);
+      }
+      .lg-navpill-items {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        gap: var(--lg-navpill-gap, 4px);
+        width: max-content;
+        height: calc(100% - 10px);
+        transform: translate3d(-50%, -50%, 0);
+        transform-origin: center center;
+        will-change: transform, opacity;
+      }
+      .lg-navpill-indicator {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        height: 100%;
+        border-radius: 9999px;
+        pointer-events: none;
+        z-index: 0;
+        background:
+          radial-gradient(ellipse 90% 70% at 50% 8%, rgba(255, 255, 255, 0.36) 0%, transparent 62%),
+          color-mix(in srgb, var(--lg-navpill-accent, #818cf8) 38%, rgba(255, 255, 255, 0.18));
+        border: 1px solid color-mix(in srgb, var(--lg-navpill-accent, #818cf8) 62%, rgba(255, 255, 255, 0.46));
+        box-shadow:
+          inset 0 1px 0.5px rgba(255, 255, 255, 0.56),
+          inset 0 -1px 0 rgba(255, 255, 255, 0.12),
+          0 6px 16px color-mix(in srgb, var(--lg-navpill-accent, #818cf8) 36%, transparent);
+        transform-origin: center center;
+        will-change: transform, width, opacity;
+      }
+      .lg-navpill-item {
+        position: relative;
+        z-index: 1;
+        min-width: var(--lg-navpill-item-min-w, 46px);
+        height: 100%;
+        padding: 0 11px;
+        border: 0;
+        border-radius: 9999px;
+        background: transparent;
+        color: rgba(241, 245, 249, 0.78);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        font: 600 12.5px/1 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+        cursor: pointer;
+        will-change: transform, opacity;
+        transition: color 0.18s ease;
+      }
+      .lg-navpill-item:hover:not(:disabled) {
+        color: #ffffff;
+      }
+      .lg-navpill-item.is-active {
+        color: #ffffff;
+      }
+      .lg-navpill-item:disabled {
+        opacity: 0.38;
+        cursor: not-allowed;
+      }
+      .lg-navpill-item:focus-visible,
+      .lg-navpill-collapsed-btn:focus-visible {
+        outline: 2px solid var(--lg-navpill-accent, #818cf8);
+        outline-offset: -2px;
+      }
+      .lg-navpill-icon,
+      .lg-navpill-collapsed-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        flex-shrink: 0;
+        font-size: 16px;
+        line-height: 1;
+      }
+      .lg-navpill-icon svg,
+      .lg-navpill-collapsed-icon svg {
+        width: 20px;
+        height: 20px;
+        display: block;
+      }
+      .lg-navpill-icon i,
+      .lg-navpill-collapsed-icon i {
+        line-height: 1;
+        display: block;
+      }
+      .lg-navpill-label {
+        line-height: 1;
+        white-space: nowrap;
+      }
+      .lg-navpill-collapsed-btn {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 5;
+        width: var(--lg-navpill-h, 58px);
+        height: var(--lg-navpill-h, 58px);
+        border: 0;
+        border-radius: 9999px;
+        background: transparent;
+        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transform: translate3d(-50%, -50%, 0);
+        transform-origin: center center;
+        will-change: transform, opacity;
+      }
+      .lg-navpill-collapsed-btn:active {
+        transform: translate3d(-50%, -50%, 0) scale(0.92);
       }
 
       /* ── Responsive Navbar & Drawer ───────────────────────── */
@@ -1981,6 +2163,19 @@ export class LiquidGlass {
             ? document.querySelector<HTMLElement>(container)!
             : container;
     return new LiquidGlassExpandableCard(el, options);
+  }
+
+  /** Create a scroll-reactive width-morphing LiquidGlassNavPill inside `container`. */
+  static createNavPill(
+    container: string | HTMLElement,
+    options: NavPillOptions
+  ): LiquidGlassNavPill {
+    this.injectBaseStyles();
+    const el =
+      typeof container === "string"
+        ? document.querySelector<HTMLElement>(container)!
+        : container;
+    return new LiquidGlassNavPill(el, options);
   }
 
   /** Create a sticky scroll-reactive LiquidGlassNavbar inside `container`. */
