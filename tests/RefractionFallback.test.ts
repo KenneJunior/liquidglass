@@ -261,3 +261,46 @@ test("library components and ShatterEngine honor isReducedMotionActive instead o
   }
 });
 
+test("computeFallbackLensStyle emits intermediate meniscusScale and opposite-edge causticGradient", () => {
+  const input = {
+    blur: 9,
+    saturation: 1.45,
+    brightness: 1.0,
+    refractiveIndex: 1.85,
+    refractionScale: 1.65,
+    bezelWidth: 30,
+    glassThickness: 140,
+    specularAlpha: 0.78,
+    aberration: 0.65,
+    aimX: 0.6,
+    aimY: -0.5,
+  };
+
+  const safariDark = computeFallbackLensStyle({
+    ...input,
+    engine: "webkit-safari",
+    theme: "dark",
+  });
+  const firefoxLight = computeFallbackLensStyle({
+    ...input,
+    engine: "gecko-firefox",
+    theme: "light",
+  });
+
+  assert.ok(
+    safariDark.meniscusScale > 1.0 && safariDark.meniscusScale < safariDark.rimScale,
+    `Expected meniscusScale (${safariDark.meniscusScale}) between 1.0 and rimScale (${safariDark.rimScale})`
+  );
+  assert.match(safariDark.causticGradient, /radial-gradient/);
+  assert.ok(
+    firefoxLight.meniscusScale > 1.0 && firefoxLight.meniscusScale < firefoxLight.rimScale
+  );
+  assert.match(firefoxLight.causticGradient, /radial-gradient/);
+
+  const fallbackHelper = fs.readFileSync(
+    path.resolve("src/components/surfaceFallback.ts"),
+    "utf8"
+  );
+  assert.ok(fallbackHelper.includes("lg-fallback-meniscus"));
+  assert.ok(fallbackHelper.includes("lg-fallback-caustic"));
+});
