@@ -7,6 +7,7 @@ import {
   computeFallbackLensStyle,
   computeScaledBakeDimensions,
   detectBackdropEngine,
+  getFallbackEngineProfile,
   getForceFallbackPreview,
   setForceFallbackPreview,
 } from "../src/core/RefractionFallback.ts";
@@ -115,4 +116,58 @@ test("surface.ts never strips SVG filter solely due to Eco tier", () => {
     false,
     "setPerformanceTierChanged must not delete _filter in Eco tier"
   );
+});
+
+test("getFallbackEngineProfile calibrates Safari and Firefox differently for visual parity", () => {
+  const safari = getFallbackEngineProfile("webkit-safari");
+  const firefox = getFallbackEngineProfile("gecko-firefox");
+  const chromium = getFallbackEngineProfile("chromium-svg");
+
+  assert.equal(safari.prefersWebkitMask, true);
+  assert.equal(firefox.prefersWebkitMask, false);
+  assert.ok(safari.blurFactor > chromium.blurFactor);
+  assert.ok(firefox.blurFactor < chromium.blurFactor);
+  assert.ok(firefox.rimContrast >= safari.rimContrast);
+  assert.ok(firefox.rimScaleFactor > chromium.rimScaleFactor);
+});
+
+test("computeFallbackLensStyle adapts bevel, meniscus, grain, and bezel size for small pills and light theme", () => {
+  const baseInput = {
+    blur: 10,
+    saturation: 1.4,
+    brightness: 1.0,
+    refractiveIndex: 1.65,
+    refractionScale: 1.5,
+    bezelWidth: 32,
+    glassThickness: 180,
+    specularAlpha: 0.72,
+    aberration: 0.6,
+    grain: 0.5,
+    aimX: 0.25,
+    aimY: -0.4,
+  };
+
+  const safariDark = computeFallbackLensStyle({
+    ...baseInput,
+    engine: "webkit-safari",
+    theme: "dark",
+  });
+  const firefoxLight = computeFallbackLensStyle({
+    ...baseInput,
+    engine: "gecko-firefox",
+    theme: "light",
+    elementMinDim: 36,
+  });
+
+  assert.equal(safariDark.engine, "webkit-safari");
+  assert.equal(safariDark.prefersWebkitMask, true);
+  assert.match(safariDark.bevelGradient, /conic-gradient/);
+  assert.match(safariDark.innerMeniscusFilter, /blur\(/);
+  assert.match(safariDark.meniscusShadow, /rgba\(2,6,23/);
+  assert.ok(safariDark.grainOpacity > 0 && safariDark.grainOpacity <= 0.22);
+
+  assert.equal(firefoxLight.engine, "gecko-firefox");
+  assert.equal(firefoxLight.prefersWebkitMask, false);
+  assert.match(firefoxLight.meniscusShadow, /rgba\(15,23,42/);
+  assert.ok(firefoxLight.bezelPx <= 12, `Expected small-pill bezel cap <= 12, got ${firefoxLight.bezelPx}`);
 });

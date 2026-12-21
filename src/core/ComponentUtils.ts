@@ -6,6 +6,8 @@
  * thoroughly unit-tested in Node.
  */
 
+import { toSpringTuple } from "./Spring.ts";
+
 export type ButtonVariant = "glass" | "primary" | "accent" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
@@ -183,21 +185,22 @@ export interface ToastStackTransitionSpec {
   springLayoutY: readonly [number, number];
 }
 
+/** @deprecated Prefer `SPRING_PRESETS` / `toSpringTuple` for new components. */
 export const TOAST_LIQUID_SPRINGS = {
-  enterY: [285, 16.5] as const,
-  enterX: [310, 18] as const,
-  layoutY: [265, 17] as const,
-  scale: [305, 16] as const,
-  opacity: [310, 26] as const,
-  evictY: [215, 18.5] as const,
-  evictScale: [240, 20] as const,
-  evictOpacity: [210, 24] as const,
-  refr: [155, 11] as const,
-  tilt: [170, 22] as const,
-  trans: [195, 22] as const,
-  glow: [280, 15] as const,
-  squish: [360, 13.5] as const,
-  stretch: [255, 13.5] as const,
+  enterY: toSpringTuple("gentle", 0.95, 0.59),
+  enterX: toSpringTuple("gentle", 1.03, 0.64),
+  layoutY: toSpringTuple("gentle", 0.88, 0.61),
+  scale: toSpringTuple("gentle", 1.02, 0.57),
+  opacity: toSpringTuple("gentle", 1.03, 0.93),
+  evictY: toSpringTuple("gentle", 0.72, 0.66),
+  evictScale: toSpringTuple("gentle", 0.8, 0.71),
+  evictOpacity: toSpringTuple("gentle", 0.7, 0.86),
+  refr: toSpringTuple("gentle", 0.52, 0.39),
+  tilt: toSpringTuple("gentle", 0.57, 0.79),
+  trans: toSpringTuple("gentle", 0.65, 0.79),
+  glow: toSpringTuple("gentle", 0.93, 0.54),
+  squish: toSpringTuple("bouncy", 0.95, 0.61),
+  stretch: toSpringTuple("gentle", 0.85, 0.48),
 } as const;
 
 /**
@@ -277,35 +280,37 @@ export function computeToastStackTransition(
   }
 }
 
+/** @deprecated Prefer `SPRING_PRESETS` / `toSpringTuple` for new components. */
 export const DOCK_LIQUID_SPRINGS = {
-  lensX: [430, 22] as const,
-  lensScale: [460, 23] as const,
-  lensPress: [420, 14] as const,
-  lensStretch: [300, 12] as const,
-  lensSkew: [320, 16] as const,
-  dragBias: [360, 20] as const,
-  refr: [190, 13] as const,
-  glow: [320, 16] as const,
-  trayTilt: [190, 24] as const,
-  trayLift: [240, 21] as const,
-  tooltipX: [500, 28] as const,
-  tooltipPop: [460, 22] as const,
-  itemScale: [460, 21] as const,
-  itemLift: [460, 21] as const,
-  itemShift: [420, 24] as const,
+  lensX: toSpringTuple("snappy", 0.93, 0.69),
+  lensScale: toSpringTuple("snappy", 1.0, 0.72),
+  lensPress: toSpringTuple("snappy", 0.91, 0.44),
+  lensStretch: toSpringTuple("gentle", 1.0, 0.43),
+  lensSkew: toSpringTuple("gentle", 1.07, 0.57),
+  dragBias: toSpringTuple("bouncy", 0.95, 0.91),
+  refr: toSpringTuple("gentle", 0.63, 0.46),
+  glow: toSpringTuple("gentle", 1.07, 0.57),
+  trayTilt: toSpringTuple("gentle", 0.63, 0.86),
+  trayLift: toSpringTuple("gentle", 0.8, 0.75),
+  tooltipX: toSpringTuple("crisp", 0.96, 0.67),
+  tooltipPop: toSpringTuple("snappy", 1.0, 0.69),
+  itemScale: toSpringTuple("snappy", 1.0, 0.66),
+  itemLift: toSpringTuple("snappy", 1.0, 0.66),
+  itemShift: toSpringTuple("snappy", 0.91, 0.75),
 } as const;
 
+/** @deprecated Prefer `SPRING_PRESETS` / `toSpringTuple` for new components. */
 export const MODAL_LIQUID_SPRINGS = {
-  openEnter: [255, 21.5] as const,
-  openExit: [205, 25.5] as const,
-  opacityEnter: [285, 28] as const,
-  opacityExit: [225, 28] as const,
-  refr: [145, 13] as const,
-  tilt: [165, 23] as const,
-  trans: [185, 23] as const,
-  glow: [280, 16] as const,
-  squish: [350, 15] as const,
-  stretch: [260, 15] as const,
+  openEnter: toSpringTuple("gentle", 0.85, 0.77),
+  openExit: toSpringTuple("gentle", 0.68, 0.91),
+  opacityEnter: toSpringTuple("gentle", 0.95, 1.0),
+  opacityExit: toSpringTuple("gentle", 0.75, 1.0),
+  refr: toSpringTuple("gentle", 0.48, 0.46),
+  tilt: toSpringTuple("gentle", 0.55, 0.82),
+  trans: toSpringTuple("gentle", 0.62, 0.82),
+  glow: toSpringTuple("gentle", 0.93, 0.57),
+  squish: toSpringTuple("sheet", 1.03, 0.5),
+  stretch: toSpringTuple("gentle", 0.87, 0.54),
 } as const;
 
 export interface DockPressImpulse {
@@ -333,20 +338,21 @@ export function computeDockPressImpulse(
   };
 }
 
+/** @deprecated Prefer `SPRING_PRESETS` / `toSpringTuple` for new components. */
 export const MENU_LIQUID_SPRINGS = {
-  morphOpen: [280, 20.5] as const,
-  morphClose: [245, 26] as const,
-  refr: [155, 12] as const,
-  pressSquish: [380, 14] as const,
-  stretch: [275, 14] as const,
-  tilt: [175, 23] as const,
-  trans: [195, 23] as const,
-  glow: [290, 16] as const,
-  highlightY: [430, 26] as const,
-  highlightH: [420, 28] as const,
-  highlightAlpha: [340, 24] as const,
-  highlightStretch: [380, 18] as const,
-  chevron: [320, 20] as const,
+  morphOpen: toSpringTuple("bouncy", 0.74, 0.93),
+  morphClose: toSpringTuple("gentle", 0.82, 0.93),
+  refr: toSpringTuple("gentle", 0.52, 0.43),
+  pressSquish: toSpringTuple("bouncy", 1.0, 0.64),
+  stretch: toSpringTuple("gentle", 0.92, 0.5),
+  tilt: toSpringTuple("gentle", 0.58, 0.82),
+  trans: toSpringTuple("gentle", 0.65, 0.82),
+  glow: toSpringTuple("gentle", 0.97, 0.57),
+  highlightY: toSpringTuple("snappy", 0.93, 0.81),
+  highlightH: toSpringTuple("snappy", 0.91, 0.88),
+  highlightAlpha: toSpringTuple("sheet", 1.0, 0.8),
+  highlightStretch: toSpringTuple("bouncy", 1.0, 0.82),
+  chevron: toSpringTuple("gentle", 1.07, 0.71),
 } as const;
 
 export interface MenuMorphInput {
@@ -450,16 +456,17 @@ export function computeModalLockedBounce(
   };
 }
 
+/** @deprecated Prefer `SPRING_PRESETS` / `toSpringTuple` for new components. */
 export const SEGMENTED_LIQUID_SPRINGS = {
-  x: [380, 17.5] as const,
-  w: [360, 16.5] as const,
-  dragX: [600, 25] as const,
-  stretch: [260, 9.2] as const,
-  refr: [200, 12.5] as const,
-  press: [360, 11.2] as const,
-  bias: [300, 15] as const,
-  skew: [280, 12.5] as const,
-  glass: [250, 22] as const,
+  x: toSpringTuple("bouncy", 1.0, 0.8),
+  w: toSpringTuple("bouncy", 0.95, 0.75),
+  dragX: toSpringTuple("crisp", 1.15, 0.6),
+  stretch: toSpringTuple("gentle", 0.87, 0.33),
+  refr: toSpringTuple("gentle", 0.67, 0.45),
+  press: toSpringTuple("bouncy", 0.95, 0.51),
+  bias: toSpringTuple("gentle", 1.0, 0.54),
+  skew: toSpringTuple("gentle", 0.93, 0.45),
+  glass: toSpringTuple("gentle", 0.83, 0.79),
 } as const;
 
 export interface SegmentedMetric {
@@ -610,11 +617,12 @@ export function normalizeStageBackdropMode(raw: unknown): StageBackdropMode {
 
 // ── Split Action Button Kinematics ────────────────────────────────────────────
 
+/** @deprecated Prefer `SPRING_PRESETS` / `toSpringTuple` for new components. */
 export const SPLIT_ACTION_LIQUID_SPRINGS = {
-  merge: [315, 16.5] as const,
-  squish: [430, 18] as const,
-  refr: [200, 13.5] as const,
-  glow: [290, 17] as const,
+  merge: toSpringTuple("gentle", 1.05, 0.59),
+  squish: toSpringTuple("snappy", 0.93, 0.56),
+  refr: toSpringTuple("gentle", 0.67, 0.48),
+  glow: toSpringTuple("gentle", 0.97, 0.61),
 } as const;
 
 export interface SplitMergeInput {
@@ -681,12 +689,13 @@ export function computeSplitMergeGeometry(
 
 // ── Slide To Confirm Kinematics ───────────────────────────────────────────────
 
+/** @deprecated Prefer `SPRING_PRESETS` / `toSpringTuple` for new components. */
 export const SLIDE_CONFIRM_LIQUID_SPRINGS = {
-  pos: [330, 21] as const,
-  squish: [420, 17] as const,
-  stretch: [290, 14] as const,
-  refr: [195, 13.5] as const,
-  glow: [280, 18] as const,
+  pos: toSpringTuple("sheet", 0.97, 0.7),
+  squish: toSpringTuple("snappy", 0.91, 0.53),
+  stretch: toSpringTuple("gentle", 0.97, 0.5),
+  refr: toSpringTuple("gentle", 0.65, 0.48),
+  glow: toSpringTuple("gentle", 0.93, 0.64),
 } as const;
 
 /**
@@ -722,14 +731,15 @@ export function shouldConfirmSlide(
 
 // ── Floating Select / Dropdown / Popover Menu Placement ───────────────────────
 
+/** @deprecated Prefer `SPRING_PRESETS` / `toSpringTuple` for new components. */
 export const POPOVER_LIQUID_SPRINGS = {
-  openEnter: [315, 19.5] as const,
-  openExit: [260, 24] as const,
-  highlightY: [430, 26] as const,
-  highlightH: [420, 28] as const,
-  highlightAlpha: [340, 24] as const,
-  chevron: [330, 21] as const,
-  refr: [190, 13] as const,
+  openEnter: toSpringTuple("gentle", 1.05, 0.7),
+  openExit: toSpringTuple("gentle", 0.87, 0.86),
+  highlightY: toSpringTuple("snappy", 0.93, 0.81),
+  highlightH: toSpringTuple("snappy", 0.91, 0.88),
+  highlightAlpha: toSpringTuple("sheet", 1.0, 0.8),
+  chevron: toSpringTuple("sheet", 0.97, 0.7),
+  refr: toSpringTuple("gentle", 0.63, 0.46),
 } as const;
 
 export interface FloatingPlacementInput {

@@ -3,8 +3,22 @@
  * Import from `@kennejunior/liquidglass/core` for a lightweight tree-shakeable subset.
  */
 
-export { LruCache } from "./LruCache.ts";
-export type { LruCacheStats } from "./LruCache.ts";
+export {
+  LruCache,
+  OpticalMapCache,
+  isBlobObjectUrl,
+  safeRevokeObjectUrl,
+  serializeOpticalMapKey,
+} from "./LruCache.ts";
+export type {
+  LruCacheStats,
+  OpticalShapeKind,
+  OpticalTierKind,
+  OpticalMapKeyInput,
+  OpticalMapCacheStats,
+  OpticalMapLease,
+  OpticalMapCacheOptions,
+} from "./LruCache.ts";
 export {
   DEFAULT_LIGHT_SOURCE,
   computeCausticProjection,
@@ -30,6 +44,7 @@ export {
   computeEcoRefractionProfile,
   computeScaledBakeDimensions,
   detectBackdropEngine,
+  getFallbackEngineProfile,
   computeFallbackLensStyle,
   getForceFallbackPreview,
   setForceFallbackPreview,
@@ -37,6 +52,8 @@ export {
 export type {
   BackdropEngine,
   EcoRefractionProfile,
+  FallbackThemeMode,
+  FallbackEngineProfile,
   FallbackLensInput,
   FallbackLensStyle,
 } from "./RefractionFallback.ts";
@@ -46,5 +63,26 @@ export {
   computeSafeChromaticSpread,
 } from "./OpticsMath.ts";
 export type { TiltSpringProfile } from "./OpticsMath.ts";
-export { Spring } from "./Spring.ts";
+export {
+  Spring,
+  SPRING_PRESETS,
+  resolveSpringPreset,
+  sampleDampedSpring,
+  toSpringTuple,
+} from "./Spring.ts";
+export type { SpringPresetName, SpringPresetSpec } from "./Spring.ts";
+export {
+  normalizeSnapPoints,
+  computeSheetSnapTarget,
+  computeTooltipPosition,
+  stepTabIndex,
+  boundaryTabIndex,
+} from "./PrimitivesUtils.ts";
+export type {
+  TooltipPlacement,
+  RectLike,
+  SheetSnapResult,
+  TooltipPositionResult,
+} from "./PrimitivesUtils.ts";
 export { MathUtils } from "./Mathutils.ts";
+

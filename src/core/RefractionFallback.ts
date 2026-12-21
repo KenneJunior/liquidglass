@@ -29,6 +29,18 @@ export interface EcoRefractionProfile {
   minBakeDim: number;
 }
 
+export type FallbackThemeMode = "dark" | "light";
+
+export interface FallbackEngineProfile {
+  engine: BackdropEngine;
+  blurFactor: number;
+  saturationFactor: number;
+  rimScaleFactor: number;
+  prefersWebkitMask: boolean;
+  rimContrast: number;
+  dualRimEnabled: boolean;
+}
+
 export interface FallbackLensInput {
   blur: number;
   saturation: number;
@@ -38,6 +50,10 @@ export interface FallbackLensInput {
   bezelWidth: number;
   specularAlpha: number;
   aberration: number;
+  glassThickness?: number;
+  grain?: number;
+  elementMinDim?: number;
+  theme?: FallbackThemeMode;
   borderRadiusPx?: number;
   aimX?: number;
   aimY?: number;
@@ -45,10 +61,13 @@ export interface FallbackLensInput {
 }
 
 export interface FallbackLensStyle {
+  engine: BackdropEngine;
   /** Base CSS backdrop-filter for the glass interior. */
   baseBackdropFilter: string;
   /** Magnified CSS backdrop-filter used on the perimeter lens ring. */
   rimBackdropFilter: string;
+  /** Secondary inner meniscus backdrop-filter string for dual-ring depth. */
+  innerMeniscusFilter: string;
   /** Scale transform applied to the perimeter lens ring to bend edges visibly. */
   rimScale: number;
   /** Pointer-tracked parallax translation (px) for the lens ring. */
@@ -58,10 +77,18 @@ export interface FallbackLensStyle {
   bezelPx: number;
   /** Specular crescent CSS background gradient string. */
   prismGradient: string;
+  /** Directional outer bevel rim gradient for hollow 1-2px glass lip. */
+  bevelGradient: string;
   /** Layered inset box-shadow recreating Fresnel edge + gentle chromatic rim. */
   rimBoxShadow: string;
+  /** Secondary crisp inner meniscus box-shadow reinforcing curved edge depth. */
+  meniscusShadow: string;
   /** CSS mask-composite style value for the hollow rim ring. */
   ringBorderWidthPx: number;
+  /** Micro-grain opacity (0 when disabled or zero). */
+  grainOpacity: number;
+  /** True for WebKit/Safari where -webkit-mask-composite: xor is preferred. */
+  prefersWebkitMask: boolean;
 }
 
 let runtimeForceFallbackPreview = false;
@@ -171,14 +198,71 @@ function clamp(value: number, lo: number, hi: number): number {
 }
 
 /**
+ * Return calibrated optical compensation parameters for each rendering engine
+ * so Safari (WebKit) and Firefox (Gecko) achieve closer visual parity with
+ * Chromium's SVG Snell-refraction pipeline.
+ */
+export function getFallbackEngineProfile(
+  engine: BackdropEngine = "css-basic"
+): FallbackEngineProfile {
+  switch (engine) {
+    case "webkit-safari":
+      return {
+        engine: "webkit-safari",
+        blurFactor: 1.08,
+        saturationFactor: 1.06,
+        rimScaleFactor: 1.08,
+        prefersWebkitMask: true,
+        rimContrast: 1.07,
+        dualRimEnabled: true,
+      };
+    case "gecko-firefox":
+      return {
+        engine: "gecko-firefox",
+        blurFactor: 0.9,
+        saturationFactor: 1.12,
+        rimScaleFactor: 1.12,
+        prefersWebkitMask: false,
+        rimContrast: 1.09,
+        dualRimEnabled: true,
+      };
+    case "chromium-svg":
+      return {
+        engine: "chromium-svg",
+        blurFactor: 1.0,
+        saturationFactor: 1.0,
+        rimScaleFactor: 1.0,
+        prefersWebkitMask: false,
+        rimContrast: 1.06,
+        dualRimEnabled: true,
+      };
+    case "css-basic":
+    default:
+      return {
+        engine: "css-basic",
+        blurFactor: 1.0,
+        saturationFactor: 1.05,
+        rimScaleFactor: 1.04,
+        prefersWebkitMask: false,
+        rimContrast: 1.06,
+        dualRimEnabled: true,
+      };
+  }
+}
+
+/**
  * Compute CSS styling for the Firefox/Safari optical lens-rim fallback.
- * Uses a hollow perimeter refraction ring with slightly magnified backdrop-filter
- * + pointer-tracked parallax + Fresnel prism rim so curved edges visibly bend
- * light in browsers that lack `backdrop-filter: url(#svg)`.
+ * Uses a dual-layer hollow perimeter refraction ring + directional bevel lip
+ * + pointer-tracked parallax + Fresnel prism rim + optional micro-grain so
+ * curved edges visibly bend light in browsers lacking `backdrop-filter: url(#svg)`.
  */
 export function computeFallbackLensStyle(
   input: FallbackLensInput
 ): FallbackLensStyle {
+  const engine: BackdropEngine = input.engine ?? "css-basic";
+  const profile = getFallbackEngineProfile(engine);
+  const isLight = input.theme === "light";
+
   const blur = clamp(Number.isFinite(input.blur) ? input.blur : 6, 0, 48);
   const sat = clamp(
     Number.isFinite(input.saturation) ? input.saturation : 1.35,
@@ -200,6 +284,11 @@ export function computeFallbackLensStyle(
     0.1,
     6.0
   );
+  const thickness = clamp(
+    Number.isFinite(input.glassThickness) ? (input.glassThickness as number) : 110,
+    16,
+    320
+  );
   const spec = clamp(
     Number.isFinite(input.specularAlpha) ? input.specularAlpha : 0.6,
     0,
@@ -210,46 +299,85 @@ export function computeFallbackLensStyle(
     0,
     4
   );
-  const bezelPx = Math.round(
-    clamp(Number.isFinite(input.bezelWidth) ? input.bezelWidth : 20, 8, 44)
+  const grain = clamp(
+    Number.isFinite(input.grain) ? (input.grain as number) : 0,
+    0,
+    1
   );
-  const ringBorderWidthPx = Math.round(clamp(bezelPx * 0.62, 6, 22));
+
+  // Keep bezel proportional on small pills/buttons so small controls never wash out
+  const requestedBezel = clamp(
+    Number.isFinite(input.bezelWidth) ? input.bezelWidth : 20,
+    6,
+    44
+  );
+  const minDimCap =
+    typeof input.elementMinDim === "number" && Number.isFinite(input.elementMinDim) && input.elementMinDim > 0
+      ? Math.max(6, input.elementMinDim * 0.34)
+      : 44;
+  const bezelPx = Math.round(Math.min(requestedBezel, minDimCap));
+  const ringBorderWidthPx = Math.round(clamp(bezelPx * 0.62, 4, 22));
 
   const aimX = clamp(Number.isFinite(input.aimX) ? (input.aimX as number) : 0, -1, 1);
   const aimY = clamp(Number.isFinite(input.aimY) ? (input.aimY as number) : -0.35, -1, 1);
 
-  // Stronger refraction / IOR produces a visibly stronger lens magnification at the rim
-  const bendStrength = clamp(((ior - 1) * 0.065 + scale * 0.022), 0.03, 0.16);
+  // Thickness subtly deepens perceived lens magnification without distorting small buttons
+  const thicknessFactor = clamp(0.85 + (thickness - 80) / 480, 0.78, 1.28);
+  const rawBend =
+    ((ior - 1) * 0.065 + scale * 0.022) * thicknessFactor * profile.rimScaleFactor;
+  const bendStrength = clamp(rawBend, 0.03, 0.16);
   const rimScale = Number((1 + bendStrength).toFixed(3));
-  const parallaxAmp = clamp(scale * 2.1, 1.5, 6.5);
+  const parallaxAmp = clamp(scale * 2.1 * thicknessFactor, 1.5, 6.8);
   const parallaxX = Number((aimX * parallaxAmp).toFixed(2));
   const parallaxY = Number((aimY * parallaxAmp).toFixed(2));
 
-  const baseBackdropFilter = `blur(${blur.toFixed(1)}px) saturate(${(sat * 100).toFixed(0)}%) brightness(${(bri * 100).toFixed(0)}%)`;
+  // Engine-compensated interior backdrop filter
+  const baseBlur = blur * profile.blurFactor;
+  const baseSat = clamp(sat * profile.saturationFactor, 0.2, 4.4);
+  const baseBackdropFilter = `blur(${baseBlur.toFixed(1)}px) saturate(${(baseSat * 100).toFixed(0)}%) brightness(${(bri * 100).toFixed(0)}%)`;
 
-  // Edge ring keeps slightly crisper blur & boosted saturation/contrast to emulate lens curvature
-  const rimBlur = Math.max(0.4, blur * 0.36);
-  const rimSat = clamp(sat * 1.18, 1.0, 4.2);
-  const rimBri = clamp(bri * 1.06, 0.5, 2.2);
-  const rimBackdropFilter = `blur(${rimBlur.toFixed(1)}px) saturate(${(rimSat * 100).toFixed(0)}%) brightness(${(rimBri * 100).toFixed(0)}%) contrast(1.06)`;
+  // Edge ring keeps crisper blur & boosted saturation/contrast to emulate Snell curvature
+  const rimBlur = Math.max(0.4, baseBlur * (engine === "gecko-firefox" ? 0.3 : 0.36));
+  const rimSat = clamp(baseSat * 1.18, 1.0, 4.4);
+  const rimBri = clamp(bri * (isLight ? 1.03 : 1.06), 0.5, 2.2);
+  const rimBackdropFilter = `blur(${rimBlur.toFixed(1)}px) saturate(${(rimSat * 100).toFixed(0)}%) brightness(${(rimBri * 100).toFixed(0)}%) contrast(${profile.rimContrast.toFixed(2)})`;
+
+  // Secondary inner meniscus filter provides smooth transition between crisp rim and frosted core
+  const meniscusBlur = Math.max(0.8, baseBlur * 0.62);
+  const innerMeniscusFilter = `blur(${meniscusBlur.toFixed(1)}px) saturate(${(clamp(baseSat * 1.09, 0.8, 4.2) * 100).toFixed(0)}%) brightness(${(bri * 100).toFixed(0)}%)`;
 
   const angleDeg = Number((((Math.atan2(aimY, aimX) * 180) / Math.PI) + 90).toFixed(1));
   const spotX = (50 + aimX * 36).toFixed(1);
   const spotY = (50 + aimY * 36).toFixed(1);
 
-  const caAlpha = clamp(ab * 0.12, 0, 0.34);
-  const specHi = clamp(0.18 + spec * 0.34, 0.1, 0.62);
-  const specMid = clamp(0.06 + spec * 0.14, 0.04, 0.28);
+  const caAlpha = clamp(ab * (isLight ? 0.1 : 0.125), 0, 0.34);
+  const specHi = clamp((isLight ? 0.28 : 0.18) + spec * (isLight ? 0.38 : 0.34), 0.1, 0.72);
+  const specMid = clamp((isLight ? 0.08 : 0.06) + spec * 0.14, 0.04, 0.3);
 
   const prismGradient = [
     `radial-gradient(120% 90% at ${spotX}% ${spotY}%, rgba(255,255,255,${specHi.toFixed(3)}) 0%, rgba(255,255,255,${specMid.toFixed(3)}) 28%, transparent 62%)`,
-    `conic-gradient(from ${angleDeg}deg at 50% 50%, rgba(255,255,255,${(spec * 0.26).toFixed(3)}) 0deg, rgba(125,211,252,${(caAlpha * 0.85).toFixed(3)}) 68deg, transparent 132deg, rgba(255,255,255,${(spec * 0.14).toFixed(3)}) 185deg, rgba(196,181,253,${(caAlpha * 0.78).toFixed(3)}) 265deg, rgba(253,186,116,${(caAlpha * 0.45).toFixed(3)}) 320deg, rgba(255,255,255,${(spec * 0.26).toFixed(3)}) 360deg)`,
+    `conic-gradient(from ${angleDeg}deg at 50% 50%, rgba(255,255,255,${(spec * (isLight ? 0.32 : 0.26)).toFixed(3)}) 0deg, rgba(125,211,252,${(caAlpha * 0.85).toFixed(3)}) 68deg, transparent 132deg, rgba(255,255,255,${(spec * (isLight ? 0.18 : 0.14)).toFixed(3)}) 185deg, rgba(196,181,253,${(caAlpha * 0.78).toFixed(3)}) 265deg, rgba(253,186,116,${(caAlpha * 0.45).toFixed(3)}) 320deg, rgba(255,255,255,${(spec * (isLight ? 0.32 : 0.26)).toFixed(3)}) 360deg)`,
+  ].join(", ");
+
+  const bevelLipHi = clamp((isLight ? 0.65 : 0.48) + spec * 0.28, 0.25, 0.92);
+  const bevelLipShade = isLight ? "rgba(15,23,42,0.16)" : "rgba(255,255,255,0.08)";
+  const bevelGradient = [
+    `conic-gradient(from ${angleDeg}deg at 50% 50%`,
+    `rgba(255,255,255,${bevelLipHi.toFixed(3)}) 0deg`,
+    `rgba(125,211,252,${(caAlpha * 0.95).toFixed(3)}) 52deg`,
+    `${bevelLipShade} 125deg`,
+    `rgba(255,255,255,${(bevelLipHi * 0.56).toFixed(3)}) 188deg`,
+    `rgba(251,146,60,${(caAlpha * 0.72).toFixed(3)}) 258deg`,
+    `rgba(196,181,253,${(caAlpha * 0.76).toFixed(3)}) 308deg`,
+    `rgba(255,255,255,${bevelLipHi.toFixed(3)}) 360deg)`,
   ].join(", ");
 
   const rimShadows = [
-    `inset 0 1px 0 rgba(255,255,255,${clamp(0.24 + spec * 0.36, 0.2, 0.75).toFixed(2)})`,
-    `inset 0 -1px 1px rgba(255,255,255,${clamp(0.08 + spec * 0.12, 0.06, 0.26).toFixed(2)})`,
-    `inset 0 0 ${Math.round(bezelPx * 0.65)}px rgba(255,255,255,${clamp(0.07 + spec * 0.11, 0.05, 0.24).toFixed(2)})`,
+    `inset 0 1px 0 rgba(255,255,255,${clamp((isLight ? 0.48 : 0.24) + spec * 0.36, 0.2, 0.85).toFixed(2)})`,
+    isLight
+      ? `inset 0 -1px 1px rgba(15,23,42,${clamp(0.08 + spec * 0.06, 0.06, 0.16).toFixed(2)})`
+      : `inset 0 -1px 1px rgba(255,255,255,${clamp(0.08 + spec * 0.12, 0.06, 0.26).toFixed(2)})`,
+    `inset 0 0 ${Math.round(bezelPx * 0.65)}px rgba(255,255,255,${clamp((isLight ? 0.16 : 0.07) + spec * 0.11, 0.05, 0.28).toFixed(2)})`,
   ];
   if (caAlpha > 0.01) {
     rimShadows.push(
@@ -258,15 +386,28 @@ export function computeFallbackLensStyle(
     );
   }
 
+  const meniscusDepthAlpha = clamp(0.08 + (thickness / 320) * 0.16, 0.08, 0.24);
+  const meniscusShadow = isLight
+    ? `inset 0 0 ${Math.max(8, Math.round(bezelPx * 0.9))}px rgba(15,23,42,${(meniscusDepthAlpha * 0.48).toFixed(3)}), inset 0 1.5px 0 rgba(255,255,255,0.68)`
+    : `inset 0 0 ${Math.max(8, Math.round(bezelPx * 0.9))}px rgba(255,255,255,${(meniscusDepthAlpha * 0.75).toFixed(3)}), inset 0 -2px ${Math.max(6, Math.round(bezelPx * 0.55))}px rgba(2,6,23,${(meniscusDepthAlpha * 1.15).toFixed(3)})`;
+
+  const grainOpacity = Number(clamp(grain * 0.22, 0, 0.22).toFixed(3));
+
   return {
+    engine,
     baseBackdropFilter,
     rimBackdropFilter,
+    innerMeniscusFilter,
     rimScale,
     parallaxX,
     parallaxY,
     bezelPx,
     prismGradient,
+    bevelGradient,
     rimBoxShadow: rimShadows.join(", "),
+    meniscusShadow,
     ringBorderWidthPx,
+    grainOpacity,
+    prefersWebkitMask: profile.prefersWebkitMask,
   };
 }
